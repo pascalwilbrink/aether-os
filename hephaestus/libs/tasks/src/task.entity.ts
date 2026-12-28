@@ -244,6 +244,13 @@ export class TaskEntity {
   workContext: StoredWorkContext | null;
 
   /**
+   * The finished tasks it learns from (a skill curator's `evidence`,
+   * ../docs/skill-evolution.md), checked when it was created.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  evidenceTaskIds: string[] | null;
+
+  /**
    * Its scaffold (../docs/archeion.md, Scaffolds on tasks), pinned when it
    * was created: Archeion's exact version and parameters.
    */

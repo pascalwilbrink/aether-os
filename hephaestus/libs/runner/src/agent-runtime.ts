@@ -5,6 +5,7 @@ import type { AgentVersion, ApiTypes } from '@hephaestus/core';
 import type { PinnedKnowledge, TaskResponse } from '@hephaestus/tasks';
 
 import type { Sandbox } from './sandbox-provisioner.js';
+import type { CurationTools } from './skill-curation.js';
 
 export interface AgentRunInput {
   task: TaskResponse;
@@ -89,6 +90,11 @@ export interface AgentRunInput {
    * Hephaestus shutting down): save what's needed and return quickly.
    */
   signal: AbortSignal;
+  /**
+   * A skill curator's tools (docs/skill-evolution.md, The extraction task),
+   * for a version with the `skill_curation` capability. Absent otherwise.
+   */
+  curation?: CurationTools | null;
 }
 
 /** A reviewing agent's answer. */

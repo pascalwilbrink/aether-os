@@ -74,6 +74,9 @@ import type {
   GetSkillEvolutionSettingsData,
   GetSkillEvolutionSettingsErrors,
   GetSkillEvolutionSettingsResponses,
+  GetSkillExtractionData,
+  GetSkillExtractionErrors,
+  GetSkillExtractionResponses,
   GetSkillResponses,
   GetSkillVersionData,
   GetSkillVersionErrors,
@@ -96,6 +99,9 @@ import type {
   ListSkillCandidatesData,
   ListSkillCandidatesErrors,
   ListSkillCandidatesResponses,
+  ListSkillExtractionsData,
+  ListSkillExtractionsErrors,
+  ListSkillExtractionsResponses,
   ListSkillsData,
   ListSkillsErrors,
   ListSkillsResponses,
@@ -129,6 +135,9 @@ import type {
   RequestSkillCandidateChangesData,
   RequestSkillCandidateChangesErrors,
   RequestSkillCandidateChangesResponses,
+  RequestSkillExtractionData,
+  RequestSkillExtractionErrors,
+  RequestSkillExtractionResponses,
   ReviseSkillCandidateData,
   ReviseSkillCandidateErrors,
   ReviseSkillCandidateResponses,
@@ -904,6 +913,79 @@ export const withdrawSkillCandidate = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/withdraw',
+    ...options,
+  });
+
+/**
+ * The organization's extractions, newest first; `since` for those requested after a time.
+ */
+export const listSkillExtractions = <ThrowOnError extends boolean = false>(
+  options: Options<ListSkillExtractionsData, ThrowOnError>,
+): RequestResult<
+  ListSkillExtractionsResponses,
+  ListSkillExtractionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSkillExtractionsResponses,
+    ListSkillExtractionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-extractions',
+    ...options,
+  });
+
+/**
+ * A person asks the curator to turn finished tasks into a skill
+ * (`../docs/skill-evolution.md`, Signals: a person): up to 20 tasks
+ * of one project, the agent the skill is for (active, with a
+ * published version) and, to improve one, the skill. Agora reads
+ * each task from Hephaestus with the caller's token (refused or
+ * unknown: `SKILL_EXTRACTION_INVALID`; unfinished likewise), then
+ * sends Hephaestus a `task.create` command: a task from the
+ * settings' `curatorTemplateId` in the learning project, as its
+ * service account, with the tasks as its `evidence`. Needs skill
+ * evolution on with a curator template (`SKILL_EVOLUTION_NOT_CONFIGURED`).
+ * The candidate the curator proposes comes back through
+ * Hephaestus's `skill-candidate.submitted`.
+ *
+ */
+export const requestSkillExtraction = <ThrowOnError extends boolean = false>(
+  options: Options<RequestSkillExtractionData, ThrowOnError>,
+): RequestResult<
+  RequestSkillExtractionResponses,
+  RequestSkillExtractionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RequestSkillExtractionResponses,
+    RequestSkillExtractionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-extractions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getSkillExtraction = <ThrowOnError extends boolean = false>(
+  options: Options<GetSkillExtractionData, ThrowOnError>,
+): RequestResult<
+  GetSkillExtractionResponses,
+  GetSkillExtractionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSkillExtractionResponses,
+    GetSkillExtractionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-extractions/{extractionId}',
     ...options,
   });
 

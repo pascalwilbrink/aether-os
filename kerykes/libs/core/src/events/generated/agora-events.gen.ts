@@ -400,6 +400,30 @@ export interface SkillCandidateWithdrawn {
 }
 
 /**
+ * Payload of `skill-extraction.ended`.
+ */
+export interface SkillExtractionEnded {
+  extractionId: string;
+  status: 'succeeded' | 'failed';
+  taskId: string | null;
+  candidateId: string | null;
+  failureCode: string | null;
+}
+
+/**
+ * Payload of `skill-extraction.requested`.
+ */
+export interface SkillExtractionRequested {
+  extractionId: string;
+  reason: 'person' | 'revision';
+  agentId: string;
+  skillId: string | null;
+  candidateId: string | null;
+  evidenceTaskIds: string[];
+  requestedBy: string;
+}
+
+/**
  * Payload of `skill-version.deprecated`.
  */
 export interface SkillVersionDeprecated {
@@ -478,6 +502,8 @@ export interface AgoraEventPayloads {
   'skill-candidate.rejected': SkillCandidateRejected;
   'skill-candidate.trial-opened': SkillCandidateTrialOpened;
   'skill-candidate.withdrawn': SkillCandidateWithdrawn;
+  'skill-extraction.ended': SkillExtractionEnded;
+  'skill-extraction.requested': SkillExtractionRequested;
   'skill-version.deprecated': SkillVersionDeprecated;
   'skill-version.published': SkillVersionPublished;
   'skill.archived': SkillArchived;
@@ -506,6 +532,8 @@ export const AGORA_EVENT_TYPES = [
   'skill-candidate.rejected',
   'skill-candidate.trial-opened',
   'skill-candidate.withdrawn',
+  'skill-extraction.ended',
+  'skill-extraction.requested',
   'skill-version.deprecated',
   'skill-version.published',
   'skill.archived',

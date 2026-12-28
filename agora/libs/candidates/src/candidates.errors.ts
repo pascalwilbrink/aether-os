@@ -34,3 +34,15 @@ export class SkillCandidateRevisionsExhaustedError extends DomainError {
     );
   }
 }
+
+export class SkillEvolutionNotConfiguredError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'SKILL_EVOLUTION_NOT_CONFIGURED');
+  }
+}
+
+export class SkillExtractionInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'SKILL_EXTRACTION_INVALID');
+  }
+}

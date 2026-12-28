@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.16.0
+  version: 0.17.0
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -63,6 +63,8 @@ channels:
       taskFeedbackRecorded: { $ref: "#/components/messages/taskFeedbackRecorded" }
       taskFeedbackWithdrawn:
         { $ref: "#/components/messages/taskFeedbackWithdrawn" }
+      skillCandidateSubmitted:
+        { $ref: "#/components/messages/skillCandidateSubmitted" }
       taskOutcomeRecorded: { $ref: "#/components/messages/taskOutcomeRecorded" }
       taskOutcomeAnnounced: { $ref: "#/components/messages/taskOutcomeAnnounced" }
       sessionStarted: { $ref: "#/components/messages/sessionStarted" }
@@ -113,6 +115,7 @@ operations:
       - $ref: "#/channels/hephaestusEvents/messages/artifactDeliveryChanged"
       - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackRecorded"
       - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackWithdrawn"
+      - $ref: "#/channels/hephaestusEvents/messages/skillCandidateSubmitted"
       - $ref: "#/channels/hephaestusEvents/messages/taskOutcomeRecorded"
       - $ref: "#/channels/hephaestusEvents/messages/taskOutcomeAnnounced"
       - $ref: "#/channels/hephaestusEvents/messages/sessionStarted"
@@ -314,6 +317,16 @@ components:
             properties:
               eventType: { const: task.feedback-withdrawn }
               payload: { $ref: "#/components/schemas/TaskFeedbackWithdrawn" }
+    skillCandidateSubmitted:
+      name: skill-candidate.submitted
+      summary: "A skill curator's task proposed a skill, or a skill's next version (docs/skill-evolution.md, The extraction task): its `propose_skill` tool, recorded as the task's `json` artifact, the artifact the aggregate (version 1). Agora makes the candidate (or the next revision of `candidateId`) and checks it; Hephaestus checks only the folder's shape. The files whole, at most a skill version's 1 MiB."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.submitted }
+              payload: { $ref: "#/components/schemas/SkillCandidateSubmitted" }
     taskOutcomeAnnounced:
       name: task.outcome-announced
       summary: "A finished task's whole outcome as Hephaestus knows it now (docs/outcomes.md, the backfill): one per finished task when a platform operator asks (`POST /v1/task-outcomes/announce`), for Kriterion to count tasks that finished before it followed Hephaestus's events. On the task's aggregate at its current version (the task doesn't change). Everything the outcome is folded from up to `occurredAt`: Kriterion takes it whole and leaves out the events about the task from before it. IDs and numbers only."
@@ -503,8 +516,13 @@ components:
           taskTemplateId,
           taskTemplateVersion,
           workContext,
+          evidenceTaskIds,
         ]
       properties:
+        evidenceTaskIds:
+          description: The tasks it learns from (a skill curator's `evidence`); empty for other tasks.
+          type: array
+          items: { $ref: "#/components/schemas/Uuid" }
         taskId: { $ref: "#/components/schemas/Uuid" }
         parentTaskId:
           oneOf:
@@ -709,6 +727,51 @@ components:
             - type: string
               enum: [good, bad]
             - type: "null"
+    SkillCandidateSubmitted:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          submissionId,
+          taskId,
+          executionId,
+          agentId,
+          skillName,
+          candidateId,
+          rationale,
+          files,
+          submittedBy,
+        ]
+      properties:
+        submissionId:
+          description: The `json` artifact that records it.
+          $ref: "#/components/schemas/Uuid"
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        executionId: { $ref: "#/components/schemas/Uuid" }
+        agentId:
+          description: The agent the skill is for (the candidate's target), not the curator.
+          $ref: "#/components/schemas/Uuid"
+        skillName:
+          description: "The skill: an existing one's name to improve it, or a new one's (its SKILL.md names it)."
+          type: string
+        candidateId:
+          description: The candidate this is the next revision of, when the curator revises one a reviewer sent back; null for a new candidate.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        rationale: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, content]
+            properties:
+              path: { type: string }
+              content: { type: string }
+        submittedBy:
+          description: The task's service account.
+          type: string
     TaskFeedbackWithdrawn:
       type: object
       additionalProperties: false

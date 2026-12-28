@@ -1,0 +1,25 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: skill-curator
+  displayName: Skill curator (learning project)
+  description: The project where the organization's skills evolve - a curator agent that reads finished tasks and proposes skills from them, its skill on extracting skills, and the task template Agora's extractions run.
+  version: 1.0.0
+  category: agents
+  tags: [agent, skill, skill-evolution, task-template]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # The skill first (the agent pins it by name), then the agent, then the
+  # template its extraction tasks come from.
+  dependencies:
+    - key: skill
+      ref: "template:skill-curator-skill@^1"
+    - key: agent
+      ref: "template:skill-curator-agent@^1"
+      inherit: [agentName, modelProvider, model]
+    - key: extraction
+      ref: "template:skill-curator-task@^1"
+      inherit: [agentName]
+  requires:
+    archeion: ^1.0.0

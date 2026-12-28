@@ -22,6 +22,7 @@ const DEFAULTS = {
   repetitions: 1,
   maxEvaluationCostUsd: null,
   maxRevisions: 3,
+  curatorTemplateId: null,
   updatedBy: null,
   updatedAt: null,
 };
@@ -72,6 +73,7 @@ export class SkillEvolutionSettingsService {
       repetitions: dto.repetitions ?? DEFAULTS.repetitions,
       maxEvaluationCostUsd: dto.maxEvaluationCostUsd ?? null,
       maxRevisions: dto.maxRevisions ?? DEFAULTS.maxRevisions,
+      curatorTemplateId: dto.curatorTemplateId ?? null,
       updatedBy: this.access.principal().sub,
       updatedAt: new Date(),
     } satisfies SkillEvolutionSettingsEntity);
@@ -91,6 +93,7 @@ function toResponse(
     repetitions: settings.repetitions,
     maxEvaluationCostUsd: settings.maxEvaluationCostUsd,
     maxRevisions: settings.maxRevisions,
+    curatorTemplateId: settings.curatorTemplateId,
     updatedBy: settings.updatedBy,
     updatedAt: settings.updatedAt?.toISOString() ?? null,
   };

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.45.0
+  version: 0.46.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1855,6 +1855,7 @@ components:
         - TASK_CONCURRENCY_SKIPPED
         - TASK_CONTEXT_INVALID
         - TASK_SCAFFOLD_INVALID
+        - TASK_EVIDENCE_INVALID
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
         - TASK_CRITERIA_INVALID
@@ -2432,6 +2433,28 @@ components:
             `organizationId` must be the task's and `agentId` the task's agent
             (`TASK_FIELDS_INVALID`).
           $ref: "#/components/schemas/TaskWorkContext"
+        evidence:
+          description: |
+            Finished tasks of the organization the task learns from
+            (docs/skill-evolution.md, The extraction task): a skill
+            curator's evidence, read with its `get_task_evidence` tool.
+            At most 20; each must be a task of the organization that has
+            finished (succeeded, failed or cancelled), and a person's own
+            token must have `task:read` in each one's project
+            (`TASK_EVIDENCE_INVALID`). Fixed at creation; subtasks don't
+            inherit it.
+          $ref: "#/components/schemas/TaskEvidence"
+    TaskEvidence:
+      type: object
+      additionalProperties: false
+      required: [taskIds]
+      properties:
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, format: uuid }
     TaskScaffoldRequest:
       type: object
       additionalProperties: false
@@ -3028,6 +3051,9 @@ components:
           maxItems: 20
           description: As on a task written by hand; `inputs` values can name them as `{{name}}`.
           items: { $ref: "#/components/schemas/UntrustedInput" }
+        evidence:
+          description: As on a task written by hand.
+          $ref: "#/components/schemas/TaskEvidence"
     TaskConcurrency:
       type: object
       additionalProperties: false
@@ -3144,6 +3170,7 @@ components:
           planFailure,
           workContext,
           scaffold,
+          evidence,
           createdAt,
           updatedAt,
           finishedAt,
@@ -3276,6 +3303,11 @@ components:
           description: Its scaffold (docs/archeion.md, Scaffolds on tasks); null without one.
           oneOf:
             - $ref: "#/components/schemas/TaskScaffold"
+            - type: "null"
+        evidence:
+          description: The tasks it learns from (a skill curator's); null for other tasks.
+          oneOf:
+            - $ref: "#/components/schemas/TaskEvidence"
             - type: "null"
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

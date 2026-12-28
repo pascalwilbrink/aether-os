@@ -25,6 +25,8 @@ export type DomainErrorCode =
   | 'SKILL_CANDIDATE_INVALID'
   | 'SKILL_CANDIDATE_INVALID_TRANSITION'
   | 'SKILL_CANDIDATE_UNEVALUATED'
+  | 'SKILL_EVOLUTION_NOT_CONFIGURED'
+  | 'SKILL_EXTRACTION_INVALID'
   | 'SKILL_CANDIDATE_REVISIONS_EXHAUSTED'
   | 'TOOL_SERVER_INVALID'
   | 'AGENT_RUNTIME_INVALID';
@@ -458,9 +460,19 @@ export type SkillEvolutionSettingsRequest = {
    * Revisions a candidate may have (3 unless set).
    */
   maxRevisions?: number;
+  /**
+   * The task template (Hephaestus's, in the learning project or the
+   * organization's) extraction tasks are made from: its agent is the
+   * curator, which needs the `skill_curation` capability. The
+   * `skill-curator` kit makes one. Null: nothing is extracted, and
+   * candidates are only written by hand.
+   *
+   */
+  curatorTemplateId?: string | null;
 };
 
 export type SkillEvolutionSettings = {
+  curatorTemplateId: string | null;
   enabled: boolean;
   projectId: string | null;
   serviceAccountId: string | null;
@@ -684,6 +696,75 @@ export type SkillCandidateResponse = {
 
 export type SkillCandidatePage = PageMeta & {
   items: Array<SkillCandidateResponse>;
+};
+
+/**
+ * `requested`: the task's command sent; `running`: Hephaestus made the
+ * task; `succeeded`: the curator proposed a candidate (`candidateId`);
+ * `failed`: Hephaestus refused the task, it failed or was cancelled,
+ * it ended without proposing one, or Agora couldn't make the
+ * candidate it proposed (`failure`).
+ *
+ */
+export type SkillExtractionStatus =
+  'requested' | 'running' | 'succeeded' | 'failed';
+
+/**
+ * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+ */
+export type SkillExtractionReason = 'person' | 'revision';
+
+export type SkillExtractionRequest = {
+  /**
+   * The project of the evidence tasks.
+   */
+  projectId: string;
+  taskIds: Array<string>;
+  /**
+   * The agent the skill is for.
+   */
+  agentId: string;
+  /**
+   * The skill to improve; left out for a new one.
+   */
+  skillId?: string;
+  /**
+   * What the person wants from it, for the curator's brief.
+   */
+  note?: string;
+};
+
+export type SkillExtraction = {
+  id: string;
+  organizationId: string;
+  reason: SkillExtractionReason;
+  status: SkillExtractionStatus;
+  agentId: string;
+  skillId: string | null;
+  /**
+   * The candidate it proposed, or for a revision the one it revises.
+   */
+  candidateId: string | null;
+  evidence: {
+    projectId: string;
+    taskIds: Array<string>;
+  };
+  note: string | null;
+  /**
+   * The curator's task in the learning project, once Hephaestus made it.
+   */
+  taskId: string | null;
+  failure: null | {
+    code: string;
+    message: string;
+  };
+  requestedBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type SkillExtractionPage = PageMeta & {
+  items: Array<SkillExtraction>;
 };
 
 export type CouncilStatus = 'active' | 'archived';
@@ -2970,6 +3051,181 @@ export type WithdrawSkillCandidateResponses = {
 
 export type WithdrawSkillCandidateResponse =
   WithdrawSkillCandidateResponses[keyof WithdrawSkillCandidateResponses];
+
+export type ListSkillExtractionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    status?: SkillExtractionStatus;
+    since?: string;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/skill-extractions';
+};
+
+export type ListSkillExtractionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSkillExtractionsError =
+  ListSkillExtractionsErrors[keyof ListSkillExtractionsErrors];
+
+export type ListSkillExtractionsResponses = {
+  /**
+   * OK
+   */
+  200: SkillExtractionPage;
+};
+
+export type ListSkillExtractionsResponse =
+  ListSkillExtractionsResponses[keyof ListSkillExtractionsResponses];
+
+export type RequestSkillExtractionData = {
+  body: SkillExtractionRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-extractions';
+};
+
+export type RequestSkillExtractionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RequestSkillExtractionError =
+  RequestSkillExtractionErrors[keyof RequestSkillExtractionErrors];
+
+export type RequestSkillExtractionResponses = {
+  /**
+   * Requested
+   */
+  201: SkillExtraction;
+};
+
+export type RequestSkillExtractionResponse =
+  RequestSkillExtractionResponses[keyof RequestSkillExtractionResponses];
+
+export type GetSkillExtractionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    extractionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-extractions/{extractionId}';
+};
+
+export type GetSkillExtractionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSkillExtractionError =
+  GetSkillExtractionErrors[keyof GetSkillExtractionErrors];
+
+export type GetSkillExtractionResponses = {
+  /**
+   * OK
+   */
+  200: SkillExtraction;
+};
+
+export type GetSkillExtractionResponse =
+  GetSkillExtractionResponses[keyof GetSkillExtractionResponses];
 
 export type AnnounceCouncilsData = {
   body?: never;

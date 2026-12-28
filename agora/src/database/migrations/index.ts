@@ -6,6 +6,7 @@ import { AccessChangesAndInbox1796500000000 } from './1796500000000-AccessChange
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { AgentVersionTrials1802100000000 } from './1802100000000-AgentVersionTrials.js';
 import { SkillCandidates1802200000000 } from './1802200000000-SkillCandidates.js';
+import { SkillExtractions1802300000000 } from './1802300000000-SkillExtractions.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -17,4 +18,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   AgentVersionTrials1802100000000,
   SkillCandidates1802200000000,
+  SkillExtractions1802300000000,
 ];

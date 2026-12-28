@@ -142,6 +142,10 @@ describe('the examples', () => {
       'release-review-policy',
       'release-review-workflow',
       'setup-agent',
+      'skill-curator',
+      'skill-curator-agent',
+      'skill-curator-skill',
+      'skill-curator-task',
       'slidev-presentation',
     ]);
     for (const name of names) {
@@ -361,6 +365,51 @@ describe('the examples', () => {
         "Starts Research assistant on the work it's made responsible for in this project.",
       trigger: { type: 'ergon.work-assigned', agentId: '$ref:steps.agent.id' },
       action: {},
+    });
+  });
+
+  it('skill-curator makes the skill, the curator pinning it, and the extraction template', async () => {
+    const composed = await resources('skill-curator', {
+      modelProvider: 'anthropic',
+      model: 'strong',
+    });
+    expect(composed.files).toEqual([]);
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([
+      ['skill', 'agora', 'skill', []],
+      ['agent', 'agora', 'agent', ['skill']],
+      ['extraction', 'hephaestus', 'task-template', ['agent']],
+    ]);
+    const [skill, agent, template] = composed.resources.map((r) => r.request);
+    expect(skill).toMatchObject({ name: 'extracting-skills' });
+    expect(agent).toMatchObject({
+      name: 'Skill curator',
+      version: {
+        capabilities: ['skill_curation'],
+        skills: [
+          { name: '$ref:steps.skill.name', version: '1', enabled: true },
+        ],
+      },
+    });
+    expect(template).toMatchObject({
+      name: 'Skill extraction',
+      agentId: '$ref:steps.agent.id',
+      title: 'Curate {{skill}} for {{agentName}}',
+      inputs: [
+        { name: 'agentId' },
+        { name: 'agentName' },
+        { name: 'skill' },
+        { name: 'reason' },
+        { name: 'candidateId' },
+        { name: 'notes' },
+      ],
+      acceptanceCriteria: [
+        {
+          key: 'proposed',
+          check: { type: 'artifact', primaryKind: 'json' },
+        },
+      ],
     });
   });
 

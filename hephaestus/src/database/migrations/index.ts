@@ -56,6 +56,7 @@ import { RoutineRuns1800000000000 } from './1800000000000-RoutineRuns.js';
 import { TaskScaffolds1801000000000 } from './1801000000000-TaskScaffolds.js';
 import { AgentVersionTrials1802100000000 } from './1802100000000-AgentVersionTrials.js';
 import { SkillCandidateRevisions1802200000000 } from './1802200000000-SkillCandidateRevisions.js';
+import { TaskEvidence1802300000000 } from './1802300000000-TaskEvidence.js';
 import { TaskOutcomeSignals1801500000000 } from './1801500000000-TaskOutcomeSignals.js';
 import { ExecutionKnowledge1800500000000 } from './1800500000000-ExecutionKnowledge.js';
 
@@ -126,4 +127,5 @@ export const migrations = [
   TaskOutcomeSignals1801500000000,
   AgentVersionTrials1802100000000,
   SkillCandidateRevisions1802200000000,
+  TaskEvidence1802300000000,
 ];

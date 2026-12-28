@@ -1,0 +1,19 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: skill-curator-skill
+  displayName: Extracting skills (skill)
+  description: The curator's skill - reading finished tasks and proposing a skill from what they show.
+  version: 1.0.0
+  category: agents
+  tags: [skill, skill-evolution]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  resource:
+    service: agora
+    type: skill
+    key: skill
+    request: templates/skill.yaml.hbs
+  requires:
+    archeion: ^1.0.0

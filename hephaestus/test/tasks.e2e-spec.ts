@@ -136,6 +136,7 @@ describe('Tasks (e2e)', () => {
       plan: null,
       planFailure: null,
       workContext: null,
+      evidence: null,
       topLevelTaskId: first.body.id,
       title: 'Fix the login bug',
       description: "Users can't sign in with uppercase emails.",

@@ -120,6 +120,7 @@ describe('Skill candidates (e2e)', () => {
       repetitions: 1,
       maxEvaluationCostUsd: null,
       maxRevisions: 3,
+      curatorTemplateId: null,
       updatedBy: null,
       updatedAt: null,
     });

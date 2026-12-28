@@ -16,10 +16,14 @@ import { SkillCandidateEntity } from './skill-candidate.entity.js';
 import {
   SkillCandidatesController,
   SkillEvolutionSettingsController,
+  SkillExtractionsController,
 } from './skill-candidates.controller.js';
 import { SkillCandidatesService } from './skill-candidates.service.js';
 import { SkillEvolutionSettingsEntity } from './skill-evolution-settings.entity.js';
 import { SkillEvolutionSettingsService } from './skill-evolution-settings.service.js';
+import { ExtractionProgress } from './extraction-progress.js';
+import { SkillExtractionEntity } from './skill-extraction.entity.js';
+import { SkillExtractionsService } from './skill-extractions.service.js';
 
 /** Skill candidates, their evaluation and review (../../../../docs/skill-evolution.md). */
 @Module({
@@ -29,12 +33,17 @@ import { SkillEvolutionSettingsService } from './skill-evolution-settings.servic
       SkillCandidateEntity,
       SkillCandidateRevisionEntity,
       SkillCandidateComparisonEntity,
+      SkillExtractionEntity,
     ]),
     TenancyModule,
     SkillsModule,
     AgentsModule,
   ],
-  controllers: [SkillCandidatesController, SkillEvolutionSettingsController],
+  controllers: [
+    SkillCandidatesController,
+    SkillEvolutionSettingsController,
+    SkillExtractionsController,
+  ],
   providers: [
     CandidateMapper,
     SkillEvolutionSettingsService,
@@ -43,6 +52,8 @@ import { SkillEvolutionSettingsService } from './skill-evolution-settings.servic
     SkillCandidatesService,
     CandidateReviews,
     CandidateProgress,
+    SkillExtractionsService,
+    ExtractionProgress,
   ],
   exports: [SkillCandidatesService, SkillEvolutionSettingsService],
 })

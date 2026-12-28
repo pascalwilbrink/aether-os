@@ -12,6 +12,8 @@ import type {
   SkillCandidateRevision,
   SkillEvolutionSettings,
   SkillVersion,
+  SkillExtraction,
+  SkillExtractionRequest,
 } from "./index";
 import { call, type Page } from "./http";
 
@@ -392,4 +394,20 @@ export const publishCouncilVersion = (
     `${councilsOf(organizationId)}/${councilId}/versions/${versionId}/publish`,
     token,
     { method: "POST" },
+  );
+
+/**
+ * Asks the organization's curator to turn finished tasks into a skill
+ * (docs/skill-evolution.md, The extraction task; `agent:write`, and
+ * `task:read` in the tasks' project).
+ */
+export const requestSkillExtraction = (
+  token: string,
+  organizationId: string,
+  request: SkillExtractionRequest,
+) =>
+  agora<SkillExtraction>(
+    `/v1/organizations/${organizationId}/skill-extractions`,
+    token,
+    { method: "POST", body: request },
   );

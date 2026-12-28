@@ -483,6 +483,7 @@ export type {
   TaskConcurrencyLimit,
   TaskContextReference,
   TaskDeliverable,
+  TaskEvidence,
   TaskFailureReason,
   TaskFeedback,
   TaskFeedbackPage,

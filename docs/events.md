@@ -105,6 +105,8 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 | `skill-candidate.evaluated` | `candidateId`, `revision`, `skillId`, `name`, `agentId`, `status` (`ready`, `below_bar`), `evaluation`, `reason`, `meetsBar`, `complete`, `comparisons` | Kerykes (`skill_candidate_ready`) |
 | `skill-candidate.approved` | `candidateId`, `revision`, `skillId`, `skillVersionId`, `skillVersion`, `agentVersionIds` (the drafts), `acknowledgeUnevaluated`, `approvedBy` | none yet |
 | `skill-candidate.rejected` / `.changes-requested` / `.withdrawn` | `candidateId`, `revision`, `by` | none yet |
+| `skill-extraction.requested`; the extraction is the aggregate | `extractionId`, `reason` (`person`, `revision`), `agentId`, `skillId`, `candidateId`, the evidence (`projectId`, `taskIds`), `requestedBy` | none yet |
+| `skill-extraction.ended` | `extractionId`, `status` (`succeeded`, `failed`), `taskId`, `candidateId`, `failure` | none yet |
 | `council.created` | `councilId`, `key`, `name`, `description`, `createdBy`, `createdAt`; re-sent for every council at version 1 by `POST /v1/councils/announce` (the backfill) | Hephaestus (its copy), Ergon (whom work can be assigned to) |
 | `council.archived` | `councilId`; re-sent at the council's current version for archived councils by the backfill | Hephaestus (no new sessions), Ergon (ends the council's assignments) |
 | `council-version.published` | `councilId`, `councilVersionId`, `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new sessions use it) |
@@ -158,7 +160,8 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 | Event | Payload | Consumers |
 |---|---|---|
 | `task.created` | `taskId`, `parentTaskId`, `topLevelTaskId`, `automationId`, `agentVersionId`, `taskTemplateVersion`, `idempotencyKey`, `workContext` (the Ergon work item it's done for, or null) | Kairos (correlate its command), Kriterion (an evaluation's result), Iris, Ergon (a task with a `workContext` becomes an execution of its work item) |
-| `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos, Kriterion |
+| `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos, Kriterion, Agora (extractions) |
+| `skill-candidate.submitted` | `submissionId`, `taskId`, `executionId`, `agentId`, `skillName`, `candidateId`, `rationale`, `files` (a curator's `propose_skill`, `skill-evolution.md`) | Agora (the candidate or its next revision) |
 | `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status; its work item follows the task's review) |
 | `task.awaiting-review` | `taskId`, `topLevelTaskId`, `requestedBy`, draft artifact IDs, `round` | Kerykes, Iris, Kriterion |
 | `task.verified` | `taskId`, `executionId`, `round`, per-criterion `key` and `outcome` | Kriterion |

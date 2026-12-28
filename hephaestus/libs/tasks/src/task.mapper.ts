@@ -109,6 +109,9 @@ export class TaskMapper {
           }
         : null,
       scaffold: task.scaffold ?? null,
+      evidenceTaskIds: task.dto.evidence
+        ? [...new Set(task.dto.evidence.taskIds)]
+        : null,
       attempt: 1,
       nextAttemptAt: null,
       deliveryAttempts: 0,
@@ -190,6 +193,9 @@ export class TaskMapper {
       },
       planFailure: entity.planFailure,
       workContext: entity.workContext,
+      evidence: entity.evidenceTaskIds
+        ? { taskIds: entity.evidenceTaskIds }
+        : null,
       scaffold: (entity.scaffold as ApiTypes.TaskScaffold | null) ?? null,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

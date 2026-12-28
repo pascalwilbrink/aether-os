@@ -62,6 +62,8 @@ export type SkillVersion = AgoraSchema<"SkillVersionResponse">;
 export type SkillCandidate = AgoraSchema<"SkillCandidateResponse">;
 export type SkillCandidateRevision = AgoraSchema<"SkillCandidateRevision">;
 export type SkillEvolutionSettings = AgoraSchema<"SkillEvolutionSettings">;
+export type SkillExtraction = AgoraSchema<"SkillExtraction">;
+export type SkillExtractionRequest = AgoraSchema<"SkillExtractionRequest">;
 /** Problem details (RFC 9457): every error response. */
 export type Problem = ApiSchema<"Problem">;
 /** Problem details for a business-rule violation, with a typed `code`. */

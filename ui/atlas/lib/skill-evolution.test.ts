@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+
+import type { SkillEvolutionSettings, SkillExtraction } from "./api/agora";
+import {
+  curatorProblems,
+  extractionsThisWeek,
+  settingsFromForm,
+} from "./skill-evolution";
+
+const reader = (values: Record<string, string>) => (name: string) =>
+  values[name] ?? "";
+
+describe("settingsFromForm", () => {
+  it("needs a project and a service account to turn it on", () => {
+    expect(settingsFromForm(reader({ enabled: "on", projectId: "p" }))).toEqual(
+      {
+        error: expect.stringContaining("learning project"),
+      },
+    );
+  });
+
+  it("builds the request", () => {
+    expect(
+      settingsFromForm(
+        reader({
+          enabled: "on",
+          projectId: "p",
+          serviceAccountId: "s",
+          curatorTemplateId: "t",
+          bar: "improvement",
+          repetitions: "2",
+          maxRevisions: "3",
+          maxEvaluationCostUsd: "2.50",
+        }),
+      ),
+    ).toEqual({
+      request: {
+        enabled: true,
+        projectId: "p",
+        serviceAccountId: "s",
+        curatorTemplateId: "t",
+        bar: "improvement",
+        repetitions: 2,
+        maxRevisions: 3,
+        maxEvaluationCostUsd: "2.50",
+      },
+    });
+    expect(settingsFromForm(reader({}))).toEqual({
+      request: {
+        enabled: false,
+        projectId: null,
+        serviceAccountId: null,
+        curatorTemplateId: null,
+        bar: "no_regression",
+        maxEvaluationCostUsd: null,
+      },
+    });
+  });
+
+  it("refuses numbers out of range and odd dollars", () => {
+    expect(settingsFromForm(reader({ repetitions: "9" }))).toEqual({
+      error: "Repetitions must be a whole number from 1 to 5.",
+    });
+    expect(settingsFromForm(reader({ maxEvaluationCostUsd: "$3" }))).toEqual({
+      error: expect.stringContaining("dollars"),
+    });
+  });
+});
+
+describe("extractionsThisWeek", () => {
+  const at = (createdAt: string, status: SkillExtraction["status"]) =>
+    ({ createdAt, status }) as SkillExtraction;
+  it("counts the last seven days by status", () => {
+    expect(
+      extractionsThisWeek(
+        [
+          at("2026-12-27T10:00:00Z", "succeeded"),
+          at("2026-12-26T10:00:00Z", "failed"),
+          at("2026-12-28T09:00:00Z", "running"),
+          at("2026-12-01T10:00:00Z", "succeeded"),
+        ],
+        new Date("2026-12-28T12:00:00Z"),
+      ),
+    ).toEqual({ total: 3, succeeded: 1, failed: 1, going: 1 });
+  });
+});
+
+describe("curatorProblems", () => {
+  const settings = (over: Partial<SkillEvolutionSettings>) =>
+    ({
+      enabled: true,
+      curatorTemplateId: "t",
+      ...over,
+    }) as SkillEvolutionSettings;
+  it("says what's missing", () => {
+    expect(curatorProblems(settings({}))).toEqual([]);
+    expect(curatorProblems(settings({ enabled: false }))[0]).toContain("off");
+    expect(curatorProblems(settings({ curatorTemplateId: null }))[0]).toContain(
+      "curator template",
+    );
+  });
+});

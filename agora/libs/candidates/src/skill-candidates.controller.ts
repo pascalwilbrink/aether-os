@@ -30,8 +30,15 @@ import {
   SkillCandidateRevisionList,
   SkillEvolutionSettings,
   SkillEvolutionSettingsRequest,
+  ExtractionParams,
+  ExtractionsParams,
+  ListSkillExtractionsQuery,
+  SkillExtraction,
+  SkillExtractionPage,
+  SkillExtractionRequest,
 } from './dto/candidate.dto.js';
 import { SkillCandidatesService } from './skill-candidates.service.js';
+import { SkillExtractionsService } from './skill-extractions.service.js';
 import { SkillEvolutionSettingsService } from './skill-evolution-settings.service.js';
 
 /** The organization's skill candidates and their revisions. */
@@ -159,5 +166,39 @@ export class SkillEvolutionSettingsController {
     @Body() body: SkillEvolutionSettingsRequest,
   ) {
     return this.settings.put(organizationId, body);
+  }
+}
+
+/** The curator's extractions (../../../../docs/skill-evolution.md, The extraction task). */
+@Controller('organizations/:organizationId/skill-extractions')
+export class SkillExtractionsController {
+  constructor(private readonly extractions: SkillExtractionsService) {}
+
+  @Get()
+  @RequirePermission('agent:read')
+  @ZodSerializerDto(SkillExtractionPage)
+  list(
+    @Param() { organizationId }: ExtractionsParams,
+    @Query() query: ListSkillExtractionsQuery,
+  ) {
+    return this.extractions.list(organizationId, query);
+  }
+
+  @Post()
+  @Created()
+  @RequirePermission('agent:write')
+  @ZodSerializerDto(SkillExtraction)
+  request(
+    @Param() { organizationId }: ExtractionsParams,
+    @Body() body: SkillExtractionRequest,
+  ) {
+    return this.extractions.request(organizationId, body);
+  }
+
+  @Get(':extractionId')
+  @RequirePermission('agent:read')
+  @ZodSerializerDto(SkillExtraction)
+  get(@Param() { organizationId, extractionId }: ExtractionParams) {
+    return this.extractions.get(organizationId, extractionId);
   }
 }

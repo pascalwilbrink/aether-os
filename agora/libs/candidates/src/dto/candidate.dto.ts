@@ -16,6 +16,12 @@ import {
   zSkillCandidateRevisionList,
   zSkillEvolutionSettings,
   zSkillEvolutionSettingsRequest,
+  zGetSkillExtractionPath,
+  zListSkillExtractionsPath,
+  zListSkillExtractionsQuery,
+  zSkillExtraction,
+  zSkillExtractionPage,
+  zSkillExtractionRequest,
 } from '@agora/core';
 
 export class ProposeSkillCandidateRequest extends createZodDto(
@@ -66,3 +72,16 @@ export class CandidateRevisionParams extends createZodDto(
 export class SettingsParams extends createZodDto(
   zGetSkillEvolutionSettingsPath,
 ) {}
+
+export class ExtractionsParams extends createZodDto(
+  zListSkillExtractionsPath,
+) {}
+export class ExtractionParams extends createZodDto(zGetSkillExtractionPath) {}
+export class ListSkillExtractionsQuery extends createZodDto(
+  zListSkillExtractionsQuery,
+) {}
+export class SkillExtractionRequest extends createZodDto(
+  zSkillExtractionRequest,
+) {}
+export class SkillExtraction extends createZodDto(zSkillExtraction) {}
+export class SkillExtractionPage extends createZodDto(zSkillExtractionPage) {}

@@ -21,6 +21,8 @@ export const zDomainErrorCode = z.enum([
   'SKILL_CANDIDATE_INVALID',
   'SKILL_CANDIDATE_INVALID_TRANSITION',
   'SKILL_CANDIDATE_UNEVALUATED',
+  'SKILL_EVOLUTION_NOT_CONFIGURED',
+  'SKILL_EXTRACTION_INVALID',
   'SKILL_CANDIDATE_REVISIONS_EXHAUSTED',
   'TOOL_SERVER_INVALID',
   'AGENT_RUNTIME_INVALID',
@@ -264,9 +266,11 @@ export const zSkillEvolutionSettingsRequest = z.object({
   repetitions: z.int().gte(1).lte(5).optional(),
   maxEvaluationCostUsd: zUsd.nullish(),
   maxRevisions: z.int().gte(1).lte(10).optional(),
+  curatorTemplateId: z.uuid().nullish(),
 });
 
 export const zSkillEvolutionSettings = z.object({
+  curatorTemplateId: z.uuid().nullable(),
   enabled: z.boolean(),
   projectId: z.uuid().nullable(),
   serviceAccountId: z.uuid().nullable(),
@@ -476,6 +480,59 @@ export const zSkillCandidateResponse = z.object({
   updatedAt: zTimestamp,
 });
 
+/**
+ * `requested`: the task's command sent; `running`: Hephaestus made the
+ * task; `succeeded`: the curator proposed a candidate (`candidateId`);
+ * `failed`: Hephaestus refused the task, it failed or was cancelled,
+ * it ended without proposing one, or Agora couldn't make the
+ * candidate it proposed (`failure`).
+ *
+ */
+export const zSkillExtractionStatus = z.enum([
+  'requested',
+  'running',
+  'succeeded',
+  'failed',
+]);
+
+/**
+ * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+ */
+export const zSkillExtractionReason = z.enum(['person', 'revision']);
+
+export const zSkillExtractionRequest = z.object({
+  projectId: z.uuid(),
+  taskIds: z.array(z.uuid()).min(1).max(20),
+  agentId: z.uuid(),
+  skillId: z.uuid().optional(),
+  note: z.string().max(2000).optional(),
+});
+
+export const zSkillExtraction = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  reason: zSkillExtractionReason,
+  status: zSkillExtractionStatus,
+  agentId: z.uuid(),
+  skillId: z.uuid().nullable(),
+  candidateId: z.uuid().nullable(),
+  evidence: z.object({
+    projectId: z.uuid(),
+    taskIds: z.array(z.uuid()),
+  }),
+  note: z.string().nullable(),
+  taskId: z.uuid().nullable(),
+  failure: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+    })
+    .nullable(),
+  requestedBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+});
+
 export const zCouncilStatus = z.enum(['active', 'archived']);
 
 /**
@@ -638,6 +695,12 @@ export const zSkillVersionPage = zPageMeta.and(
 export const zSkillCandidatePage = zPageMeta.and(
   z.object({
     items: z.array(zSkillCandidateResponse),
+  }),
+);
+
+export const zSkillExtractionPage = zPageMeta.and(
+  z.object({
+    items: z.array(zSkillExtraction),
   }),
 );
 
@@ -1131,6 +1194,43 @@ export const zWithdrawSkillCandidatePath = z.object({
  * OK
  */
 export const zWithdrawSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zListSkillExtractionsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListSkillExtractionsQuery = z.object({
+  status: zSkillExtractionStatus.optional(),
+  since: z.iso.datetime().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListSkillExtractionsResponse = zSkillExtractionPage;
+
+export const zRequestSkillExtractionBody = zSkillExtractionRequest;
+
+export const zRequestSkillExtractionPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Requested
+ */
+export const zRequestSkillExtractionResponse = zSkillExtraction;
+
+export const zGetSkillExtractionPath = z.object({
+  organizationId: z.uuid(),
+  extractionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSkillExtractionResponse = zSkillExtraction;
 
 /**
  * The events are in the outbox

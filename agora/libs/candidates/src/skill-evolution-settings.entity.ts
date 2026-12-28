@@ -41,6 +41,13 @@ export class SkillEvolutionSettingsEntity {
   @Column({ type: 'integer' })
   maxRevisions: number;
 
+  /**
+   * The task template of the curator's extraction tasks (Hephaestus's, in
+   * the learning project or the organization's): its agent is the curator.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  curatorTemplateId: string | null;
+
   @Column({ type: 'text' })
   updatedBy: string;
 

@@ -254,6 +254,7 @@ export class TaskCommands {
           : null,
         taskTemplateId: task.taskTemplateId,
         taskTemplateVersion: task.taskTemplateVersion,
+        evidenceTaskIds: task.evidence?.taskIds ?? [],
       },
     });
   }

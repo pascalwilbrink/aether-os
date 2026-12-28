@@ -25,6 +25,15 @@ import { SkillCandidateTransitionError } from './candidates.errors.js';
 import { SkillCandidateRevisionEntity } from './skill-candidate-revision.entity.js';
 import { SkillCandidateEntity } from './skill-candidate.entity.js';
 
+/**
+ * Who a revision comes from: a person (the request's principal) or a
+ * curator's task (Hephaestus's `skill-candidate.submitted`, no request).
+ */
+export interface RevisionOrigin {
+  by: string;
+  source: ApiTypes.SkillCandidateSource;
+}
+
 /** A candidate's states once nothing more happens to it. */
 const ENDED: readonly ApiTypes.SkillCandidateStatus[] = [
   'check_failed',
@@ -58,10 +67,11 @@ export class SkillCandidatesService {
   async propose(
     organizationId: string,
     dto: ApiTypes.ProposeSkillCandidateRequest,
+    origin: RevisionOrigin = this.personOrigin(),
   ): Promise<ApiTypes.SkillCandidateResponse> {
     const subject = await this.subjects.resolve(organizationId, dto);
     const now = new Date();
-    const by = this.access.principal().sub;
+    const by = origin.by;
     const candidate: SkillCandidateEntity = Object.assign(
       new SkillCandidateEntity(),
       {
@@ -84,7 +94,13 @@ export class SkillCandidatesService {
     await this.candidates.insert(
       candidate as Parameters<Repository<SkillCandidateEntity>['insert']>[0],
     );
-    return this.addRevision(candidate, subject, dto.files, dto.rationale);
+    return this.addRevision(
+      candidate,
+      subject,
+      dto.files,
+      dto.rationale,
+      origin,
+    );
   }
 
   /** The next revision, only after changes were requested. */
@@ -93,6 +109,7 @@ export class SkillCandidatesService {
     organizationId: string,
     candidateId: string,
     dto: ApiTypes.ReviseSkillCandidateRequest,
+    origin: RevisionOrigin = this.personOrigin(),
   ): Promise<ApiTypes.SkillCandidateResponse> {
     const candidate = await this.lock(organizationId, candidateId);
     if (candidate.status !== 'changes_requested') {
@@ -109,7 +126,38 @@ export class SkillCandidatesService {
       agentId: candidate.agentId,
     });
     candidate.latestRevision += 1;
-    return this.addRevision(candidate, subject, dto.files, dto.rationale);
+    return this.addRevision(
+      candidate,
+      subject,
+      dto.files,
+      dto.rationale,
+      origin,
+    );
+  }
+
+  /** The candidates a task's revisions came from (a curator's). */
+  async proposedByTask(
+    organizationId: string,
+    taskId: string,
+  ): Promise<SkillCandidateEntity[]> {
+    const revisions = await this.revisions
+      .createQueryBuilder('revision')
+      .where('revision.organizationId = :organizationId', { organizationId })
+      .andWhere(`revision.source->>'taskId' = :taskId`, { taskId })
+      .getMany();
+    const ids = [...new Set(revisions.map((revision) => revision.candidateId))];
+    return ids.length
+      ? this.candidates.find({
+          where: ids.map((id) => ({ organizationId, id })),
+        })
+      : [];
+  }
+
+  private personOrigin(): RevisionOrigin {
+    return {
+      by: this.access.principal().sub,
+      source: { kind: 'person', taskId: null, executionId: null },
+    };
   }
 
   async list(
@@ -318,9 +366,10 @@ export class SkillCandidatesService {
     subject: Subject,
     files: ApiTypes.SkillFile[],
     rationale: string,
+    origin: RevisionOrigin,
   ): Promise<ApiTypes.SkillCandidateResponse> {
     const checked = checkRevision(files, subject);
-    const by = this.access.principal().sub;
+    const by = origin.by;
     const revision: SkillCandidateRevisionEntity = Object.assign(
       new SkillCandidateRevisionEntity(),
       {
@@ -342,7 +391,7 @@ export class SkillCandidatesService {
           complete: false,
         },
         review: null,
-        source: { kind: 'person', taskId: null, executionId: null },
+        source: origin.source,
         proposedBy: by,
         createdAt: new Date(),
       } satisfies SkillCandidateRevisionEntity,

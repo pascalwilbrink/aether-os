@@ -16,6 +16,7 @@ export type DomainErrorCode =
   | 'TASK_CONCURRENCY_SKIPPED'
   | 'TASK_CONTEXT_INVALID'
   | 'TASK_SCAFFOLD_INVALID'
+  | 'TASK_EVIDENCE_INVALID'
   | 'ORGANIZATION_SUSPENDED'
   | 'PROJECT_ARCHIVED'
   | 'TASK_CRITERIA_INVALID'
@@ -484,6 +485,22 @@ export type CreateTaskRequest = {
    *
    */
   workContext?: TaskWorkContext;
+  /**
+   * Finished tasks of the organization the task learns from
+   * (docs/skill-evolution.md, The extraction task): a skill
+   * curator's evidence, read with its `get_task_evidence` tool.
+   * At most 20; each must be a task of the organization that has
+   * finished (succeeded, failed or cancelled), and a person's own
+   * token must have `task:read` in each one's project
+   * (`TASK_EVIDENCE_INVALID`). Fixed at creation; subtasks don't
+   * inherit it.
+   *
+   */
+  evidence?: TaskEvidence;
+};
+
+export type TaskEvidence = {
+  taskIds: Array<string>;
 };
 
 /**
@@ -963,6 +980,10 @@ export type CreateTaskFromTemplateRequest = {
    * As on a task written by hand; `inputs` values can name them as `{{name}}`.
    */
   untrustedInputs?: Array<UntrustedInput>;
+  /**
+   * As on a task written by hand.
+   */
+  evidence?: TaskEvidence;
 };
 
 /**
@@ -1142,6 +1163,10 @@ export type TaskResponse = {
    * Its scaffold (docs/archeion.md, Scaffolds on tasks); null without one.
    */
   scaffold: TaskScaffold | null;
+  /**
+   * The tasks it learns from (a skill curator's); null for other tasks.
+   */
+  evidence: TaskEvidence | null;
   createdAt: string;
   updatedAt: string;
   finishedAt: string | null;

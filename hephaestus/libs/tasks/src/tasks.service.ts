@@ -48,6 +48,7 @@ import {
   TaskConcurrencyInvalidError,
   TaskConcurrencySkippedError,
   TaskFieldsInvalidError,
+  TaskEvidenceInvalidError,
   TaskScaffoldInvalidError,
   TaskParentFinishedError,
 } from './task.errors.js';
@@ -209,6 +210,7 @@ export class TasksService {
         "A task's work context is its own organization's, and its agent the task's",
       );
     }
+    await this.assertEvidence(organizationId, dto.evidence?.taskIds ?? []);
     const agentVersionId = await this.agents.versionToPin(
       organizationId,
       dto.agentId,
@@ -335,10 +337,67 @@ export class TasksService {
         taskTemplateId: entity.taskTemplateId,
         taskTemplateVersion: entity.taskTemplateVersion,
         workContext: entity.workContext,
+        evidenceTaskIds: entity.evidenceTaskIds ?? [],
       },
     });
 
     return { task: this.mapper.toResponse(entity), created: true };
+  }
+
+  /**
+   * A curator's evidence (../docs/skill-evolution.md, The extraction task):
+   * finished tasks of the organization, which a person asking must be able
+   * to read; a service (Agora) read them with the person's token first.
+   */
+  private async assertEvidence(
+    organizationId: string,
+    taskIds: string[],
+  ): Promise<void> {
+    if (taskIds.length === 0) return;
+    const ids = [...new Set(taskIds)];
+    const found = await this.tasks.find({
+      where: { organizationId, id: In(ids) },
+      select: { id: true, projectId: true, status: true },
+    });
+    const missing = ids.filter((id) => !found.some((task) => task.id === id));
+    if (missing.length > 0) {
+      throw new TaskEvidenceInvalidError(
+        `The organization has no task ${missing.join(', ')}`,
+      );
+    }
+    const unfinished = found.filter((task) => !isTerminal(task.status));
+    if (unfinished.length > 0) {
+      throw new TaskEvidenceInvalidError(
+        `Evidence must be finished tasks: ${unfinished.map((task) => task.id).join(', ')} isn't`,
+      );
+    }
+    if (this.access.principal().subType === 'user') {
+      for (const projectId of new Set(found.map((task) => task.projectId))) {
+        try {
+          this.access.assertProjectPermission(projectId, 'task:read');
+        } catch {
+          throw new TaskEvidenceInvalidError(
+            "Evidence must be tasks you can read: a project's isn't",
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * A curator's evidence task, for its `get_task_evidence` tool: only one
+   * of the curating task's own evidence (no caller: the runner's).
+   */
+  async evidenceOf(
+    curating: Pick<TaskResponse, 'organizationId' | 'evidence'>,
+    taskId: string,
+  ): Promise<TaskResponse | null> {
+    if (!curating.evidence?.taskIds.includes(taskId)) return null;
+    const entity = await this.tasks.findOneBy({
+      organizationId: curating.organizationId,
+      id: taskId,
+    });
+    return entity ? this.mapper.toResponse(entity) : null;
   }
 
   /**

@@ -19,7 +19,11 @@ import {
   TenantPurgeModule,
 } from '@agora/core';
 import { AgentsModule } from '@agora/agents';
-import { CandidatesModule, KRITERION_SUBSCRIPTIONS } from '@agora/candidates';
+import {
+  CandidatesModule,
+  HEPHAESTUS_SUBSCRIPTIONS,
+  KRITERION_SUBSCRIPTIONS,
+} from '@agora/candidates';
 import { CouncilsModule } from '@agora/councils';
 import { SkillsModule } from '@agora/skills';
 
@@ -52,8 +56,12 @@ import { SkillsModule } from '@agora/skills';
       subscribe: {
         polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
         kriterion: KRITERION_SUBSCRIPTIONS,
+        hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
-      send: { kriterion: ['evaluation-comparison.create'] },
+      send: {
+        kriterion: ['evaluation-comparison.create'],
+        hephaestus: ['task.create'],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({

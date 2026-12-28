@@ -8,6 +8,7 @@ import {
 import { AgentVersionEntity } from '../../libs/agents/src/agent-version.entity.js';
 import { AgentEntity } from '../../libs/agents/src/agent.entity.js';
 import { SkillCandidateComparisonEntity } from '../../libs/candidates/src/skill-candidate-comparison.entity.js';
+import { SkillExtractionEntity } from '../../libs/candidates/src/skill-extraction.entity.js';
 import { SkillCandidateRevisionEntity } from '../../libs/candidates/src/skill-candidate-revision.entity.js';
 import { SkillCandidateEntity } from '../../libs/candidates/src/skill-candidate.entity.js';
 import { SkillEvolutionSettingsEntity } from '../../libs/candidates/src/skill-evolution-settings.entity.js';
@@ -28,6 +29,7 @@ export const entities = [
   SkillCandidateEntity,
   SkillCandidateRevisionEntity,
   SkillCandidateComparisonEntity,
+  SkillExtractionEntity,
   OutboxMessageEntity,
   AccessChangeEntity,
   InboxMessageEntity,

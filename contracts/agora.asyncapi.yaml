@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Agora events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Agora publishes to the `agora.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -71,6 +71,8 @@ channels:
       skillCandidateRejected: { $ref: "#/components/messages/skillCandidateRejected" }
       skillCandidateChangesRequested: { $ref: "#/components/messages/skillCandidateChangesRequested" }
       skillCandidateWithdrawn: { $ref: "#/components/messages/skillCandidateWithdrawn" }
+      skillExtractionRequested: { $ref: "#/components/messages/skillExtractionRequested" }
+      skillExtractionEnded: { $ref: "#/components/messages/skillExtractionEnded" }
       councilCreated: { $ref: "#/components/messages/councilCreated" }
       councilArchived: { $ref: "#/components/messages/councilArchived" }
       councilVersionPublished:
@@ -101,6 +103,8 @@ operations:
       - $ref: "#/channels/agoraEvents/messages/skillCandidateRejected"
       - $ref: "#/channels/agoraEvents/messages/skillCandidateChangesRequested"
       - $ref: "#/channels/agoraEvents/messages/skillCandidateWithdrawn"
+      - $ref: "#/channels/agoraEvents/messages/skillExtractionRequested"
+      - $ref: "#/channels/agoraEvents/messages/skillExtractionEnded"
       - $ref: "#/channels/agoraEvents/messages/councilCreated"
       - $ref: "#/channels/agoraEvents/messages/councilArchived"
       - $ref: "#/channels/agoraEvents/messages/councilVersionPublished"
@@ -329,6 +333,26 @@ components:
             properties:
               eventType: { const: skill-candidate.withdrawn }
               payload: { $ref: "#/components/schemas/SkillCandidateDecided" }
+    skillExtractionRequested:
+      name: skill-extraction.requested
+      summary: "An extraction was asked for (../docs/skill-evolution.md, Signals): the curator's task is on its way to Hephaestus. The extraction is the aggregate; IDs only."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-extraction.requested }
+              payload: { $ref: "#/components/schemas/SkillExtractionRequested" }
+    skillExtractionEnded:
+      name: skill-extraction.ended
+      summary: "An extraction ended: the curator proposed a candidate (`succeeded`), or it didn't (`failed`, with the code)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-extraction.ended }
+              payload: { $ref: "#/components/schemas/SkillExtractionEnded" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -836,6 +860,30 @@ components:
           items: { $ref: "#/components/schemas/Uuid" }
         acknowledgeUnevaluated: { type: boolean }
         approvedBy: { type: string }
+    SkillExtractionRequested:
+      type: object
+      additionalProperties: false
+      required: [extractionId, reason, agentId, skillId, candidateId, evidenceTaskIds, requestedBy]
+      properties:
+        extractionId: { $ref: "#/components/schemas/Uuid" }
+        reason: { type: string, enum: [person, revision] }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        skillId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        candidateId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        evidenceTaskIds:
+          type: array
+          items: { $ref: "#/components/schemas/Uuid" }
+        requestedBy: { type: string }
+    SkillExtractionEnded:
+      type: object
+      additionalProperties: false
+      required: [extractionId, status, taskId, candidateId, failureCode]
+      properties:
+        extractionId: { $ref: "#/components/schemas/Uuid" }
+        status: { type: string, enum: [succeeded, failed] }
+        taskId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        candidateId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        failureCode: { type: [string, "null"] }
     SkillCandidateDecided:
       type: object
       additionalProperties: false

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agora API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Agent management for Aether-os: agents and their immutable versions
     (instructions, model, tools, skills, capabilities, runtime), the
@@ -942,6 +942,92 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/skill-extractions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [skill-candidates]
+      operationId: listSkillExtractions
+      x-permission: "`agent:read`"
+      description: The organization's extractions, newest first; `since` for those requested after a time.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/SkillExtractionStatus" }
+        - name: since
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillExtractionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [skill-candidates]
+      operationId: requestSkillExtraction
+      x-permission: "`agent:write`, and `task:read` in the evidence's project (Hephaestus checks the caller's token)"
+      description: |
+        A person asks the curator to turn finished tasks into a skill
+        (`../docs/skill-evolution.md`, Signals: a person): up to 20 tasks
+        of one project, the agent the skill is for (active, with a
+        published version) and, to improve one, the skill. Agora reads
+        each task from Hephaestus with the caller's token (refused or
+        unknown: `SKILL_EXTRACTION_INVALID`; unfinished likewise), then
+        sends Hephaestus a `task.create` command: a task from the
+        settings' `curatorTemplateId` in the learning project, as its
+        service account, with the tasks as its `evidence`. Needs skill
+        evolution on with a curator template (`SKILL_EVOLUTION_NOT_CONFIGURED`).
+        The candidate the curator proposes comes back through
+        Hephaestus's `skill-candidate.submitted`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SkillExtractionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillExtraction" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/skill-extractions/{extractionId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: extractionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [skill-candidates]
+      operationId: getSkillExtraction
+      x-permission: "`agent:read`"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkillExtraction" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/councils/announce:
     post:
       tags: [councils]
@@ -1253,6 +1339,8 @@ components:
         - SKILL_CANDIDATE_INVALID
         - SKILL_CANDIDATE_INVALID_TRANSITION
         - SKILL_CANDIDATE_UNEVALUATED
+        - SKILL_EVOLUTION_NOT_CONFIGURED
+        - SKILL_EXTRACTION_INVALID
         - SKILL_CANDIDATE_REVISIONS_EXHAUSTED
         - TOOL_SERVER_INVALID
         - AGENT_RUNTIME_INVALID
@@ -1854,6 +1942,15 @@ components:
           minimum: 1
           maximum: 10
           description: Revisions a candidate may have (3 unless set).
+        curatorTemplateId:
+          description: |
+            The task template (Hephaestus's, in the learning project or the
+            organization's) extraction tasks are made from: its agent is the
+            curator, which needs the `skill_curation` capability. The
+            `skill-curator` kit makes one. Null: nothing is extracted, and
+            candidates are only written by hand.
+          type: [string, "null"]
+          format: uuid
     SkillEvolutionSettings:
       type: object
       additionalProperties: false
@@ -1866,10 +1963,12 @@ components:
           repetitions,
           maxEvaluationCostUsd,
           maxRevisions,
+          curatorTemplateId,
           updatedBy,
           updatedAt,
         ]
       properties:
+        curatorTemplateId: { type: [string, "null"], format: uuid }
         enabled: { type: boolean }
         projectId: { type: [string, "null"], format: uuid }
         serviceAccountId: { type: [string, "null"], format: uuid }
@@ -2181,6 +2280,112 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/SkillCandidateResponse" }
+    SkillExtractionStatus:
+      type: string
+      enum: [requested, running, succeeded, failed]
+      description: |
+        `requested`: the task's command sent; `running`: Hephaestus made the
+        task; `succeeded`: the curator proposed a candidate (`candidateId`);
+        `failed`: Hephaestus refused the task, it failed or was cancelled,
+        it ended without proposing one, or Agora couldn't make the
+        candidate it proposed (`failure`).
+    SkillExtractionReason:
+      type: string
+      enum: [person, revision]
+      description: "`person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it."
+    SkillExtractionRequest:
+      type: object
+      additionalProperties: false
+      required: [projectId, taskIds, agentId]
+      properties:
+        projectId:
+          description: The project of the evidence tasks.
+          type: string
+          format: uuid
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        agentId:
+          description: The agent the skill is for.
+          type: string
+          format: uuid
+        skillId:
+          description: The skill to improve; left out for a new one.
+          type: string
+          format: uuid
+        note:
+          description: What the person wants from it, for the curator's brief.
+          type: string
+          maxLength: 2000
+    SkillExtraction:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          organizationId,
+          reason,
+          status,
+          agentId,
+          skillId,
+          candidateId,
+          evidence,
+          note,
+          taskId,
+          failure,
+          requestedBy,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/SkillExtractionReason" }
+        status: { $ref: "#/components/schemas/SkillExtractionStatus" }
+        agentId: { type: string, format: uuid }
+        skillId: { type: [string, "null"], format: uuid }
+        candidateId:
+          description: The candidate it proposed, or for a revision the one it revises.
+          type: [string, "null"]
+          format: uuid
+        evidence:
+          type: object
+          additionalProperties: false
+          required: [projectId, taskIds]
+          properties:
+            projectId: { type: string, format: uuid }
+            taskIds:
+              type: array
+              items: { type: string, format: uuid }
+        note: { type: [string, "null"] }
+        taskId:
+          description: The curator's task in the learning project, once Hephaestus made it.
+          type: [string, "null"]
+          format: uuid
+        failure:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+        requestedBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    SkillExtractionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/SkillExtraction" }
 
     # ---------- councils (../docs/councils.md) ----------
     CouncilStatus:

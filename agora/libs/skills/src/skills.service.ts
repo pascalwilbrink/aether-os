@@ -293,6 +293,17 @@ export class SkillsService {
     return { skill: null, nameTaken };
   }
 
+  /** The organization's skill with this name (its ID and status), or null. */
+  async byName(
+    organizationId: string,
+    name: string,
+  ): Promise<{ id: string; name: string; status: string } | null> {
+    const skill = await this.skills.findOneBy({ organizationId, name });
+    return skill
+      ? { id: skill.id, name: skill.name, status: skill.status }
+      : null;
+  }
+
   /** A skill's target suite, null for none or an unknown skill. */
   async evaluationSuiteOf(
     organizationId: string,

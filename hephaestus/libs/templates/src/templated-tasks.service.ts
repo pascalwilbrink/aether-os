@@ -109,6 +109,7 @@ export class TemplatedTasksService {
           ...(request.deliverables ?? []),
         ],
         untrustedInputs: request.untrustedInputs,
+        evidence: request.evidence,
         agentId: effective.agentId,
         serviceAccountId: request.serviceAccountId,
         parentTaskId: request.parentTaskId,

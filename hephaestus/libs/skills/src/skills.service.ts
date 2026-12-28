@@ -182,6 +182,36 @@ export class SkillsService {
     return result;
   }
 
+  /**
+   * A skill version from the copy, for a curator's `get_skill`: the one
+   * named, else the skill's latest; null when there's none.
+   */
+  async readVersion(
+    organizationId: string,
+    name: string,
+    version: number | null,
+  ): Promise<SkillForRun | null> {
+    let number = version;
+    if (number === null) {
+      const skill = await this.skills.findOneBy({ organizationId, name });
+      if (!skill || skill.latestVersion === 0) return null;
+      number = skill.latestVersion;
+    }
+    const entity = await this.versions
+      .createQueryBuilder('version')
+      .addSelect('version.files')
+      .where({ organizationId, name, version: number })
+      .getOne();
+    return entity?.files
+      ? {
+          name: entity.name,
+          version: entity.version,
+          description: entity.description,
+          files: entity.files,
+        }
+      : null;
+  }
+
   private async candidateForRun(
     organizationId: string,
     chosen: PinnedSkill,

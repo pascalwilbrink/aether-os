@@ -5,6 +5,7 @@ import { AccessControl, Transactional, type ApiTypes } from '@agora/core';
 import { SkillsService } from '@agora/skills';
 
 import { CandidateTrials } from './candidate-trials.js';
+import { SkillExtractionsService } from './skill-extractions.service.js';
 import {
   SkillCandidateRevisionsExhaustedError,
   SkillCandidateTransitionError,
@@ -34,6 +35,7 @@ export class CandidateReviews {
     private readonly skills: SkillsService,
     private readonly versions: AgentVersionsService,
     private readonly access: AccessControl,
+    private readonly extractions: SkillExtractionsService,
   ) {}
 
   @Transactional()
@@ -196,11 +198,15 @@ export class CandidateReviews {
     });
   }
 
-  /** Anything not decided yet; withdrawing a withdrawn candidate changes nothing. */
+  /**
+   * Anything not decided yet; withdrawing a withdrawn candidate changes
+   * nothing. `by` for a curator's task that failed (no request).
+   */
   @Transactional()
   async withdraw(
     organizationId: string,
     candidateId: string,
+    by: string = this.access.principal().sub,
   ): Promise<ApiTypes.SkillCandidateResponse> {
     const candidate = await this.candidates.lock(organizationId, candidateId);
     if (candidate.status === 'withdrawn') {
@@ -220,6 +226,7 @@ export class CandidateReviews {
       candidate,
       'skill-candidate.withdrawn',
       revision.revision,
+      by,
     );
     await this.candidates.save(candidate);
     return this.candidates.respond(candidate);
@@ -259,6 +266,14 @@ export class CandidateReviews {
     };
     await this.candidates.saveRevision(revision);
     candidate.status = decision;
+    if (decision === 'changes_requested' && revision.source.kind === 'task') {
+      // A curator's candidate: the curator revises it.
+      await this.extractions.startRevision(
+        candidate,
+        await this.candidates.latest(candidate, true),
+        review.comments,
+      );
+    }
     await this.emitDecided(
       candidate,
       decision === 'rejected'
@@ -277,11 +292,12 @@ export class CandidateReviews {
       | 'skill-candidate.changes-requested'
       | 'skill-candidate.withdrawn',
     revision: number,
+    by: string = this.access.principal().sub,
   ): Promise<void> {
     return this.candidates.emitFor(candidate, eventType, {
       candidateId: candidate.id,
       revision,
-      by: this.access.principal().sub,
+      by,
     });
   }
 }

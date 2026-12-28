@@ -12,6 +12,7 @@ export const zDomainErrorCode = z.enum([
     'TASK_CONCURRENCY_SKIPPED',
     'TASK_CONTEXT_INVALID',
     'TASK_SCAFFOLD_INVALID',
+    'TASK_EVIDENCE_INVALID',
     'ORGANIZATION_SUSPENDED',
     'PROJECT_ARCHIVED',
     'TASK_CRITERIA_INVALID',
@@ -238,6 +239,10 @@ export const zTaskFailureReason = z.enum([
     'policy_denied',
     'scaffold_failed'
 ]);
+
+export const zTaskEvidence = z.object({
+    taskIds: z.array(z.uuid()).min(1).max(20)
+});
 
 /**
  * Exactly one of `templateVersionId` and `ref`.
@@ -574,7 +579,8 @@ export const zCreateTaskFromTemplateRequest = z.object({
     constraints: z.array(zTaskItem).max(50).optional(),
     deliverables: z.array(zTaskDeliverable).max(20).optional(),
     context: z.array(zTaskContextReference).max(50).optional(),
-    untrustedInputs: z.array(zUntrustedInput).max(20).optional()
+    untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
+    evidence: zTaskEvidence.optional()
 });
 
 /**
@@ -943,7 +949,8 @@ export const zCreateTaskRequest = z.object({
     context: z.array(zTaskContextReference).max(50).optional(),
     untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
     scaffold: zTaskScaffoldRequest.optional(),
-    workContext: zTaskWorkContext.optional()
+    workContext: zTaskWorkContext.optional(),
+    evidence: zTaskEvidence.optional()
 });
 
 /**
@@ -1289,6 +1296,7 @@ export const zTaskResponse = z.object({
     planFailure: zTaskPlanFailure.nullable(),
     workContext: zTaskWorkContext.nullable(),
     scaffold: zTaskScaffold.nullable(),
+    evidence: zTaskEvidence.nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),

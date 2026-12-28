@@ -346,6 +346,11 @@ export class TaskRunner
         executionId,
         agentVersionId: task.agentVersionId,
       };
+      const sink: AgentRunInput['artifacts'] = {
+        submit: async (artifact) => ({
+          artifactId: await this.executions.recordArtifact(source, artifact),
+        }),
+      };
       const input: AgentRunInput = {
         // Its brief as given: outside text is marked as data in the prompt.
         task: await this.untilStopped(this.preparer.forPrompt(task), signal),
@@ -365,11 +370,8 @@ export class TaskRunner
         inputFiles,
         scaffold,
         context,
-        artifacts: {
-          submit: async (artifact) => ({
-            artifactId: await this.executions.recordArtifact(source, artifact),
-          }),
-        },
+        artifacts: sink,
+        curation: this.preparer.curation(task, agentVersion, executionId, sink),
         activity,
         signal,
       };

@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: skill-curator-agent
+  displayName: Skill curator (agent)
+  description: The curator agent and its first version, with the skill_curation capability, pinning the kit's extracting-skills skill.
+  version: 1.0.0
+  category: agents
+  tags: [agent, skill-evolution]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with a `skill` step (skill-curator): its version pins
+  # that skill by name.
+  resource:
+    service: agora
+    type: agent
+    key: agent
+    request: templates/agent.yaml.hbs
+  requires:
+    archeion: ^1.0.0

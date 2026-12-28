@@ -1,0 +1,380 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
+
+import { AgentsService } from '@agora/agents';
+import {
+  AccessControl,
+  AgoraEvents,
+  findPage,
+  mapPage,
+  Transactional,
+  type ApiTypes,
+  type Page,
+  type PageRequest,
+} from '@agora/core';
+import { SkillsService } from '@agora/skills';
+
+import {
+  SkillEvolutionNotConfiguredError,
+  SkillExtractionInvalidError,
+} from './candidates.errors.js';
+import type { SkillCandidateEntity } from './skill-candidate.entity.js';
+import type { SkillCandidateRevisionEntity } from './skill-candidate-revision.entity.js';
+import { SkillEvolutionSettingsService } from './skill-evolution-settings.service.js';
+import { SkillExtractionEntity } from './skill-extraction.entity.js';
+
+/** What a revision's brief carries of the candidate's current SKILL.md. */
+const MAX_SKILL_MD_IN_NOTES = 16 * 1024;
+
+/**
+ * A curator's extractions (../../../../docs/skill-evolution.md, The
+ * extraction task): finished tasks handed to the organization's curator,
+ * as a `task.create` command to Hephaestus from the settings' curator
+ * template, in the learning project, as the settings' service account,
+ * with the tasks as its `evidence`. Hephaestus checks the evidence
+ * (the organization's, finished) and answers with `task.created` or
+ * `task.create-rejected`; `ExtractionProgress` follows it from there. The
+ * extraction is its events' aggregate.
+ */
+@Injectable()
+export class SkillExtractionsService {
+  constructor(
+    @InjectRepository(SkillExtractionEntity)
+    private readonly extractions: Repository<SkillExtractionEntity>,
+    private readonly settings: SkillEvolutionSettingsService,
+    private readonly access: AccessControl,
+    private readonly agents: AgentsService,
+    private readonly skills: SkillsService,
+    private readonly events: AgoraEvents,
+  ) {}
+
+  /**
+   * A person's request: they must read the tasks (`task:read` in their
+   * project, from their token), the agent be active and published, the
+   * skill (when named) the organization's and not archived.
+   */
+  @Transactional()
+  async request(
+    organizationId: string,
+    dto: ApiTypes.SkillExtractionRequest,
+  ): Promise<ApiTypes.SkillExtraction> {
+    this.access.assertProjectPermission(dto.projectId, 'task:read');
+    const [agent] = await this.agentsOf(organizationId, dto.agentId);
+    let skillName: string | null = null;
+    if (dto.skillId) {
+      const skill = await this.skills.get(organizationId, dto.skillId);
+      if (skill.status === 'archived') {
+        throw new SkillExtractionInvalidError(
+          `Skill ${skill.name} is archived.`,
+        );
+      }
+      skillName = skill.name;
+    }
+    const extraction = this.entity(organizationId, {
+      reason: 'person',
+      agentId: dto.agentId,
+      skillId: dto.skillId ?? null,
+      candidateId: null,
+      evidenceProjectId: dto.projectId,
+      evidenceTaskIds: [...new Set(dto.taskIds)],
+      note: dto.note?.trim() || null,
+      requestedBy: this.access.principal().sub,
+    });
+    await this.start(extraction, {
+      agentName: agent.name,
+      skill: skillName ?? 'a new skill',
+      notes: extraction.note ?? 'None.',
+    });
+    return toResponse(extraction);
+  }
+
+  /**
+   * A reviewer requested changes to a curator's candidate: the curator
+   * revises it, from the revision's evidence (the task it came from), with
+   * the comments and the candidate's SKILL.md in its brief. Nothing when
+   * skill evolution was turned off since.
+   */
+  async startRevision(
+    candidate: SkillCandidateEntity,
+    revision: SkillCandidateRevisionEntity,
+    comments: ApiTypes.SkillCandidateComment[],
+  ): Promise<void> {
+    const settings = await this.settings.of(candidate.organizationId);
+    if (!configured(settings) || !revision.source.taskId) return;
+    const [agent] = await this.agentsOf(
+      candidate.organizationId,
+      candidate.agentId,
+    ).catch(() => [null]);
+    if (!agent) return;
+    // The evidence the candidate came from, else the curator's own task.
+    const earlier = await this.extractions.findOneBy({
+      organizationId: candidate.organizationId,
+      taskId: revision.source.taskId,
+    });
+    const extraction = this.entity(candidate.organizationId, {
+      reason: 'revision',
+      agentId: candidate.agentId,
+      skillId: candidate.skillId,
+      candidateId: candidate.id,
+      evidenceProjectId: earlier?.evidenceProjectId ?? settings.projectId!,
+      evidenceTaskIds: earlier?.evidenceTaskIds ?? [revision.source.taskId],
+      note: null,
+      requestedBy: this.access.principal().sub,
+    });
+    const skillMd =
+      (revision.files ?? []).find((file) => file.path === 'SKILL.md')
+        ?.content ?? '';
+    await this.start(extraction, {
+      agentName: agent.name,
+      skill: candidate.name,
+      notes: revisionNotes(candidate, revision, comments, skillMd),
+    });
+  }
+
+  async list(
+    organizationId: string,
+    query: PageRequest & { status?: ApiTypes.SkillExtractionStatus },
+  ): Promise<Page<ApiTypes.SkillExtraction>> {
+    const page = await findPage(
+      this.extractions,
+      {
+        where: {
+          organizationId,
+          ...(query.status ? { status: query.status } : {}),
+        },
+        sortBy: 'createdAt',
+        direction: 'DESC',
+      },
+      query,
+    );
+    return mapPage(page, toResponse);
+  }
+
+  async get(
+    organizationId: string,
+    extractionId: string,
+  ): Promise<ApiTypes.SkillExtraction> {
+    const entity = await this.extractions.findOneBy({
+      organizationId,
+      id: extractionId,
+    });
+    if (!entity) {
+      throw new NotFoundException(
+        `Skill extraction ${extractionId} not found.`,
+      );
+    }
+    return toResponse(entity);
+  }
+
+  // ---- for ExtractionProgress ----------------------------------------
+
+  /** The extraction whose command this was (its ID the idempotency key), locked. */
+  async lockById(id: string): Promise<SkillExtractionEntity | null> {
+    return this.extractions.findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  /** The extraction a curator's task belongs to, locked. */
+  async lockByTask(
+    organizationId: string,
+    taskId: string,
+  ): Promise<SkillExtractionEntity | null> {
+    return this.extractions.findOne({
+      where: { organizationId, taskId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  async save(extraction: SkillExtractionEntity): Promise<void> {
+    extraction.updatedAt = new Date();
+    await this.extractions.save(extraction);
+  }
+
+  /** Succeeded or failed, once; `skill-extraction.ended`. */
+  async end(
+    extraction: SkillExtractionEntity,
+    status: 'succeeded' | 'failed',
+    failure: { code: string; message: string } | null = null,
+  ): Promise<void> {
+    if (extraction.status === 'succeeded' || extraction.status === 'failed') {
+      return;
+    }
+    extraction.status = status;
+    extraction.failure = failure;
+    await this.save(extraction);
+    await this.events.emit({
+      eventType: 'skill-extraction.ended',
+      aggregateId: extraction.id,
+      aggregateVersion: 2,
+      organizationId: extraction.organizationId,
+      payload: {
+        extractionId: extraction.id,
+        status,
+        taskId: extraction.taskId,
+        candidateId: extraction.candidateId,
+        failureCode: failure?.code ?? null,
+      },
+    });
+  }
+
+  // ---- internals -------------------------------------------------------
+
+  private async agentsOf(organizationId: string, agentId: string) {
+    await this.agents.findById(organizationId, agentId);
+    const states = await this.agents.statesOf(organizationId, [agentId]);
+    if (states[0].status !== 'active' || !states[0].latestVersionId) {
+      throw new SkillExtractionInvalidError(
+        `Agent ${states[0].name} must be active and published to curate a skill for.`,
+      );
+    }
+    return states;
+  }
+
+  private entity(
+    organizationId: string,
+    fields: Pick<
+      SkillExtractionEntity,
+      | 'reason'
+      | 'agentId'
+      | 'skillId'
+      | 'candidateId'
+      | 'evidenceProjectId'
+      | 'evidenceTaskIds'
+      | 'note'
+      | 'requestedBy'
+    >,
+  ): SkillExtractionEntity {
+    const now = new Date();
+    return Object.assign(new SkillExtractionEntity(), {
+      id: uuidv7(),
+      organizationId,
+      status: 'requested',
+      taskId: null,
+      failure: null,
+      createdAt: now,
+      updatedAt: now,
+      ...fields,
+    } satisfies SkillExtractionEntity);
+  }
+
+  /** Saved, announced and the curator's task asked of Hephaestus. */
+  private async start(
+    extraction: SkillExtractionEntity,
+    brief: { agentName: string; skill: string; notes: string },
+  ): Promise<void> {
+    const settings = await this.settings.of(extraction.organizationId);
+    if (!configured(settings)) {
+      throw new SkillEvolutionNotConfiguredError(
+        'Skill evolution needs to be on, with a learning project, a service account and the curator’s task template (curatorTemplateId).',
+      );
+    }
+    await this.extractions.insert(
+      extraction as Parameters<Repository<SkillExtractionEntity>['insert']>[0],
+    );
+    await this.events.emit({
+      eventType: 'skill-extraction.requested',
+      aggregateId: extraction.id,
+      aggregateVersion: 1,
+      organizationId: extraction.organizationId,
+      payload: {
+        extractionId: extraction.id,
+        reason: extraction.reason,
+        agentId: extraction.agentId,
+        skillId: extraction.skillId,
+        candidateId: extraction.candidateId,
+        evidenceTaskIds: extraction.evidenceTaskIds,
+        requestedBy: extraction.requestedBy,
+      },
+    });
+    await this.events.send('hephaestus', {
+      eventId: extraction.id,
+      eventType: 'task.create',
+      aggregateId: extraction.id,
+      aggregateVersion: 1,
+      organizationId: extraction.organizationId,
+      projectId: settings.projectId,
+      payload: {
+        template: {
+          templateId: settings.curatorTemplateId,
+          serviceAccountId: settings.serviceAccountId,
+          inputs: {
+            agentId: extraction.agentId,
+            agentName: brief.agentName,
+            skill: brief.skill,
+            reason: extraction.reason,
+            candidateId: extraction.candidateId ?? 'none',
+            notes: brief.notes,
+          },
+          evidence: { taskIds: extraction.evidenceTaskIds },
+        },
+      },
+    });
+  }
+}
+
+function configured(
+  settings: Awaited<ReturnType<SkillEvolutionSettingsService['of']>>,
+): boolean {
+  return Boolean(
+    settings.enabled &&
+    settings.projectId &&
+    settings.serviceAccountId &&
+    settings.curatorTemplateId,
+  );
+}
+
+/** A revision's brief: what to change, and the SKILL.md it changes. */
+export function revisionNotes(
+  candidate: Pick<SkillCandidateEntity, 'id' | 'name' | 'latestRevision'>,
+  revision: Pick<SkillCandidateRevisionEntity, 'files'>,
+  comments: readonly ApiTypes.SkillCandidateComment[],
+  skillMd: string,
+): string {
+  const lines = comments.map((comment) => {
+    const where = comment.path
+      ? `${comment.path}${comment.line ? `:${comment.line}` : ''}: `
+      : '';
+    return `- ${where}${comment.body}`;
+  });
+  const shown =
+    skillMd.length > MAX_SKILL_MD_IN_NOTES
+      ? `${skillMd.slice(0, MAX_SKILL_MD_IN_NOTES)}\n…(shortened)`
+      : skillMd;
+  return [
+    `Revise candidate ${candidate.id} (skill ${candidate.name}, revision ${candidate.latestRevision}): propose it again with candidateId ${candidate.id}.`,
+    '',
+    'The reviewer asked for these changes:',
+    ...(lines.length ? lines : ['- (no comments)']),
+    '',
+    `Its files: ${(revision.files ?? []).map((file) => file.path).join(', ')}.`,
+    'Its SKILL.md now:',
+    '',
+    shown,
+  ].join('\n');
+}
+
+function toResponse(entity: SkillExtractionEntity): ApiTypes.SkillExtraction {
+  return {
+    id: entity.id,
+    organizationId: entity.organizationId,
+    reason: entity.reason,
+    status: entity.status,
+    agentId: entity.agentId,
+    skillId: entity.skillId,
+    candidateId: entity.candidateId,
+    evidence: {
+      projectId: entity.evidenceProjectId,
+      taskIds: entity.evidenceTaskIds,
+    },
+    note: entity.note,
+    taskId: entity.taskId,
+    failure: entity.failure,
+    requestedBy: entity.requestedBy,
+    createdAt: entity.createdAt.toISOString(),
+    updatedAt: entity.updatedAt.toISOString(),
+  };
+}

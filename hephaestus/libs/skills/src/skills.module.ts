@@ -9,7 +9,8 @@ import { SkillsService } from './skills.service.js';
 
 /** Hephaestus's copy of Agora's skills, which runs read (libs/skills). */
 @Module({
-  imports: [TypeOrmModule.forFeature([
+  imports: [
+    TypeOrmModule.forFeature([
       SkillEntity,
       SkillVersionEntity,
       SkillCandidateRevisionEntity,

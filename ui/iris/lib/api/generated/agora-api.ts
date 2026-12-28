@@ -640,6 +640,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/skill-extractions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description The organization's extractions, newest first; `since` for those requested after a time. */
+        get: operations["listSkillExtractions"];
+        put?: never;
+        /**
+         * @description A person asks the curator to turn finished tasks into a skill
+         *     (`../docs/skill-evolution.md`, Signals: a person): up to 20 tasks
+         *     of one project, the agent the skill is for (active, with a
+         *     published version) and, to improve one, the skill. Agora reads
+         *     each task from Hephaestus with the caller's token (refused or
+         *     unknown: `SKILL_EXTRACTION_INVALID`; unfinished likewise), then
+         *     sends Hephaestus a `task.create` command: a task from the
+         *     settings' `curatorTemplateId` in the learning project, as its
+         *     service account, with the tasks as its `evidence`. Needs skill
+         *     evolution on with a curator template (`SKILL_EVOLUTION_NOT_CONFIGURED`).
+         *     The candidate the curator proposes comes back through
+         *     Hephaestus's `skill-candidate.submitted`.
+         */
+        post: operations["requestSkillExtraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-extractions/{extractionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getSkillExtraction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/councils/announce": {
         parameters: {
             query?: never;
@@ -839,7 +891,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "SKILL_CANDIDATE_INVALID" | "SKILL_CANDIDATE_INVALID_TRANSITION" | "SKILL_CANDIDATE_UNEVALUATED" | "SKILL_CANDIDATE_REVISIONS_EXHAUSTED" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "SKILL_CANDIDATE_INVALID" | "SKILL_CANDIDATE_INVALID_TRANSITION" | "SKILL_CANDIDATE_UNEVALUATED" | "SKILL_EVOLUTION_NOT_CONFIGURED" | "SKILL_EXTRACTION_INVALID" | "SKILL_CANDIDATE_REVISIONS_EXHAUSTED" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1202,8 +1254,19 @@ export interface components {
             maxEvaluationCostUsd?: components["schemas"]["Usd"] | null;
             /** @description Revisions a candidate may have (3 unless set). */
             maxRevisions?: number;
+            /**
+             * Format: uuid
+             * @description The task template (Hephaestus's, in the learning project or the
+             *     organization's) extraction tasks are made from: its agent is the
+             *     curator, which needs the `skill_curation` capability. The
+             *     `skill-curator` kit makes one. Null: nothing is extracted, and
+             *     candidates are only written by hand.
+             */
+            curatorTemplateId?: string | null;
         };
         SkillEvolutionSettings: {
+            /** Format: uuid */
+            curatorTemplateId: string | null;
             enabled: boolean;
             /** Format: uuid */
             projectId: string | null;
@@ -1387,6 +1450,78 @@ export interface components {
         };
         SkillCandidatePage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SkillCandidateResponse"][];
+        };
+        /**
+         * @description `requested`: the task's command sent; `running`: Hephaestus made the
+         *     task; `succeeded`: the curator proposed a candidate (`candidateId`);
+         *     `failed`: Hephaestus refused the task, it failed or was cancelled,
+         *     it ended without proposing one, or Agora couldn't make the
+         *     candidate it proposed (`failure`).
+         * @enum {string}
+         */
+        SkillExtractionStatus: "requested" | "running" | "succeeded" | "failed";
+        /**
+         * @description `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+         * @enum {string}
+         */
+        SkillExtractionReason: "person" | "revision";
+        SkillExtractionRequest: {
+            /**
+             * Format: uuid
+             * @description The project of the evidence tasks.
+             */
+            projectId: string;
+            taskIds: string[];
+            /**
+             * Format: uuid
+             * @description The agent the skill is for.
+             */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description The skill to improve; left out for a new one.
+             */
+            skillId?: string;
+            /** @description What the person wants from it, for the curator's brief. */
+            note?: string;
+        };
+        SkillExtraction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            reason: components["schemas"]["SkillExtractionReason"];
+            status: components["schemas"]["SkillExtractionStatus"];
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            skillId: string | null;
+            /**
+             * Format: uuid
+             * @description The candidate it proposed, or for a revision the one it revises.
+             */
+            candidateId: string | null;
+            evidence: {
+                /** Format: uuid */
+                projectId: string;
+                taskIds: string[];
+            };
+            note: string | null;
+            /**
+             * Format: uuid
+             * @description The curator's task in the learning project, once Hephaestus made it.
+             */
+            taskId: string | null;
+            failure: null | {
+                code: string;
+                message: string;
+            };
+            requestedBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        SkillExtractionPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SkillExtraction"][];
         };
         /** @enum {string} */
         CouncilStatus: "active" | "archived";
@@ -2736,6 +2871,102 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listSkillExtractions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SkillExtractionStatus"];
+                since?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtractionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestSkillExtraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillExtractionRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtraction"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSkillExtraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtraction"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     announceCouncils: {
