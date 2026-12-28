@@ -11,6 +11,8 @@ describe("theme", () => {
   });
 
   it("writes a script that reads the given key", () => {
-    expect(themeScript("iris-theme")).toContain('localStorage.getItem("iris-theme")');
+    expect(themeScript("iris-theme")).toContain(
+      'localStorage.getItem("iris-theme")',
+    );
   });
 });

@@ -147,6 +147,15 @@ async function AgentDetails({ params }: Props) {
               ? `New tasks run version ${published.version}.`
               : "No published version: tasks can't use this agent yet."}
           </p>
+          <p className="mt-1 text-sm">
+            <Link
+              href={`/orgs/${organizationId}/agents/${agentId}/outcomes`}
+              className="underline"
+            >
+              Outcomes
+            </Link>
+            : whether its versions are getting better
+          </p>
         </div>
         {agent.status === "active" ? <ArchiveButton agent={ref} /> : null}
       </div>

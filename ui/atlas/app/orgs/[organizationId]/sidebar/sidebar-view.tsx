@@ -21,6 +21,7 @@ import {
   DashboardIcon,
   FilterIcon,
   FlaskIcon,
+  TargetIcon,
   HelpIcon,
   HierarchyIcon,
   IdBadgeIcon,
@@ -59,7 +60,12 @@ import { THEME_KEY } from "@/lib/theme";
 import { useDismiss } from "../../../components/use-dismiss";
 
 export interface SidebarData {
-  organization: { id: string; name: string; slug: string | null; deleting?: boolean };
+  organization: {
+    id: string;
+    name: string;
+    slug: string | null;
+    deleting?: boolean;
+  };
   /** The organizations the person manages, to switch to. */
   organizations: { id: string; name: string }[];
   user: { name: string; role: string | null };
@@ -84,6 +90,7 @@ const ICONS: Record<SidebarIconName, IconType> = {
   council: CouncilIcon,
   puzzle: PuzzleIcon,
   flask: FlaskIcon,
+  target: TargetIcon,
   rocket: RocketIcon,
   book: BookIcon,
   tag: TagIcon,
@@ -264,8 +271,18 @@ function Panel({
         <div
           className={`mt-1 flex ${collapsed ? "flex-col items-center gap-1" : "items-center gap-1"}`}
         >
-          <FooterLink href={HELP_URL} label="Help center" Icon={HelpIcon} collapsed={collapsed} />
-          <FooterLink href={SUPPORT_URL} label="Support" Icon={LifebuoyIcon} collapsed={collapsed} />
+          <FooterLink
+            href={HELP_URL}
+            label="Help center"
+            Icon={HelpIcon}
+            collapsed={collapsed}
+          />
+          <FooterLink
+            href={SUPPORT_URL}
+            label="Support"
+            Icon={LifebuoyIcon}
+            collapsed={collapsed}
+          />
         </div>
       </div>
     </nav>

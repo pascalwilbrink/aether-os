@@ -83,6 +83,10 @@ export type SuiteCase = KriterionSchema<"SuiteCase">;
 export type Evaluation = KriterionSchema<"EvaluationResponse">;
 export type EvaluationResult = KriterionSchema<"EvaluationResultResponse">;
 export type EvaluationUsage = KriterionSchema<"EvaluationUsageResponse">;
+export type OutcomeSummary = KriterionSchema<"OutcomeSummaryResponse">;
+export type OutcomeMeasures = KriterionSchema<"OutcomeMeasures">;
+export type VersionComparison = KriterionSchema<"VersionComparisonResponse">;
+export type AgentOutcome = KriterionSchema<"AgentOutcome">;
 
 /** Episteme's types (governed knowledge), from ../contracts/episteme.openapi.yaml. */
 export type EpistemeSchemas = EpistemeComponents["schemas"];

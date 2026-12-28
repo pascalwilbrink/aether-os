@@ -36,7 +36,7 @@ permissions:
 
 env:
   # What the flow and the browser suite need (e2e/CLAUDE.md).
-  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,loculus,archeion,iris,atlas
+  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,loculus,archeion,kriterion,iris,atlas
 
 jobs:
   flow:
@@ -80,7 +80,7 @@ jobs:
             -e AETHER_SERVICES="$SERVICES" \
             -e LOG_FORMAT=json \
             aether-os/all-in-one:flow
-          ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3007 3020 3010 3012"
+          ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3007 3020 3018 3010 3012"
           for i in $(seq 1 90); do
             down=""
             for port in $ports; do
