@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   decisionsFor,
   matchedByLabel,
+  meetingOf,
   newItemOf,
   pathsFromText,
   shortCommit,
@@ -52,16 +53,27 @@ describe("knowledge", () => {
 
   it("says where an item came from and how it matched", () => {
     expect(
-      sourceLabel({ source: { kind: "task", taskId: null }, createdBy: "sa-1" }),
+      sourceLabel({
+        source: { kind: "task", taskId: null },
+        createdBy: "sa-1",
+      }),
     ).toBe("Proposed by an agent");
     expect(
       sourceLabel({
-        source: { kind: "session", taskId: null, sessionId: "s-1", agentId: "a-1" },
+        source: {
+          kind: "session",
+          taskId: null,
+          sessionId: "s-1",
+          agentId: "a-1",
+        },
         createdBy: "ada",
       }),
     ).toBe("Proposed in a council session");
     expect(
-      sourceLabel({ source: { kind: "person", taskId: null }, createdBy: "ada" }),
+      sourceLabel({
+        source: { kind: "person", taskId: null },
+        createdBy: "ada",
+      }),
     ).toBe("Written by ada");
     expect(
       sourceLabel({
@@ -118,9 +130,23 @@ describe("knowledge", () => {
       error: expect.stringContaining('not "../secrets/"'),
     });
     expect(pathsFromText("/etc/")).toMatchObject({ error: expect.any(String) });
-    expect(pathsFromText("a/../b")).toMatchObject({ error: expect.any(String) });
+    expect(pathsFromText("a/../b")).toMatchObject({
+      error: expect.any(String),
+    });
     expect(
       pathsFromText(Array.from({ length: 21 }, (_, i) => `d${i}/`).join("\n")),
     ).toEqual({ error: "At most 20 paths." });
+  });
+
+  it("finds the meeting an item was proposed from", () => {
+    expect(
+      meetingOf({
+        references: [
+          { kind: "task", id: "t-1" },
+          { kind: "meeting", id: "m-1" },
+        ],
+      }),
+    ).toBe("m-1");
+    expect(meetingOf({ references: [] })).toBeUndefined();
   });
 });

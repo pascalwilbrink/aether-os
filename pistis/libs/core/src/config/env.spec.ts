@@ -17,7 +17,7 @@ describe('zEnv', () => {
       PISTIS_ISSUER: 'http://localhost:3003/oidc',
       ACCESS_TOKEN_TTL_SECONDS: 600,
     });
-    // Iris and Atlas; Hephaestus, Proxenos, Kairos, Kerykes, Agora, Seshat, Loculus, Pylon, Ergon, Episteme, Themis, Kriterion, Archeion and OPA as platform services; operators.
+    // Iris and Atlas; Hephaestus, Proxenos, Kairos, Kerykes, Agora, Seshat, Loculus, Pylon, Ergon, Episteme, Themis, Kriterion, Archeion, Synaxis and OPA as platform services; operators.
     expect(env.PISTIS_CLIENTS.map((client) => client.client_id)).toEqual([
       'iris',
       'atlas',
@@ -34,6 +34,7 @@ describe('zEnv', () => {
       'themis',
       'kriterion',
       'archeion',
+      'synaxis',
       'opa',
       'operator',
     ]);

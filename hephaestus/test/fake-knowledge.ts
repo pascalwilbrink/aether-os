@@ -17,6 +17,9 @@ import {
   type KnowledgeScope,
   type KnowledgeSearch,
   type KnowledgeSearchResults,
+  type Meeting,
+  type MeetingTranscript,
+  type TranscriptSegments,
 } from '@hephaestus/runner';
 
 /** A knowledge item as Seshat would return it. */
@@ -57,6 +60,11 @@ export class FakeKnowledgeBase extends KnowledgeBase {
   available = false;
   /** Episteme's concepts: off unless set. */
   vocabulary = false;
+  /** Synaxis's meetings: off unless set. */
+  meetings = false;
+  readonly meetingsById = new Map<string, Meeting>();
+  readonly transcriptsOf = new Map<string, MeetingTranscript[]>();
+  readonly segmentsOf = new Map<string, TranscriptSegments['items']>();
   readonly concepts = new Map<string, Concept>();
   readonly items = new Map<string, KnowledgeItem>();
   results: KnowledgeSearchResults = { results: [], semantic: true };
@@ -157,6 +165,45 @@ export class FakeKnowledgeBase extends KnowledgeBase {
     return concept
       ? Promise.resolve(concept)
       : Promise.reject(new KnowledgeError('Episteme answered 404'));
+  }
+
+  meeting(scope: KnowledgeScope, meetingId: string): Promise<Meeting> {
+    this.calls.push({ method: 'meeting', scope, input: meetingId });
+    const meeting = this.meetingsById.get(meetingId);
+    return meeting
+      ? Promise.resolve(meeting)
+      : Promise.reject(new KnowledgeError('Synaxis answered 404'));
+  }
+
+  transcripts(
+    scope: KnowledgeScope,
+    meetingId: string,
+  ): Promise<MeetingTranscript[]> {
+    this.calls.push({ method: 'transcripts', scope, input: meetingId });
+    return Promise.resolve(this.transcriptsOf.get(meetingId) ?? []);
+  }
+
+  /** Segments after an ordinal, as Synaxis pages them. */
+  segments(
+    scope: KnowledgeScope,
+    meetingId: string,
+    transcriptId: string,
+    page: { after?: number; limit: number },
+  ): Promise<TranscriptSegments> {
+    this.calls.push({
+      method: 'segments',
+      scope,
+      input: { meetingId, transcriptId, ...page },
+    });
+    const all = (this.segmentsOf.get(transcriptId) ?? []).filter(
+      (segment) => segment.ordinal > (page.after ?? -1),
+    );
+    const items = all.slice(0, page.limit);
+    return Promise.resolve({
+      items,
+      nextAfter:
+        all.length > page.limit ? items[items.length - 1].ordinal : null,
+    });
   }
 
   propose(

@@ -288,6 +288,7 @@ import {
         return HttpKnowledgeBase.from({
           seshat: config.get('SESHAT_URL', { infer: true }),
           episteme: config.get('EPISTEME_URL', { infer: true }),
+          synaxis: config.get('SYNAXIS_URL', { infer: true }),
         });
       },
     },

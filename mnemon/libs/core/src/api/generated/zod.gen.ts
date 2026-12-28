@@ -21,6 +21,7 @@ export const zAuditService = z.enum([
   'proxenos',
   'pylon',
   'seshat',
+  'synaxis',
   'themis',
 ]);
 

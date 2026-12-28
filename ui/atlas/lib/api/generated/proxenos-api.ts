@@ -4,6 +4,170 @@
  */
 
 export interface paths {
+    "/v1/organizations/{organizationId}/meeting-providers/recall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The organization's Recall.ai connection: whether it's connected,
+         *     its region, the key's last four characters, and the webhook URL to
+         *     give Recall (its dashboard's webhook endpoint). Never the key or the
+         *     secret.
+         */
+        get: operations["getRecallConnection"];
+        /**
+         * @description Connects the organization's Recall.ai account, or replaces its key:
+         *     the API key and the webhook signing secret (`whsec_…`, Recall's
+         *     dashboard) are written to OpenBao, never to Proxenos's database.
+         *     The key is checked with Recall first (`RECALL_KEY_REFUSED` when
+         *     Recall refuses it). `If-Match` on the connection's `version` (`0`
+         *     when none).
+         */
+        put: operations["setRecallConnection"];
+        post?: never;
+        /**
+         * @description Disconnects Recall.ai: the key and secret are deleted from OpenBao.
+         *     Bots already in calls are left to finish; their webhooks are then
+         *     refused.
+         */
+        delete: operations["removeRecallConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Sends a Recall.ai bot into a call. Idempotent on Synaxis's `botId`:
+         *     asking again for the same bot answers the one already sent (`200`),
+         *     and Recall is asked with the bot's ID as its idempotency key, so a
+         *     retried request never sends two. The bot's metadata carries the
+         *     organization, meeting and bot IDs, which Recall's webhooks bring
+         *     back. `MEETING_PROVIDER_NOT_CONNECTED` without a connection;
+         *     `MEETING_PROVIDER_REFUSED` when Recall refuses the request (a link
+         *     it can't join); 503 when Recall doesn't answer.
+         */
+        post: operations["createMeetingBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-bots/{botId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A bot by Synaxis's ID, with its status as Recall reports it now
+         *     (asked when its webhooks went quiet).
+         */
+        get: operations["getMeetingBot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-bots/{botId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Tells the bot to leave its call (one that already left is fine). */
+        post: operations["leaveMeetingBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-bots/{botId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Download links for what the bot recorded (Recall's own, expiring):
+         *     the mixed video and audio, the transcript and the participants'
+         *     joins and leaves, each when there is one. Synaxis downloads them
+         *     once and keeps them in Loculus; the links aren't stored anywhere.
+         */
+        get: operations["getMeetingBotMedia"];
+        put?: never;
+        post?: never;
+        /** @description Deletes the bot's media at Recall, once Synaxis has its own copy. */
+        delete: operations["deleteMeetingBotMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/recall/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Recall.ai's webhooks for one organization (the URL its connection
+         *     shows). Verified as Svix signs them (`webhook-id`,
+         *     `webhook-timestamp`, `webhook-signature`, or the same headers with
+         *     `svix-`; at most five minutes old), refused otherwise (`401`). A
+         *     delivery is handled once (its ID). Bot status changes of a bot
+         *     Synaxis sent publish `meeting-bot.status-changed`, and `bot.done`
+         *     also `meeting-bot.media-ready`; anything else is acknowledged.
+         */
+        post: operations["recallWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/github/connect": {
         parameters: {
             query?: never;
@@ -381,10 +545,101 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INSTALLATION_NOT_ACTIVE" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_ALREADY_LINKED" | "REPOSITORY_BLOB_TOO_LARGE" | "INSTALLATION_NOT_ORGANIZATION" | "GITHUB_PERMISSION_MISSING" | "REPOSITORY_NAME_TAKEN" | "REPOSITORY_NOT_COVERED" | "IDEMPOTENCY_KEY_REUSED";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INSTALLATION_NOT_ACTIVE" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_ALREADY_LINKED" | "REPOSITORY_BLOB_TOO_LARGE" | "INSTALLATION_NOT_ORGANIZATION" | "GITHUB_PERMISSION_MISSING" | "REPOSITORY_NAME_TAKEN" | "REPOSITORY_NOT_COVERED" | "IDEMPOTENCY_KEY_REUSED" | "MEETING_PROVIDER_NOT_CONNECTED" | "MEETING_PROVIDER_REFUSED" | "RECALL_KEY_REFUSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
+        };
+        /**
+         * @description Where the Recall.ai account lives (`https://<region>.recall.ai`).
+         * @enum {string}
+         */
+        RecallRegion: "us-east-1" | "us-west-2" | "eu-central-1" | "ap-northeast-1";
+        RecallConnectionRequest: {
+            region: components["schemas"]["RecallRegion"];
+            apiKey: string;
+            /** @description Recall's webhook signing secret (`whsec_…`). */
+            webhookSecret: string;
+        };
+        RecallConnection: {
+            /** Format: uuid */
+            organizationId: string;
+            /** @constant */
+            provider: "recall";
+            connected: boolean;
+            region: components["schemas"]["RecallRegion"] | null;
+            /** @description The key's last four characters. */
+            keyHint: string | null;
+            /**
+             * Format: uri
+             * @description Where Recall sends this organization's webhooks.
+             */
+            webhookUrl: string;
+            connectedBy: string | null;
+            /** Format: date-time */
+            connectedAt: string | null;
+            /** @description 0 when never connected. */
+            version: number;
+        };
+        /** @enum {string} */
+        MeetingBotCapability: "record_audio" | "record_video" | "transcribe";
+        MeetingBotRequest: {
+            /**
+             * Format: uuid
+             * @description Synaxis's bot.
+             */
+            botId: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uri */
+            meetingUrl: string;
+            botName: string;
+            /**
+             * Format: date-time
+             * @description When to join (Recall schedules it); at once when null or past.
+             */
+            joinAt?: string | null;
+            capabilities: components["schemas"]["MeetingBotCapability"][];
+        };
+        /**
+         * @description Recall's status in Aether-os's words: `requested` (Recall took it),
+         *     `joining`, `waiting_room`, `in_call` (recording or not), `call_ended`,
+         *     `done` (its media is ready), `failed` (Recall's `fatal`, or recording
+         *     refused).
+         * @enum {string}
+         */
+        MeetingBotStatus: "requested" | "joining" | "waiting_room" | "in_call" | "call_ended" | "done" | "failed";
+        MeetingBot: {
+            /** Format: uuid */
+            botId: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @constant */
+            provider: "recall";
+            providerBotId: string;
+            status: components["schemas"]["MeetingBotStatus"];
+            /** @description Recall's own status code. */
+            code: string | null;
+            /** @description Recall's reason, e.g. `timeout_exceeded_waiting_room`. */
+            subCode: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MeetingBotMediaLink: {
+            /** Format: uri */
+            url: string;
+            /** @description `mp4`, `mp3`, `json`. */
+            format: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        MeetingBotMedia: {
+            video: components["schemas"]["MeetingBotMediaLink"] | null;
+            audio: components["schemas"]["MeetingBotMediaLink"] | null;
+            /** @description Recall's transcript as JSON: a list of `{ participant: { id, name, email? }, words: [{ text, start_timestamp: { relative }, end_timestamp: { relative } }] }`. */
+            transcript: components["schemas"]["MeetingBotMediaLink"] | null;
+            /** @description Joins and leaves as JSON: a list of `{ action: join | leave, participant: { id, name, email? }, timestamp: { absolute } }`. */
+            participantEvents: components["schemas"]["MeetingBotMediaLink"] | null;
         };
         /** Format: date-time */
         Timestamp: string;
@@ -638,6 +893,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+         *     `version`; someone changed it since it was read. Read it again and
+         *     retry.
+         */
+        VersionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
         DomainError: {
             headers: {
@@ -665,6 +933,8 @@ export interface components {
         ProjectId: string;
         InstallationId: string;
         LinkId: string;
+        /** @description Synaxis's bot ID. */
+        BotId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -673,9 +943,21 @@ export interface components {
          *     (otherwise `400 INVALID_CURSOR`).
          */
         Cursor: string;
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        IfMatch: string;
     };
     requestBodies: never;
     headers: {
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
         /**
          * @description Seconds to wait before trying again (RFC 9110): with every `429`,
          *     and every `503` (5 seconds unless the service knows better).
@@ -692,6 +974,291 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getRecallConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecallConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The connection */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeRecallConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected (or never connected). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createMeetingBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingBotRequest"];
+            };
+        };
+        responses: {
+            /** @description Already sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingBot"];
+                };
+            };
+            /** @description Sent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingBot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMeetingBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingBot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    leaveMeetingBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Told to leave. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMeetingBotMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingBotMedia"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteMeetingBotMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description Synaxis's bot ID. */
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted (or already gone). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    recallWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "webhook-id"?: string;
+                "webhook-timestamp"?: string;
+                "webhook-signature"?: string;
+                "svix-id"?: string;
+                "svix-timestamp"?: string;
+                "svix-signature"?: string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Accepted (or already received). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     connectGitHub: {
         parameters: {
             query?: never;

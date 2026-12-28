@@ -1,0 +1,20 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: meeting-knowledge-automation
+  displayName: Extract knowledge when a transcript is final
+  description: A Kairos automation in the project starting the kit's agent on each meeting's final transcript.
+  version: 1.0.0
+  category: meetings
+  tags: [automation, meeting, knowledge]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with an `agent` step (meeting-knowledge).
+  resource:
+    service: kairos
+    type: automation
+    key: extract
+    request: templates/automation.yaml.hbs
+  requires:
+    archeion: ^1.0.0

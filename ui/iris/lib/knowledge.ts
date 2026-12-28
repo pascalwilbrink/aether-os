@@ -8,18 +8,40 @@ export type KnowledgeItem = Schemas["KnowledgeItemResponse"];
 export type NewKnowledgeItem = Schemas["CreateKnowledgeItemRequest"];
 export type KnowledgeRepository = Schemas["KnowledgeRepositoryResponse"];
 
-export const TYPES: { value: KnowledgeItemType; label: string; hint: string }[] = [
-  { value: "decision", label: "Decision", hint: "A choice and why it was made" },
-  { value: "convention", label: "Convention", hint: "How things are done here" },
+export const TYPES: {
+  value: KnowledgeItemType;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: "decision",
+    label: "Decision",
+    hint: "A choice and why it was made",
+  },
+  {
+    value: "convention",
+    label: "Convention",
+    hint: "How things are done here",
+  },
   { value: "fact", label: "Fact", hint: "Something true about the project" },
-  { value: "architecture", label: "Architecture", hint: "How the system is put together" },
-  { value: "lesson", label: "Lesson", hint: "What went wrong or right, and what to do next time" },
+  {
+    value: "architecture",
+    label: "Architecture",
+    hint: "How the system is put together",
+  },
+  {
+    value: "lesson",
+    label: "Lesson",
+    hint: "What went wrong or right, and what to do next time",
+  },
   { value: "document", label: "Document", hint: "A file, indexed for search" },
 ];
 
 /** The types a person writes (documents are uploaded). */
 export const WRITABLE_TYPES = TYPES.filter(
-  (type): type is (typeof TYPES)[number] & { value: WritableKnowledgeItemType } =>
+  (
+    type,
+  ): type is (typeof TYPES)[number] & { value: WritableKnowledgeItemType } =>
     type.value !== "document",
 );
 
@@ -30,29 +52,31 @@ export const isKnowledgeItemType = (
   value: string | undefined,
 ): value is KnowledgeItemType => TYPES.some((type) => type.value === value);
 
-const STATUS: Record<KnowledgeItemStatus, { label: string; classes: string }> = {
-  proposed: {
-    label: "Proposed",
-    classes: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  },
-  accepted: {
-    label: "Accepted",
-    classes:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  },
-  rejected: {
-    label: "Rejected",
-    classes: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
-  },
-  superseded: {
-    label: "Superseded",
-    classes: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-  },
-  retired: {
-    label: "Retired",
-    classes: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-  },
-};
+const STATUS: Record<KnowledgeItemStatus, { label: string; classes: string }> =
+  {
+    proposed: {
+      label: "Proposed",
+      classes:
+        "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    },
+    accepted: {
+      label: "Accepted",
+      classes:
+        "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    },
+    rejected: {
+      label: "Rejected",
+      classes: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+    },
+    superseded: {
+      label: "Superseded",
+      classes: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+    },
+    retired: {
+      label: "Retired",
+      classes: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+    },
+  };
 export const knowledgeStatus = (status: KnowledgeItemStatus) => STATUS[status];
 
 export const isKnowledgeItemStatus = (
@@ -89,6 +113,11 @@ export function sourceLabel(item: Pick<KnowledgeItem, "source" | "createdBy">) {
   return item.source.kind === "task"
     ? "Proposed by an agent"
     : `Written by ${item.createdBy}`;
+}
+
+/** The meeting an item was proposed from (a `meeting` reference), if any. */
+export function meetingOf(item: Pick<KnowledgeItem, "references">) {
+  return item.references.find((reference) => reference.kind === "meeting")?.id;
 }
 
 /** A commit's short form, as GitHub shows it. */

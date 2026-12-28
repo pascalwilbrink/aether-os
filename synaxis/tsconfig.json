@@ -1,0 +1,59 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@synaxis/core": [
+        "./libs/core/src/index.ts"
+      ],
+      "@synaxis/core/*": [
+        "./libs/core/src/*"
+      ],
+      "@synaxis/tenancy": [
+        "./libs/tenancy/src/index.ts"
+      ],
+      "@synaxis/tenancy/*": [
+        "./libs/tenancy/src/*"
+      ],
+      "@synaxis/meetings": [
+        "./libs/meetings/src/index.ts"
+      ],
+      "@synaxis/meetings/*": [
+        "./libs/meetings/src/*"
+      ],
+      "@synaxis/bots": [
+        "./libs/bots/src/index.ts"
+      ],
+      "@synaxis/bots/*": [
+        "./libs/bots/src/*"
+      ],
+      "@synaxis/media": [
+        "./libs/media/src/index.ts"
+      ],
+      "@synaxis/media/*": [
+        "./libs/media/src/*"
+      ]
+    },
+    "rewriteRelativeImportExtensions": true
+  }
+}

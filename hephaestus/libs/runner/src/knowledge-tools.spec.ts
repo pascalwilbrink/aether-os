@@ -5,10 +5,15 @@ import type {
   Concept,
   KnowledgeBase,
   KnowledgeItem,
+  Meeting,
+  MeetingTranscript,
 } from './knowledge-base.js';
 import {
+  clockOf,
   conceptTools,
   knowledgeTools,
+  meetingTools,
+  transcriptToRead,
   withPinnedContext,
   withVocabulary,
 } from './knowledge-tools.js';
@@ -323,5 +328,205 @@ describe('the knowledge an execution used', () => {
     await activity.flush();
     expect(written).toHaveLength(501);
     expect(written.at(-1)?.refId).toBe('r0');
+  });
+});
+
+describe('meetingTools', () => {
+  const scope = {
+    organizationId: 'org-1',
+    projectId: 'project-1',
+    token: 'task-token',
+  };
+  const meeting = (overrides: Partial<Meeting> = {}) =>
+    ({
+      id: '00000000-0000-7000-8000-0000000000a1',
+      projectId: 'project-1',
+      title: 'Release planning',
+      purpose: 'Decide the release date',
+      description: null,
+      status: 'ended',
+      scheduledStart: '2026-12-28T09:00:00Z',
+      startedAt: '2026-12-28T09:01:00Z',
+      endedAt: '2026-12-28T09:40:00Z',
+      timeZone: 'Europe/Amsterdam',
+      agenda: [{ key: 'date', title: 'The date' }],
+      participants: [
+        {
+          id: 'p-1',
+          kind: 'person',
+          displayName: 'Ada',
+          email: 'ada@example.com',
+          role: 'organizer',
+          status: 'joined',
+        },
+        {
+          id: 'p-2',
+          kind: 'guest',
+          displayName: 'Gone',
+          role: 'attendee',
+          status: 'removed',
+        },
+      ],
+      ...overrides,
+    }) as unknown as Meeting;
+  const transcript = (overrides: Partial<MeetingTranscript> = {}) =>
+    ({
+      id: '00000000-0000-7000-8000-0000000000b1',
+      kind: 'final',
+      status: 'final',
+      current: true,
+      language: 'en',
+      segmentCount: 3,
+      createdAt: '2026-12-28T10:00:00Z',
+      speakers: [
+        { speakerKey: 's1', label: 'Ada L.', participantId: 'p-1' },
+        { speakerKey: 's2', label: 'Bob', participantId: null },
+      ],
+      ...overrides,
+    }) as unknown as MeetingTranscript;
+  const base = (found: Meeting, segmentsAfter: number[] = []) => {
+    const calls: unknown[] = [];
+    return {
+      calls,
+      knowledge: {
+        meetings: true,
+        meeting: (s: unknown, id: string) => {
+          calls.push(['meeting', s, id]);
+          return Promise.resolve(found);
+        },
+        transcripts: () => Promise.resolve([transcript()]),
+        segments: (
+          _s: unknown,
+          _m: string,
+          _t: string,
+          page: { after?: number; limit: number },
+        ) => {
+          calls.push(['segments', page]);
+          segmentsAfter.push(page.after ?? -1);
+          return Promise.resolve({
+            items: [
+              {
+                ordinal: 0,
+                speakerKey: 's1',
+                startMs: 0,
+                endMs: 900,
+                text: 'Friday.',
+              },
+              {
+                ordinal: 1,
+                speakerKey: 's2',
+                startMs: 61_500,
+                endMs: 62_000,
+                text: 'Agreed.',
+              },
+              {
+                ordinal: 2,
+                speakerKey: null,
+                startMs: 3_725_000,
+                endMs: 3_726_000,
+                text: '...',
+              },
+            ],
+            nextAfter: 2,
+          });
+        },
+      } as unknown as KnowledgeBase,
+    };
+  };
+
+  it('reads a meeting of the project with the task token, leaving out addresses and removed people', async () => {
+    const { knowledge, calls } = base(meeting());
+    const tools = meetingTools(knowledge, scope);
+    const answer = (await tools.read_meeting.execute!(
+      { meetingId: '00000000-0000-7000-8000-0000000000a1' },
+      {} as never,
+    )) as { participants: unknown[]; transcripts: unknown[] };
+    expect(calls[0]).toEqual([
+      'meeting',
+      scope,
+      '00000000-0000-7000-8000-0000000000a1',
+    ]);
+    expect(answer.participants).toEqual([
+      { id: 'p-1', kind: 'person', name: 'Ada', role: 'organizer' },
+    ]);
+    expect(JSON.stringify(answer)).not.toContain('ada@example.com');
+    expect(answer.transcripts).toEqual([
+      expect.objectContaining({ kind: 'final', segments: 3 }),
+    ]);
+  });
+
+  it("refuses another project's meeting, or one outside any", async () => {
+    for (const projectId of ['project-2', null]) {
+      const tools = meetingTools(
+        base(meeting({ projectId } as Partial<Meeting>)).knowledge,
+        scope,
+      );
+      await expect(
+        tools.read_transcript.execute!(
+          { meetingId: '00000000-0000-7000-8000-0000000000a1' },
+          {} as never,
+        ),
+      ).rejects.toThrow("isn't one of this project's");
+    }
+  });
+
+  it('reads what was said with mapped names, unconfirmed labels and times, page by page', async () => {
+    const afters: number[] = [];
+    const tools = meetingTools(base(meeting(), afters).knowledge, scope);
+    const answer = await tools.read_transcript.execute!(
+      { meetingId: '00000000-0000-7000-8000-0000000000a1', after: 7 },
+      {} as never,
+    );
+    expect(afters).toEqual([7]);
+    expect(answer).toEqual({
+      transcriptId: '00000000-0000-7000-8000-0000000000b1',
+      language: 'en',
+      segments: [
+        { at: '0:00', speaker: 'Ada', text: 'Friday.' },
+        { at: '1:01', speaker: 'Bob (unconfirmed)', text: 'Agreed.' },
+        { at: '1:02:05', speaker: null, text: '...' },
+      ],
+      next: 2,
+    });
+  });
+
+  it('picks the current final transcript, or the one named', () => {
+    const older = transcript({ id: 'old', createdAt: '2026-12-28T09:00:00Z' });
+    const newer = transcript({ id: 'new' });
+    const live = transcript({ id: 'live', kind: 'live' });
+    expect(transcriptToRead([older, live, newer]).id).toBe('new');
+    expect(transcriptToRead([older, newer], 'old').id).toBe('old');
+    expect(() => transcriptToRead([live])).toThrow('no final transcript');
+    expect(() => transcriptToRead([older], 'other')).toThrow('no such');
+  });
+
+  it('writes times as minutes, and hours past an hour', () => {
+    expect(clockOf(59_999)).toBe('0:59');
+    expect(clockOf(3_600_000)).toBe('1:00:00');
+  });
+
+  it('proposes knowledge pointing at the meeting it came from', async () => {
+    const proposals: unknown[] = [];
+    const knowledge = {
+      propose: (_s: unknown, proposal: unknown) => {
+        proposals.push(proposal);
+        return Promise.resolve({ id: 'k-1', tags: [] });
+      },
+    } as unknown as KnowledgeBase;
+    const tools = knowledgeTools(knowledge, scope);
+    await tools.propose_knowledge.execute!(
+      {
+        type: 'decision',
+        title: 'Release on Friday',
+        body: 'We release on Friday.',
+        meetingId: '00000000-0000-7000-8000-0000000000a1',
+      },
+      {} as never,
+    );
+    expect(proposals[0]).toMatchObject({
+      references: [
+        { kind: 'meeting', id: '00000000-0000-7000-8000-0000000000a1' },
+      ],
+    });
   });
 });

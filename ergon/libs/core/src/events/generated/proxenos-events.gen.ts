@@ -327,6 +327,40 @@ export interface GithubIssueOpened {
   fromAetherOs: boolean;
 }
 
+/**
+ * Payload of `meeting-bot.media-ready`.
+ */
+export interface MeetingBotMediaReady {
+  botId: string;
+  meetingId: string;
+  provider: 'recall';
+  providerBotId: string;
+}
+
+/**
+ * Payload of `meeting-bot.status-changed`.
+ */
+export interface MeetingBotStatusChanged {
+  botId: string;
+  meetingId: string;
+  provider: 'recall';
+  providerBotId: string;
+  status:
+    'joining' | 'waiting_room' | 'in_call' | 'call_ended' | 'done' | 'failed';
+  /**
+   * Recall's status code.
+   */
+  code: string | null;
+  /**
+   * Recall's reason.
+   */
+  subCode: string | null;
+  /**
+   * When Recall says it changed.
+   */
+  at: string;
+}
+
 /** Every Proxenos event type, mapped to its payload. */
 export interface ProxenosEventPayloads {
   'git.installation-changed': GitInstallationChanged;
@@ -337,6 +371,8 @@ export interface ProxenosEventPayloads {
   'github.issue-comment.created': GithubIssueCommentCreated;
   'github.issue.labeled': GithubIssueLabeled;
   'github.issue.opened': GithubIssueOpened;
+  'meeting-bot.media-ready': MeetingBotMediaReady;
+  'meeting-bot.status-changed': MeetingBotStatusChanged;
 }
 
 export type ProxenosEventType = keyof ProxenosEventPayloads;
@@ -351,4 +387,6 @@ export const PROXENOS_EVENT_TYPES = [
   'github.issue-comment.created',
   'github.issue.labeled',
   'github.issue.opened',
+  'meeting-bot.media-ready',
+  'meeting-bot.status-changed',
 ] as const satisfies readonly ProxenosEventType[];

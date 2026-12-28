@@ -105,6 +105,12 @@ export const { url } = await deployService({
       secretPath: 'platform/pistis-clients/seshat',
     },
     {
+      id: 'synaxis',
+      kind: 'service',
+      permissions: ['platform:read', 'platform:manage', 'files:manage'],
+      secretPath: 'platform/pistis-clients/synaxis',
+    },
+    {
       id: 'themis',
       kind: 'service',
       permissions: ['platform:read'],

@@ -55,6 +55,19 @@ export const zEnv = z
      * `webhookSecret`), a platform secret only Proxenos reads.
      */
     GITHUB_APP_SECRET_PATH: z.string().min(1).default('platform/github-app'),
+    /**
+     * Where Recall.ai's API is (`../docs/synaxis.md`): unset, each
+     * organization's connection's region (`https://<region>.recall.ai`); set,
+     * this one for every organization (a test double).
+     */
+    RECALL_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+    /**
+     * Proxenos's own address as Recall.ai reaches it: the webhook URL an
+     * organization's connection shows (`<url>/v1/webhooks/recall/<id>`).
+     */
+    PROXENOS_PUBLIC_URL: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:3004'),
     OPENBAO_ADDR: z.url({ protocol: /^https?$/ }).optional(),
     OPENBAO_TOKEN: z.string().min(1).optional(),
     OPENBAO_KV_MOUNT: z.string().min(1).default('secret'),

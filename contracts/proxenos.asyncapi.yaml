@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Proxenos events
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Events Proxenos publishes to the `proxenos.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -19,6 +19,11 @@ info:
     indexes repository documents on (`../docs/knowledge.md`). Issue and push
     events have the webhook delivery as their aggregate: each is published
     once, and none replaces another.
+
+    Meeting bots (`../docs/synaxis.md`): the status of a Recall.ai bot
+    Synaxis sent, and when its media is ready, from Recall's webhooks.
+    The bot (Proxenos's record of it) is the aggregate, its
+    `aggregateVersion` growing with every status; Synaxis follows them.
 
 defaultContentType: application/json
 
@@ -50,6 +55,9 @@ channels:
       githubIssueLabeled: { $ref: "#/components/messages/githubIssueLabeled" }
       githubIssueCommentCreated:
         { $ref: "#/components/messages/githubIssueCommentCreated" }
+      meetingBotStatusChanged:
+        { $ref: "#/components/messages/meetingBotStatusChanged" }
+      meetingBotMediaReady: { $ref: "#/components/messages/meetingBotMediaReady" }
 
 operations:
   publishProxenosEvents:
@@ -64,6 +72,8 @@ operations:
       - $ref: "#/channels/proxenosEvents/messages/githubIssueOpened"
       - $ref: "#/channels/proxenosEvents/messages/githubIssueLabeled"
       - $ref: "#/channels/proxenosEvents/messages/githubIssueCommentCreated"
+      - $ref: "#/channels/proxenosEvents/messages/meetingBotStatusChanged"
+      - $ref: "#/channels/proxenosEvents/messages/meetingBotMediaReady"
 
 components:
   messages:
@@ -160,6 +170,33 @@ components:
             properties:
               eventType: { const: git.pushed }
               payload: { $ref: "#/components/schemas/GitPushed" }
+
+    meetingBotStatusChanged:
+      name: meeting-bot.status-changed
+      summary: |
+        A Recall.ai bot Synaxis sent changed status (Recall's bot status
+        webhooks). Applied in order of `aggregateVersion`; a status Recall
+        reports twice is published once.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting-bot.status-changed }
+              payload: { $ref: "#/components/schemas/MeetingBotStatusChanged" }
+
+    meetingBotMediaReady:
+      name: meeting-bot.media-ready
+      summary: |
+        A bot is done and its media can be downloaded (`GET
+        …/meeting-bots/{botId}/media`). Never the links themselves.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting-bot.media-ready }
+              payload: { $ref: "#/components/schemas/MeetingBotMediaReady" }
 
   schemas:
     Uuid:
@@ -461,3 +498,27 @@ components:
         repositoryId: { $ref: "#/components/schemas/Uuid" }
         fullName: { type: string }
         reason: { type: string, enum: [unlinked, repository-removed] }
+    MeetingBotStatusChanged:
+      type: object
+      additionalProperties: false
+      required: [botId, meetingId, provider, providerBotId, status, code, subCode, at]
+      properties:
+        botId: { $ref: "#/components/schemas/Uuid", description: "Synaxis's bot." }
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        provider: { const: recall }
+        providerBotId: { type: string }
+        status:
+          type: string
+          enum: [joining, waiting_room, in_call, call_ended, done, failed]
+        code: { type: [string, "null"], description: "Recall's status code." }
+        subCode: { type: [string, "null"], description: "Recall's reason." }
+        at: { type: string, format: date-time, description: "When Recall says it changed." }
+    MeetingBotMediaReady:
+      type: object
+      additionalProperties: false
+      required: [botId, meetingId, provider, providerBotId]
+      properties:
+        botId: { $ref: "#/components/schemas/Uuid" }
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        provider: { const: recall }
+        providerBotId: { type: string }

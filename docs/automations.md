@@ -79,6 +79,9 @@ A trigger `{ type: 'event', event, when?, includeServiceAccounts?, repositoryLin
   | `kriterion.skill-opportunity.detected` | `agent.id`, `taskTemplate.id`, `outcomes`, `withoutSkill` | the payload's `projectId` (where the evidence is) |
   | `kriterion.skill-version.struggling` | `skill.name`, `skill.version`, `agent.id`, `firstRoundPassRate` | the payload's `projectId` |
   | `agora.skill-candidate.proposed`, `.evaluated`, `.approved`, `.rejected`, `.changes-requested`, `.withdrawn` | `candidate.id`, `revision` | the event's (the learning project, `skill-evolution.md`) |
+  | `synaxis.meeting.ended` | `meeting.id`, `meeting.retention`, `meeting.participants` (never its title) | the event's (a project's meeting; the organization's fire nothing) |
+  | `synaxis.transcript.finalized` | `meeting.id`, `transcript.id`, `.language`, `.segments`, `.speakersMapped`, `councilTookPart` | the event's (what was said is untrusted: a task reads it through its tools) |
+  | `synaxis.bot.failed` | `meeting.id`, `bot.id`, `bot.failureReason` | the event's |
 
   Not listed (yet): Polis's, Pistis's and Pylon's events (membership and identity changes, budgets: Kerykes's to tell people about) and Kairos's own (no automation fires on automations).
 - **Only the automation's project:** the event's project (by the entry's rule) must be the automation's; an event of the organization or another project fires nothing.

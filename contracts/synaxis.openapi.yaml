@@ -1,0 +1,1407 @@
+openapi: 3.1.0
+info:
+  title: Synaxis API
+  version: 0.2.0
+  description: |
+    Meetings and conversations (`../docs/synaxis.md`, `../synaxis/CLAUDE.md`).
+    A meeting belongs to a project, or to the organization outside any
+    project (then optionally to one of its departments or teams): its
+    purpose, schedule, agenda, participants and channels (where the talk
+    happens). Step 1 of the design: the meeting record. Step 2: notes
+    bots (Recall.ai through Proxenos) sent into a meeting's call, what they
+    recorded kept in Loculus (audio and video as the meeting's retention
+    allows), their transcripts with speakers mapped to participants, and
+    attendance. Conversations with agents come in step 3.
+
+    Who may: `meeting:read` / `meeting:manage` in the meeting's project, or
+    `org:meeting:read` / `org:meeting:write` for the organization's own
+    meetings (never with a token limited to a project); the organization's
+    meeting settings need `org:meeting:settings` to change. Another
+    organization's meeting, or one in a project the caller can't see, is a
+    404.
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
+    lists paginated with `limit` / `cursor` → `items` / `nextCursor`, UUIDs,
+    `If-Match` on changes.
+
+security:
+  - pistis: []
+
+tags:
+  - name: meetings
+  - name: settings
+  - name: bots
+  - name: media
+
+paths:
+  /v1/organizations/{organizationId}/meetings/{meetingId}/bots:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [bots]
+      operationId: listMeetingBots
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: The bots sent into the meeting's calls, newest first.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BotList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [bots]
+      operationId: sendMeetingBot
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Sends a notes bot into one of the meeting's calls (`202`: it's
+        `requested`, and a dispatcher asks the provider 15 minutes before
+        the scheduled start, or at once). It joins under the organization's
+        bot name and says it's recording. What it's asked to do
+        (`capabilities`, by default what the meeting's retention allows:
+        always `transcribe`, `record_audio` from `audio`, `record_video`
+        from `video`) never exceeds the meeting's retention
+        (`MEETING_RETENTION_EXCEEDED`). One active notes bot per call
+        (`BOT_ALREADY_ACTIVE`); not for an ended or cancelled meeting
+        (`MEETING_CLOSED`); the call must be one of the meeting's
+        `external_call` channels that isn't ended (`MEETING_CHANNEL_INVALID`).
+        Without a provider connected for the organization (Proxenos's
+        Recall.ai connection), `MEETING_PROVIDER_UNAVAILABLE`.
+        `Idempotency-Key` required: the same key answers the same bot.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BotRequest" }
+      responses:
+        "202":
+          description: Requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/bots/{botId}/leave:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/BotId"
+    post:
+      tags: [bots]
+      operationId: leaveMeetingBot
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Calls a bot back: one not dispatched yet is `cancelled`; one in a
+        call is told to leave (it's `left` once the provider says so, and
+        what it recorded is still kept). A finished one is answered as it is.
+      responses:
+        "200":
+          description: The bot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bot" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/attendance:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [media]
+      operationId: listMeetingAttendance
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: |
+        Who joined and left the meeting's calls and when, oldest first, as
+        a bot saw it: each entry with the participant it was matched to
+        (by email address only), or none.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendancePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/recordings:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [media]
+      operationId: listMeetingRecordings
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: The meeting's recordings (audio, video), newest first, deleted ones included.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordingList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/RecordingId"
+    delete:
+      tags: [media]
+      operationId: deleteMeetingRecording
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: Deletes a recording's file; the recording stays, `deleted`.
+      responses:
+        "200":
+          description: The recording
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Recording" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}/download:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/RecordingId"
+    get:
+      tags: [media]
+      operationId: downloadMeetingRecording
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: A fresh signed download link for an `available` recording (Loculus), never stored.
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DownloadLink" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [media]
+      operationId: listMeetingTranscripts
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: The meeting's transcripts, newest first, each with its speakers.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscriptList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/TranscriptId"
+    get:
+      tags: [media]
+      operationId: getMeetingTranscript
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: A transcript and its speakers (segments are read with `…/segments`).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcript" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/segments:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/TranscriptId"
+    get:
+      tags: [media]
+      operationId: listTranscriptSegments
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: |
+        A transcript's segments in order, after the given `ordinal` (from
+        the start without one). What was said is untrusted text.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema: { type: integer, minimum: -1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SegmentPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/speakers/{speakerKey}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/TranscriptId"
+      - name: speakerKey
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    put:
+      tags: [media]
+      operationId: mapTranscriptSpeaker
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Maps a speaker to one of the meeting's participants (or unmaps it,
+        `participantId: null`). Changes no segment; a participant of
+        another meeting, or a removed one, is `SPEAKER_PARTICIPANT_INVALID`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpeakerMappingRequest" }
+      responses:
+        "200":
+          description: The transcript
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcript" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/download:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/TranscriptId"
+    get:
+      tags: [media]
+      operationId: downloadMeetingTranscript
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: |
+        The whole transcript as a file: JSON (the transcript, its speakers
+        and segments) or Markdown (who said what, with times), with the
+        speakers' mapped names as they are now.
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema: { type: string, enum: [json, markdown], default: markdown }
+      responses:
+        "200":
+          description: The file
+          content:
+            text/markdown:
+              schema: { type: string }
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meetings:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [meetings]
+      operationId: listMeetings
+      x-permission: "`meeting:read` in `projectId`, or `org:meeting:read` without it"
+      description: |
+        A project's meetings (`projectId`), or the organization's own
+        (without it: those in no project), soonest first by when they're
+        scheduled (a meeting without a schedule by when it was created).
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/MeetingStatus" }
+        - name: from
+          in: query
+          required: false
+          description: Meetings scheduled to start (or created) at or after this time.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+        - name: to
+          in: query
+          required: false
+          description: Meetings scheduled to start (or created) before this time.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The meetings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [meetings]
+      operationId: createMeeting
+      x-permission: "`meeting:manage` in `projectId`, or `org:meeting:write` without it"
+      description: |
+        A meeting, `scheduled`. The caller is its organizer (an `organizer`
+        participant when they're a person of the organization in Polis).
+        `projectId` must be an active project; `departmentId` and `teamId`
+        only without one, and active in Polis (`400` otherwise).
+        `retention` defaults to the organization's `maxRetention` and can't
+        exceed it (`MEETING_RETENTION_EXCEEDED`). With `Idempotency-Key`,
+        a second request with the same key answers with the meeting the
+        first one made.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingRequest" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [meetings]
+      operationId: getMeeting
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      responses:
+        "200":
+          description: The meeting
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [meetings]
+      operationId: updateMeeting
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Replaces what the meeting is about and when (its owner, status,
+        participants and channels change elsewhere). Not once it's `ended`
+        or `cancelled` (`MEETING_CLOSED`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingUpdate" }
+      responses:
+        "200":
+          description: The changed meeting
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/transitions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      tags: [meetings]
+      operationId: transitionMeeting
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        `start` (`scheduled` → `live`: its channels go live), `end` (`live`
+        → `ended`: its channels end) or `cancel` (`scheduled` →
+        `cancelled`). Any other is `MEETING_INVALID_TRANSITION`.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingTransitionRequest" }
+      responses:
+        "200":
+          description: The meeting in its new status
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/participants:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      tags: [meetings]
+      operationId: addMeetingParticipant
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Adds a participant, answered with the whole meeting. A `person` is a
+        Polis person of the organization (`personId`; its name, address and
+        user are read from Polis), at most once. A `guest` is someone outside
+        the organization (`displayName`, optionally `email`), only when the
+        organization's settings allow them (`MEETING_EXTERNAL_NOT_ALLOWED`).
+        An `agent` or a `council` names one of Agora's, at most once and at
+        most one council (`MEETING_PARTICIPANT_INVALID`); in step 1 they're
+        named, not run. At most 200 participants; not once the meeting is
+        `ended` or `cancelled` (`MEETING_CLOSED`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ParticipantRequest" }
+      responses:
+        "201":
+          description: The meeting with the participant
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/participants/{participantId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ParticipantId"
+    put:
+      tags: [meetings]
+      operationId: updateMeetingParticipant
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        A participant's role and status (`invited`, `accepted`, `declined`;
+        the others come from attendance, step 2). The organizer stays the
+        organizer.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ParticipantUpdate" }
+      responses:
+        "200":
+          description: The meeting with the changed participant
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+    delete:
+      tags: [meetings]
+      operationId: removeMeetingParticipant
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Removes a participant, answered with the meeting. One who joined
+        stays in the list as `removed` (step 2); the organizer can't be
+        removed (`MEETING_PARTICIPANT_INVALID`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The meeting without the participant
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/channels:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      tags: [meetings]
+      operationId: addMeetingChannel
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Adds a channel, answered with the meeting. Step 1 has only
+        `external_call`: a call on Zoom, Google Meet or Teams by its `https`
+        URL (`platform` read from it, `other` for any other host), once per
+        meeting (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
+        meeting is `ended` or `cancelled`. A channel added to a `live`
+        meeting is `live` at once.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelRequest" }
+      responses:
+        "201":
+          description: The meeting with the channel
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ChannelId"
+    delete:
+      tags: [meetings]
+      operationId: removeMeetingChannel
+      x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
+      description: |
+        Removes a channel of a `scheduled` meeting; a `live` meeting's channel
+        is ended instead, answered with the meeting.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The meeting
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/stream:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      tags: [meetings]
+      operationId: streamMeeting
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
+      description: |
+        Server-sent events: a `meeting` event with the whole `Meeting` at
+        once, then again after every change, each with an increasing `id`.
+        A client reconnecting with `Last-Event-ID` gets the meeting as it is
+        now and then what follows. A comment every 15 seconds keeps the
+        connection open. The stream ends a minute after the meeting ended
+        or was cancelled.
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string, maxLength: 40 }
+      responses:
+        "200":
+          description: The meeting's changes
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: "`event: meeting`, `id: <change>`, `data: <Meeting as JSON>`"
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meeting-settings:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [settings]
+      operationId: getMeetingSettings
+      x-permission: "`org:read`: anyone in the organization (they decide what meetings may keep)"
+      description: The organization's meeting settings (their defaults until changed).
+      responses:
+        "200":
+          description: The settings
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingSettings" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [settings]
+      operationId: updateMeetingSettings
+      x-permission: "`org:meeting:settings` (owners and admins)"
+      description: |
+        Replaces the settings. Lowering `maxRetention` or turning
+        `externalParticipants` off applies to what's asked from then on;
+        meetings already made keep theirs.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingSettingsRequest" }
+      responses:
+        "200":
+          description: The settings
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingSettings" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MeetingId:
+      name: meetingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ParticipantId:
+      name: participantId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ChannelId:
+      name: channelId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BotId:
+      name: botId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RecordingId:
+      name: recordingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TranscriptId:
+      name: transcriptId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 200 }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
+    IfMatch: { $ref: "./common.openapi.yaml#/components/parameters/IfMatch" }
+
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  responses:
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
+    VersionMismatch:
+      { $ref: "./common.openapi.yaml#/components/responses/VersionMismatch" }
+    DomainError:
+      description: A business rule forbids this (409, with a `DomainErrorCode`).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/DomainProblem" }
+
+  schemas:
+    # ---------- errors ----------
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
+    DomainErrorCode:
+      type: string
+      enum:
+        - ORGANIZATION_SUSPENDED
+        - PROJECT_ARCHIVED
+        - MEETING_INVALID_TRANSITION
+        - MEETING_CLOSED
+        - MEETING_RETENTION_EXCEEDED
+        - MEETING_EXTERNAL_NOT_ALLOWED
+        - MEETING_PARTICIPANT_INVALID
+        - MEETING_CHANNEL_INVALID
+        - MEETING_LIMIT
+        - MEETING_PROVIDER_UNAVAILABLE
+        - BOT_ALREADY_ACTIVE
+        - RECORDING_NOT_AVAILABLE
+        - SPEAKER_PARTICIPANT_INVALID
+    DomainProblem:
+      description: Problem details for a business-rule violation.
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
+
+    Timestamp:
+      type: string
+      format: date-time
+    Version:
+      type: integer
+      minimum: 1
+      description: Bumped on every change; the `ETag`, for `If-Match`.
+
+    # ---------- meetings ----------
+    MeetingStatus:
+      type: string
+      enum: [scheduled, live, ended, cancelled]
+    Retention:
+      description: |
+        What's kept of a meeting: the transcript only, and its audio, and its
+        video too (each includes the one before).
+      type: string
+      enum: [transcript, audio, video]
+    AgendaItem:
+      type: object
+      additionalProperties: false
+      required: [key, title]
+      properties:
+        key:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+          description: Unique in the agenda.
+        title: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 4000 }
+        minutes: { type: [integer, "null"], minimum: 1, maximum: 480 }
+    ContextRef:
+      description: |
+        What the meeting is about: one of Ergon's work items, a Seshat
+        knowledge item, an Episteme resource or an earlier meeting, by ID
+        (never their contents).
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          enum: [work_item, knowledge_item, knowledge_resource, meeting]
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"], maxLength: 200 }
+
+    MeetingRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 10000 }
+        purpose:
+          type: [string, "null"]
+          maxLength: 1000
+          description: What the meeting is for, in a sentence or two (later the brief agents get).
+        scheduledStart: { type: [string, "null"], format: date-time }
+        scheduledEnd:
+          type: [string, "null"]
+          format: date-time
+          description: After `scheduledStart`, which it needs.
+        timeZone:
+          type: [string, "null"]
+          maxLength: 64
+          description: An IANA time zone, for showing the schedule.
+        agenda:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/AgendaItem" }
+        context:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/ContextRef" }
+        retention: { $ref: "#/components/schemas/Retention" }
+        projectId: { type: [string, "null"], format: uuid }
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+          description: Only without `projectId`.
+        teamId:
+          type: [string, "null"]
+          format: uuid
+          description: Only without `projectId`.
+        participants:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/ParticipantRequest" }
+        channels:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/ChannelRequest" }
+
+    MeetingUpdate:
+      type: object
+      additionalProperties: false
+      required: [title, retention]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 10000 }
+        purpose:
+          type: [string, "null"]
+          maxLength: 1000
+          description: What the meeting is for, in a sentence or two (later the brief agents get).
+        scheduledStart: { type: [string, "null"], format: date-time }
+        scheduledEnd:
+          type: [string, "null"]
+          format: date-time
+          description: After `scheduledStart`, which it needs.
+        timeZone:
+          type: [string, "null"]
+          maxLength: 64
+          description: An IANA time zone, for showing the schedule.
+        agenda:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/AgendaItem" }
+        context:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/ContextRef" }
+        retention: { $ref: "#/components/schemas/Retention" }
+
+    MeetingTransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [start, end, cancel]
+
+    Meeting:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - projectId
+        - departmentId
+        - teamId
+        - title
+        - description
+        - purpose
+        - status
+        - scheduledStart
+        - scheduledEnd
+        - timeZone
+        - startedAt
+        - endedAt
+        - organizerId
+        - agenda
+        - context
+        - retention
+        - participants
+        - channels
+        - bots
+        - createdBy
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
+        departmentId: { type: [string, "null"], format: uuid }
+        teamId: { type: [string, "null"], format: uuid }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        purpose: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/MeetingStatus" }
+        scheduledStart: { type: [string, "null"], format: date-time }
+        scheduledEnd: { type: [string, "null"], format: date-time }
+        timeZone: { type: [string, "null"] }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        organizerId:
+          type: string
+          description: The `sub` of whoever created it (a person, or a service account).
+        agenda:
+          type: array
+          items: { $ref: "#/components/schemas/AgendaItem" }
+        context:
+          type: array
+          items: { $ref: "#/components/schemas/ContextRef" }
+        retention: { $ref: "#/components/schemas/Retention" }
+        participants:
+          type: array
+          items: { $ref: "#/components/schemas/Participant" }
+        channels:
+          type: array
+          items: { $ref: "#/components/schemas/Channel" }
+        bots:
+          type: array
+          description: The bots sent into its calls, newest first.
+          items: { $ref: "#/components/schemas/Bot" }
+        createdBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
+
+    MeetingPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Meeting" }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
+
+    # ---------- participants ----------
+    ParticipantKind:
+      type: string
+      enum: [person, guest, agent, council]
+    ParticipantRole:
+      type: string
+      enum: [organizer, attendee, observer, assistant, notetaker]
+    ParticipantStatus:
+      type: string
+      enum: [invited, accepted, declined, joined, left, removed]
+    ParticipantRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { $ref: "#/components/schemas/ParticipantKind" }
+        personId:
+          type: [string, "null"]
+          format: uuid
+          description: A Polis person (`person`).
+        displayName:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 200
+          description: A guest's name (required), or how an agent or council is shown.
+        email:
+          type: [string, "null"]
+          format: email
+          maxLength: 320
+          description: A guest's address (optional).
+        agentId: { type: [string, "null"], format: uuid, description: "An Agora agent (`agent`)." }
+        councilId: { type: [string, "null"], format: uuid, description: "An Agora council (`council`)." }
+        role:
+          description: "`attendee` by default; never `organizer`."
+          type: string
+          enum: [attendee, observer, assistant, notetaker]
+    ParticipantUpdate:
+      type: object
+      additionalProperties: false
+      required: [role, status]
+      properties:
+        role: { $ref: "#/components/schemas/ParticipantRole" }
+        status:
+          type: string
+          enum: [invited, accepted, declined]
+    Participant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - personId
+        - subject
+        - displayName
+        - email
+        - agentId
+        - councilId
+        - role
+        - status
+        - firstJoinedAt
+        - lastLeftAt
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ParticipantKind" }
+        personId: { type: [string, "null"], format: uuid }
+        subject:
+          type: [string, "null"]
+          description: A person's Pistis `sub`, once their person is linked to a user.
+        displayName: { type: string }
+        email: { type: [string, "null"] }
+        agentId: { type: [string, "null"], format: uuid }
+        councilId: { type: [string, "null"], format: uuid }
+        role: { $ref: "#/components/schemas/ParticipantRole" }
+        status: { $ref: "#/components/schemas/ParticipantStatus" }
+        firstJoinedAt: { type: [string, "null"], format: date-time }
+        lastLeftAt: { type: [string, "null"], format: date-time }
+
+    # ---------- channels ----------
+    ChannelMedium:
+      description: |
+        Where the talk happens: `external_call` (a call on another platform,
+        reached by bots), `aether_room` (a room Aether-os hosts, later),
+        `aether_text` (a Hephaestus session, step 3).
+      type: string
+      enum: [external_call, aether_room, aether_text]
+    ChannelStatus:
+      type: string
+      enum: [pending, live, ended, failed]
+    ChannelRequest:
+      type: object
+      additionalProperties: false
+      required: [medium, url]
+      properties:
+        medium:
+          type: string
+          enum: [external_call]
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: The call's `https` link.
+    Channel:
+      type: object
+      additionalProperties: false
+      required: [id, medium, status, url, platform, sessionId, startedAt, endedAt]
+      properties:
+        id: { type: string, format: uuid }
+        medium: { $ref: "#/components/schemas/ChannelMedium" }
+        status: { $ref: "#/components/schemas/ChannelStatus" }
+        url: { type: [string, "null"] }
+        platform:
+          type: [string, "null"]
+          enum: [zoom, google_meet, microsoft_teams, other, null]
+        sessionId: { type: [string, "null"], format: uuid }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+
+    # ---------- settings ----------
+    MeetingSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [maxRetention, externalParticipants, botName]
+      properties:
+        maxRetention: { $ref: "#/components/schemas/Retention" }
+        externalParticipants:
+          type: boolean
+          description: Whether meetings may have guests from outside the organization.
+        botName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: What people see a notes bot called in their call (step 2).
+    MeetingSettings:
+      type: object
+      additionalProperties: false
+      required: [organizationId, maxRetention, externalParticipants, botName, version]
+      properties:
+        organizationId: { type: string, format: uuid }
+        maxRetention: { $ref: "#/components/schemas/Retention" }
+        externalParticipants: { type: boolean }
+        botName: { type: string }
+        version:
+          type: integer
+          minimum: 0
+          description: 0 for the defaults, never changed.
+
+    # ---------- bots ----------
+    BotCapability:
+      type: string
+      enum: [record_audio, record_video, transcribe]
+    BotStatus:
+      type: string
+      enum: [requested, dispatching, joining, waiting_room, in_call, left, failed, cancelled]
+    BotFailureReason:
+      type: string
+      enum: [not_admitted, meeting_not_found, provider_refused, provider_unavailable, timeout, removed]
+    BotRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId]
+      properties:
+        channelId: { type: string, format: uuid, description: "An `external_call` channel of the meeting." }
+        capabilities:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: What it's asked to do; what the meeting's retention allows by default.
+          items: { $ref: "#/components/schemas/BotCapability" }
+    Bot:
+      type: object
+      additionalProperties: false
+      required: [id, meetingId, channelId, purpose, capabilities, displayName, provider, status, failure, statusSince, createdBy, createdAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        purpose: { type: string, enum: [notes] }
+        capabilities:
+          type: array
+          items: { $ref: "#/components/schemas/BotCapability" }
+        displayName: { type: string, description: "What people see it called in the call." }
+        provider: { type: [string, "null"], enum: [recall, null] }
+        status: { $ref: "#/components/schemas/BotStatus" }
+        failure:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [reason, detail]
+              properties:
+                reason: { $ref: "#/components/schemas/BotFailureReason" }
+                detail: { type: [string, "null"] }
+        statusSince: { $ref: "#/components/schemas/Timestamp" }
+        createdBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
+    BotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Bot" }
+
+    # ---------- media ----------
+    Attendance:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, participantId, speakerKey, name, action, at]
+      properties:
+        id: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        participantId: { type: [string, "null"], format: uuid }
+        speakerKey: { type: string, description: "Who the provider saw (its participant ID)." }
+        name: { type: string, description: "The name the call showed (untrusted)." }
+        action: { type: string, enum: [joined, left] }
+        at: { $ref: "#/components/schemas/Timestamp" }
+    AttendancePage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Attendance" }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
+    RecordingStatus:
+      type: string
+      enum: [processing, available, failed, deleted]
+    Recording:
+      type: object
+      additionalProperties: false
+      required: [id, meetingId, channelId, botId, medium, format, provider, status, failure, sizeBytes, sha256, createdAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        botId: { type: [string, "null"], format: uuid }
+        medium: { type: string, enum: [audio, video] }
+        format: { type: [string, "null"] }
+        provider: { type: string }
+        status: { $ref: "#/components/schemas/RecordingStatus" }
+        failure: { type: [string, "null"], description: "Why it couldn't be kept." }
+        sizeBytes: { type: [integer, "null"] }
+        sha256: { type: [string, "null"] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
+    RecordingList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Recording" }
+    DownloadLink:
+      type: object
+      additionalProperties: false
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    Speaker:
+      type: object
+      additionalProperties: false
+      required: [speakerKey, label, participantId, mappedBy, suggestedParticipantId]
+      properties:
+        speakerKey: { type: string }
+        label: { type: string, description: "The name the provider heard (untrusted)." }
+        participantId: { type: [string, "null"], format: uuid }
+        mappedBy:
+          type: [string, "null"]
+          description: "`identity` (an address matched a participant's), or the `sub` of who mapped it."
+        suggestedParticipantId:
+          type: [string, "null"]
+          format: uuid
+          description: A participant with the same name, suggested and never set by itself.
+    Transcript:
+      type: object
+      additionalProperties: false
+      required: [id, meetingId, channelId, botId, kind, provider, language, status, current, segmentCount, speakers, createdAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        botId: { type: [string, "null"], format: uuid }
+        kind: { type: string, enum: [live, final] }
+        provider: { type: string }
+        language: { type: [string, "null"] }
+        status: { type: string, enum: [processing, final, failed] }
+        current: { type: boolean, description: "The channel's current final transcript." }
+        segmentCount: { type: integer, minimum: 0 }
+        speakers:
+          type: array
+          items: { $ref: "#/components/schemas/Speaker" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
+    TranscriptList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Transcript" }
+    Segment:
+      type: object
+      additionalProperties: false
+      required: [ordinal, speakerKey, startMs, endMs, text]
+      properties:
+        ordinal: { type: integer, minimum: 0 }
+        speakerKey: { type: [string, "null"] }
+        startMs: { type: integer, minimum: 0 }
+        endMs: { type: integer, minimum: 0 }
+        text: { type: string }
+    SegmentPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextAfter]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Segment" }
+        nextAfter:
+          type: [integer, "null"]
+          description: The `after` for the next page; null at the end.
+    SpeakerMappingRequest:
+      type: object
+      additionalProperties: false
+      required: [participantId]
+      properties:
+        participantId: { type: [string, "null"], format: uuid }

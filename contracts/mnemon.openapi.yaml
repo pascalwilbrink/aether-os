@@ -159,6 +159,7 @@ components:
         - proxenos
         - pylon
         - seshat
+        - synaxis
         - themis
 
     AuditActor:

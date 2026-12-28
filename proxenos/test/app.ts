@@ -14,31 +14,38 @@ import { PolisClient } from '@proxenos/tenancy';
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakePolis } from './fake-polis.js';
+import { recall } from './fake-recall.js';
 import { github } from './github.js';
 import { tokens } from './tokens.js';
 
 export const WEBHOOK_SECRET = 'webhook-secret';
 
-/** The GitHub App's secrets, as OpenBao would hold them. */
-class FakeSecretStore extends SecretStore {
+/**
+ * OpenBao in memory: the GitHub App's secrets, and what Proxenos writes
+ * (organizations' Recall.ai keys).
+ */
+export class FakeSecretStore extends SecretStore {
+  readonly written = new Map<string, Record<string, unknown>>();
+
   read(path: string): Promise<Record<string, unknown> | null> {
-    return Promise.resolve(
-      path === 'platform/github-app'
-        ? {
-            privateKey: github.keys.privateKey,
-            clientSecret: 'client-secret',
-            webhookSecret: WEBHOOK_SECRET,
-          }
-        : null,
-    );
+    if (path === 'platform/github-app') {
+      return Promise.resolve({
+        privateKey: github.keys.privateKey,
+        clientSecret: 'client-secret',
+        webhookSecret: WEBHOOK_SECRET,
+      });
+    }
+    return Promise.resolve(this.written.get(path) ?? null);
   }
 
-  write(): Promise<void> {
-    return Promise.reject(new Error('Proxenos never writes secrets'));
+  write(path: string, data: Record<string, unknown>): Promise<void> {
+    this.written.set(path, data);
+    return Promise.resolve();
   }
 
-  delete(): Promise<void> {
-    return Promise.reject(new Error('Proxenos never deletes secrets'));
+  delete(path: string): Promise<void> {
+    this.written.delete(path);
+    return Promise.resolve();
   }
 }
 
@@ -46,13 +53,15 @@ class FakeSecretStore extends SecretStore {
 export async function createApp(): Promise<{
   app: INestApplication<App>;
   polis: FakePolis;
+  secrets: FakeSecretStore;
 }> {
   const polis = new FakePolis();
+  const secrets = new FakeSecretStore();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
     .overrideProvider(SecretStore)
-    .useValue(new FakeSecretStore())
+    .useValue(secrets)
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false, rawBody: true }),
@@ -62,7 +71,8 @@ export async function createApp(): Promise<{
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
   github.reset();
-  return { app: app as INestApplication<App>, polis };
+  recall.reset();
+  return { app: app as INestApplication<App>, polis, secrets };
 }
 
 export type Client = ReturnType<typeof request.agent>;
@@ -91,7 +101,8 @@ export const asMember = async (
 export const asPlatform = async (
   app: INestApplication<App>,
   scopes: string[],
-) => client(app, await tokens.service('kairos', scopes));
+  service = 'kairos',
+) => client(app, await tokens.service(service, scopes));
 
 /** A task token, as Pistis exchanges it for Hephaestus (docs/identity.md). */
 export const asTask = async (

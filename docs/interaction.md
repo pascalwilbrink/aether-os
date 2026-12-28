@@ -97,7 +97,7 @@ Recall.ai is an external system like GitHub, so **Proxenos** owns it:
 
 ### From transcript to knowledge
 
-- A **Kairos automation** on `meeting.transcript-ready` (a new trigger type next to GitHub's) creates a task from a platform template, "Extract knowledge from a meeting", with the transcript in its `context`.
+- A **Kairos automation** on `meeting.transcript-ready` (a new trigger type next to GitHub's) creates a task from a platform template, "Extract knowledge from a meeting", with the transcript in its `context`. (Built differently: Archeion's shared `meeting-knowledge` kit, an automation on Synaxis's `synaxis.transcript.finalized` whose agent reads the transcript with Hephaestus's meeting tools; `synaxis.md`, step 2.)
 - The agent proposes **knowledge items** (`decision`s with their reasons, `fact`s, `convention`s, and `lesson`s from retrospectives), each referencing the place in the transcript, through Seshat's `propose_knowledge`; and, Proposal, **action items** as proposed tasks for a person to confirm (a `task_plan` draft). Its primary artifact is a meeting summary (`text`), reviewed like any draft if the project wants that.
 - People review the proposals in the knowledge inbox (`knowledge.md`); nothing a meeting produced becomes knowledge without someone accepting it.
 - Later, skills: a meeting where someone explains how they do something can be evidence for a skill candidate (`skills.md`), proposed like any other.

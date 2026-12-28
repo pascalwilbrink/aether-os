@@ -18,6 +18,7 @@ packages:
   - kriterion
   - mnemon
   - archeion
+  - synaxis
   - faber
   - deploy
   - e2e

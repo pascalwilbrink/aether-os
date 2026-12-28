@@ -66,6 +66,7 @@ import { requestContextFor, withWorkContext } from './work-context.js';
 import { curationTools, withCuration } from './curation-tools.js';
 import {
   conceptTools,
+  meetingTools,
   knowledgeTools,
   withKnowledge,
   withVocabulary,
@@ -296,6 +297,9 @@ export class MastraAgentRuntime extends AgentRuntime {
         : {}),
       ...(this.knowledge.vocabulary && vocabulary.tools
         ? conceptTools(this.knowledge, knowledgeScope, onKnowledgeUsed)
+        : {}),
+      ...(this.knowledge.meetings
+        ? meetingTools(this.knowledge, knowledgeScope)
         : {}),
     };
     const concepts = await this.promptConcepts(

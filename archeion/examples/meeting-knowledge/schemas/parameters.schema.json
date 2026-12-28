@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extract knowledge from meetings",
+  "type": "object",
+  "properties": {
+    "agentName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Meeting scribe",
+      "description": "What the agent is called."
+    },
+    "modelProvider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The provider of the model it runs on (Pylon's catalogue)."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The model it runs on (Pylon's catalogue)."
+    },
+    "instructions": {
+      "type": "string",
+      "maxLength": 8000,
+      "default": "",
+      "description": "Anything else it should always do or never do, e.g. which kinds of knowledge matter here."
+    },
+    "onlyMappedSpeakers": {
+      "type": "boolean",
+      "default": false,
+      "description": "Only transcripts with at least one speaker known to be a participant."
+    }
+  },
+  "required": ["modelProvider", "model"],
+  "additionalProperties": false
+}

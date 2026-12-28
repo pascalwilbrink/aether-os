@@ -16,6 +16,7 @@ import {
   ArrowUpRightIcon,
   BookIcon,
   BriefcaseIcon,
+  CalendarIcon,
   ChevronDownIcon,
   FolderIcon,
   HomeIcon,
@@ -203,6 +204,12 @@ function Panel({
       badge,
     },
     { key: "work", label: "Work", href: `${base}/work`, Icon: BriefcaseIcon },
+    {
+      key: "meetings",
+      label: "Meetings",
+      href: `${base}/meetings`,
+      Icon: CalendarIcon,
+    },
     {
       key: "knowledge",
       label: "Knowledge",

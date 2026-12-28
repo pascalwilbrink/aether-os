@@ -3,6 +3,7 @@ import type { components, operations, paths } from "./generated/hephaestus-api";
 import type { components as EpistemeComponents } from "./generated/episteme-api";
 import type { components as KriterionComponents } from "./generated/kriterion-api";
 import type { components as ArcheionComponents } from "./generated/archeion-api";
+import type { components as SynaxisComponents } from "./generated/synaxis-api";
 import type { components as PylonComponents } from "./generated/pylon-api";
 import type { components as ThemisComponents } from "./generated/themis-api";
 
@@ -114,3 +115,13 @@ export type ArcheionSchemas = ArcheionComponents["schemas"];
 export type CatalogTemplate = ArcheionSchemas["TemplateResponse"];
 export type CatalogStarterKit = ArcheionSchemas["StarterKitResponse"];
 export type CatalogShare = ArcheionSchemas["CatalogShareResponse"];
+
+/** Synaxis's types (meetings), from ../contracts/synaxis.openapi.yaml. */
+export type SynaxisSchemas = SynaxisComponents["schemas"];
+export type Meeting = SynaxisSchemas["Meeting"];
+export type MeetingPage = SynaxisSchemas["MeetingPage"];
+export type MeetingStatus = SynaxisSchemas["MeetingStatus"];
+export type MeetingParticipant = SynaxisSchemas["Participant"];
+export type MeetingChannel = SynaxisSchemas["Channel"];
+export type MeetingSettings = SynaxisSchemas["MeetingSettings"];
+export type Retention = SynaxisSchemas["Retention"];

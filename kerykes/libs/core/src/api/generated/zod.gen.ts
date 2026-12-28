@@ -41,7 +41,9 @@ import * as z from 'zod';
  * or taken unevaluated, and waits for a decision, Agora's
  * `skill-candidate.evaluated`), `skill_signal_declined` (Kriterion's
  * signal started no extraction because of the skill evolution settings,
- * Agora's `skill-signal.declined`; never emailed).
+ * Agora's `skill-signal.declined`; never emailed); and for a
+ * meeting's organizer, `meeting_bot_failed` (its notes bot didn't get
+ * in, or failed in the call, Synaxis's `bot.failed`).
  *
  */
 export const zNotificationType = z.enum([
@@ -67,6 +69,7 @@ export const zNotificationType = z.enum([
   'agent_regression',
   'skill_candidate_ready',
   'skill_signal_declined',
+  'meeting_bot_failed',
 ]);
 
 export const zNotificationResponse = z.object({

@@ -248,6 +248,12 @@ export const zEnv = z.object({
    */
   EPISTEME_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
+   * Synaxis's API (docs/synaxis.md): the agents' read_meeting and
+   * read_transcript tools (a project's meetings and their transcripts,
+   * with the task's or session's token). Without it agents have neither.
+   */
+  SYNAXIS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
    * Kriterion's API (kriterion/CLAUDE.md): `judge` acceptance criteria pin
    * an evaluator version when a task is created (Hephaestus's own token)
    * and are judged after every run (the task's). Without it, a task with a

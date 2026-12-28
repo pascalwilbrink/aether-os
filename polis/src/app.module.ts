@@ -49,6 +49,7 @@ export const PURGING_SERVICES = [
   'proxenos',
   'pylon',
   'seshat',
+  'synaxis',
   'themis',
 ] as const;
 

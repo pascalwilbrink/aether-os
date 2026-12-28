@@ -13,8 +13,95 @@ export const zDomainErrorCode = z.enum([
     'GITHUB_PERMISSION_MISSING',
     'REPOSITORY_NAME_TAKEN',
     'REPOSITORY_NOT_COVERED',
-    'IDEMPOTENCY_KEY_REUSED'
+    'IDEMPOTENCY_KEY_REUSED',
+    'MEETING_PROVIDER_NOT_CONNECTED',
+    'MEETING_PROVIDER_REFUSED',
+    'RECALL_KEY_REFUSED'
 ]);
+
+/**
+ * Where the Recall.ai account lives (`https://<region>.recall.ai`).
+ */
+export const zRecallRegion = z.enum([
+    'us-east-1',
+    'us-west-2',
+    'eu-central-1',
+    'ap-northeast-1'
+]);
+
+export const zRecallConnectionRequest = z.object({
+    region: zRecallRegion,
+    apiKey: z.string().min(8).max(200),
+    webhookSecret: z.string().min(8).max(200)
+});
+
+export const zRecallConnection = z.object({
+    organizationId: z.uuid(),
+    provider: z.literal('recall'),
+    connected: z.boolean(),
+    region: zRecallRegion.nullable(),
+    keyHint: z.string().nullable(),
+    webhookUrl: z.url(),
+    connectedBy: z.string().nullable(),
+    connectedAt: z.iso.datetime().nullable(),
+    version: z.int().gte(0)
+});
+
+export const zMeetingBotCapability = z.enum([
+    'record_audio',
+    'record_video',
+    'transcribe'
+]);
+
+export const zMeetingBotRequest = z.object({
+    botId: z.uuid(),
+    meetingId: z.uuid(),
+    meetingUrl: z.url().max(2000),
+    botName: z.string().min(1).max(100),
+    joinAt: z.iso.datetime().nullish(),
+    capabilities: z.array(zMeetingBotCapability).min(1)
+});
+
+/**
+ * Recall's status in Aether-os's words: `requested` (Recall took it),
+ * `joining`, `waiting_room`, `in_call` (recording or not), `call_ended`,
+ * `done` (its media is ready), `failed` (Recall's `fatal`, or recording
+ * refused).
+ *
+ */
+export const zMeetingBotStatus = z.enum([
+    'requested',
+    'joining',
+    'waiting_room',
+    'in_call',
+    'call_ended',
+    'done',
+    'failed'
+]);
+
+export const zMeetingBot = z.object({
+    botId: z.uuid(),
+    meetingId: z.uuid(),
+    provider: z.literal('recall'),
+    providerBotId: z.string(),
+    status: zMeetingBotStatus,
+    code: z.string().nullable(),
+    subCode: z.string().nullable(),
+    updatedAt: z.iso.datetime()
+});
+
+export const zMeetingBotMediaLink = z.object({
+    url: z.url(),
+    format: z.string(),
+    expiresAt: z.iso.datetime().nullable()
+});
+
+export const zMeetingBotMedia = z.object({
+    video: zMeetingBotMediaLink.nullable(),
+    audio: zMeetingBotMediaLink.nullable(),
+    transcript: zMeetingBotMediaLink.nullable(),
+    participantEvents: zMeetingBotMediaLink.nullable()
+});
 
 export const zTimestamp = z.iso.datetime();
 
@@ -212,6 +299,11 @@ export const zInstallationId = z.uuid();
 export const zLinkId = z.uuid();
 
 /**
+ * Synaxis's bot ID.
+ */
+export const zBotId = z.uuid();
+
+/**
  * Page size.
  */
 export const zLimit = z.int().gte(1).lte(100).default(50);
@@ -225,6 +317,15 @@ export const zLimit = z.int().gte(1).lte(100).default(50);
 export const zCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Opaque cursor from the previous page's `nextCursor`; leave it out for
  * the first page. A cursor only works with the filters it was made with
  * (otherwise `400 INVALID_CURSOR`).
@@ -233,9 +334,117 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zCommonOpenapiIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
+
+export const zRemoveRecallConnectionPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Disconnected (or never connected).
+ */
+export const zRemoveRecallConnectionResponse = z.void();
+
+export const zGetRecallConnectionPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetRecallConnectionResponse = zRecallConnection;
+
+export const zSetRecallConnectionBody = zRecallConnectionRequest;
+
+export const zSetRecallConnectionHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zSetRecallConnectionPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * The connection
+ */
+export const zSetRecallConnectionResponse = zRecallConnection;
+
+export const zCreateMeetingBotBody = zMeetingBotRequest;
+
+export const zCreateMeetingBotPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Already sent
+ */
+export const zCreateMeetingBotResponse = zMeetingBot;
+
+export const zGetMeetingBotPath = z.object({
+    organizationId: z.uuid(),
+    botId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetMeetingBotResponse = zMeetingBot;
+
+export const zLeaveMeetingBotPath = z.object({
+    organizationId: z.uuid(),
+    botId: z.uuid()
+});
+
+/**
+ * Told to leave.
+ */
+export const zLeaveMeetingBotResponse = z.void();
+
+export const zDeleteMeetingBotMediaPath = z.object({
+    organizationId: z.uuid(),
+    botId: z.uuid()
+});
+
+/**
+ * Deleted (or already gone).
+ */
+export const zDeleteMeetingBotMediaResponse = z.void();
+
+export const zGetMeetingBotMediaPath = z.object({
+    organizationId: z.uuid(),
+    botId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetMeetingBotMediaResponse = zMeetingBotMedia;
+
+export const zRecallWebhookBody = z.record(z.string(), z.unknown());
+
+export const zRecallWebhookHeaders = z.object({
+    'webhook-id': z.string().max(200).optional(),
+    'webhook-timestamp': z.string().max(20).optional(),
+    'webhook-signature': z.string().max(2000).optional(),
+    'svix-id': z.string().max(200).optional(),
+    'svix-timestamp': z.string().max(20).optional(),
+    'svix-signature': z.string().max(2000).optional()
+});
+
+export const zRecallWebhookPath = z.object({
+    organizationId: z.uuid()
+});
 
 export const zConnectGitHubBody = zGitHubConnectRequest;
 

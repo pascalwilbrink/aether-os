@@ -62,4 +62,33 @@ export const unlinkRepository = (
     method: "DELETE",
   });
 
+// --- The organization's Recall.ai connection (Synaxis's notes bots) ---
+
+export type RecallConnection = ProxenosSchemas["RecallConnection"];
+export type RecallConnectionRequest =
+  ProxenosSchemas["RecallConnectionRequest"];
+
+const recallOf = (organizationId: string) =>
+  `${org(organizationId)}/meeting-providers/recall`;
+
+/** Whether Recall.ai is connected, its region, the key's last characters and the webhook URL to give Recall. */
+export const getRecallConnection = (token: string, organizationId: string) =>
+  proxenos<RecallConnection>(recallOf(organizationId), token);
+
+/** Connects Recall.ai or replaces its key (`org:manage`); `If-Match` on the connection's version, 0 when none. */
+export const setRecallConnection = (
+  token: string,
+  organizationId: string,
+  version: number,
+  body: RecallConnectionRequest,
+) =>
+  proxenos<RecallConnection>(recallOf(organizationId), token, {
+    method: "PUT",
+    body,
+    headers: { "if-match": `"${version}"` },
+  });
+
+export const removeRecallConnection = (token: string, organizationId: string) =>
+  proxenos<void>(recallOf(organizationId), token, { method: "DELETE" });
+
 export { orUnavailable } from "./http";

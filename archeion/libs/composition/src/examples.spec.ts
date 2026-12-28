@@ -131,6 +131,9 @@ describe('the examples', () => {
       'laravel-feature',
       'laravel-feature-task',
       'laravel-project',
+      'meeting-knowledge',
+      'meeting-knowledge-agent',
+      'meeting-knowledge-automation',
       'project-agent',
       'project-agent-agent',
       'project-agent-automation',
@@ -310,6 +313,63 @@ describe('the examples', () => {
       JSON.parse(themed.get('package.json') as string).dependencies,
     ).toHaveProperty('slidev-theme-acme');
     expect(themed.get('slides.md')).toContain('theme: slidev-theme-acme\n');
+  });
+
+  it('meeting-knowledge makes the agent, then the automation on final transcripts', async () => {
+    const composed = await resources('meeting-knowledge', {
+      modelProvider: 'ollama',
+      model: 'llama3',
+      instructions: 'Decisions about pricing matter most.',
+    });
+    expect(composed.files).toEqual([]);
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([
+      ['agent', 'agora', 'agent', []],
+      ['extract', 'kairos', 'automation', ['agent']],
+    ]);
+    const [agent, extract] = composed.resources.map((r) => r.request);
+    expect(agent).toMatchObject({
+      name: 'Meeting scribe',
+      version: {
+        model: { provider: 'ollama', model: 'llama3' },
+        skills: [],
+        runtime: { provider: 'mastra', sandboxRequired: false },
+      },
+    });
+    const instructions = (agent.version as { instructions: string })
+      .instructions;
+    expect(instructions).toContain('read_transcript');
+    expect(instructions).toContain('meetingId');
+    expect(instructions).toContain('Decisions about pricing matter most.');
+    expect(extract).toEqual({
+      name: 'Meeting scribe on final transcripts',
+      description:
+        "Starts Meeting scribe on each final transcript of the project's meetings, to propose the knowledge in it.",
+      trigger: { type: 'event', event: 'synaxis.transcript.finalized' },
+      action: {
+        task: {
+          agentId: '$ref:steps.agent.id',
+          title: 'Knowledge from meeting {{meeting.id}}',
+          instructions:
+            'Propose the knowledge in meeting {{meeting.id}}, from its final\ntranscript {{transcript.id}} ({{transcript.segments}} segments,\nlanguage {{transcript.language}}).\n',
+        },
+        concurrency: { key: '{{meeting.id}}', policy: 'queue' },
+      },
+    });
+
+    const mapped = await resources('meeting-knowledge', {
+      agentName: 'Scribe',
+      modelProvider: 'ollama',
+      model: 'llama3',
+      onlyMappedSpeakers: true,
+    });
+    expect(mapped.resources[1].request).toMatchObject({
+      name: 'Scribe on final transcripts',
+      trigger: {
+        when: { not: { field: 'transcript.speakersMapped', equals: '0' } },
+      },
+    });
   });
 
   it('project-agent makes the skill, then the agent pinning it, then its automation', async () => {

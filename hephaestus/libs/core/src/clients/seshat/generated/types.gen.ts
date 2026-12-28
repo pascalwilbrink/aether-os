@@ -50,7 +50,7 @@ export type Tag = string;
  */
 export type KnowledgeReference = {
   /**
-   * `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus.
+   * `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus. `meeting`: a meeting in Synaxis, the knowledge proposed from its transcript.
    */
   kind:
     | 'item'
@@ -60,7 +60,8 @@ export type KnowledgeReference = {
     | 'artifact'
     | 'url'
     | 'session'
-    | 'round';
+    | 'round'
+    | 'meeting';
   /**
    * An ID, or for `url` the URL.
    */

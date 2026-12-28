@@ -1,0 +1,28 @@
+# Kairos fills in the event's fields (\{{meeting.id}}, \{{transcript.id}})
+# when it fires; Archeion only fills in its own parameters.
+name: >-
+  {{agentName}} on final transcripts
+description: >-
+  Starts {{agentName}} on each final transcript of the project's meetings,
+  to propose the knowledge in it.
+trigger:
+  type: event
+  event: synaxis.transcript.finalized
+{{#if onlyMappedSpeakers}}
+  when:
+    not:
+      field: transcript.speakersMapped
+      equals: "0"
+{{/if}}
+action:
+  task:
+    agentId: '{{ref "agent" "id"}}'
+    title: >-
+      Knowledge from meeting \{{meeting.id}}
+    instructions: |
+      Propose the knowledge in meeting \{{meeting.id}}, from its final
+      transcript \{{transcript.id}} (\{{transcript.segments}} segments,
+      language \{{transcript.language}}).
+  concurrency:
+    key: '\{{meeting.id}}'
+    policy: queue

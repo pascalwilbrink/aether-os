@@ -23,6 +23,7 @@ export const { platform } = deployPlatform({
     'proxenos',
     'pylon',
     'seshat',
+    'synaxis',
     'themis',
   ],
   themisPort: 3016,

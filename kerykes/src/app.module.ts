@@ -81,6 +81,9 @@ export const AGORA_SUBSCRIPTIONS = [
   'skill-signal.declined',
 ] as const;
 
+/** Synaxis's events that need people: a meeting's notes bot that failed (docs/synaxis.md). */
+export const SYNAXIS_SUBSCRIPTIONS = ['bot.failed'] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -119,6 +122,7 @@ export const AGORA_SUBSCRIPTIONS = [
         archeion: ARCHEION_SUBSCRIPTIONS,
         kriterion: KRITERION_SUBSCRIPTIONS,
         agora: AGORA_SUBSCRIPTIONS,
+        synaxis: SYNAXIS_SUBSCRIPTIONS,
         // Erased accounts: their notifications and preferences go.
         pistis: ['user.deleted'],
       },

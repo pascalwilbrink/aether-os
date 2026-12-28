@@ -29,6 +29,7 @@ calls:
   - proxenos
   - pylon
   - seshat
+  - synaxis
   - themis
 route:
   host: app

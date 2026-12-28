@@ -21,6 +21,7 @@ import {
   TenantPurgeModule,
 } from '@proxenos/core';
 import { InstallationsModule } from '@proxenos/installations';
+import { MeetingBotsModule } from '@proxenos/meeting-bots';
 import { RepositoriesModule } from '@proxenos/repositories';
 import { WebhooksModule } from '@proxenos/webhooks';
 
@@ -92,6 +93,7 @@ import { WebhooksModule } from '@proxenos/webhooks';
     InstallationsModule,
     RepositoriesModule,
     WebhooksModule,
+    MeetingBotsModule,
   ],
 })
 export class AppModule {}

@@ -12,6 +12,7 @@ import type {
   OrganizationPermission,
   PolisEvents,
   ProjectPermission,
+  SynaxisEvents,
 } from '@kerykes/core';
 
 import type { NotificationType } from './notification.entities.js';
@@ -26,6 +27,7 @@ type Initium = InitiumEvents.InitiumEventPayloads;
 type Archeion = ArcheionEvents.ArcheionEventPayloads;
 type Kriterion = KriterionEvents.KriterionEventPayloads;
 type Agora = AgoraEvents.AgoraEventPayloads;
+type Synaxis = SynaxisEvents.SynaxisEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -208,6 +210,8 @@ export function planFor(
       return skillSignalDeclined(
         event as DomainEvent<Agora['skill-signal.declined']>,
       );
+    case 'synaxis.bot.failed':
+      return meetingBotFailed(event as DomainEvent<Synaxis['bot.failed']>);
     case 'archeion.catalog-share.offered':
       return catalogShareOffered(
         event as DomainEvent<Archeion['catalog-share.offered']>,
@@ -244,6 +248,48 @@ function catalogShareOffered(
     render: () => ({
       title: `A ${item} was shared with your organization`,
       body: `Another organization offered your organization one of its ${item}s. Nothing is added to your catalog until you accept it: look at its versions, then accept or decline it.`,
+    }),
+  };
+}
+
+const BOT_FAILURES: Record<string, string> = {
+  not_admitted: 'nobody let it in from the waiting room',
+  meeting_not_found: "the call's link didn't lead to a meeting",
+  provider_refused: 'the meeting bot provider refused it',
+  provider_unavailable: "the meeting bot provider couldn't be reached",
+  timeout: "it didn't get into the call in time",
+  removed: 'it was removed from the call',
+};
+
+/**
+ * A meeting's notes bot failed (Synaxis, docs/synaxis.md, Bots): the
+ * meeting's organizer, once per bot, emailed, so they can let it in or send
+ * another. Never the meeting's title: people write it.
+ */
+function meetingBotFailed(
+  event: DomainEvent<Synaxis['bot.failed']>,
+): NotificationPlan | null {
+  const { organizationId, projectId } = event;
+  const { meetingId, botId, organizerId, failureReason } = event.payload;
+  if (!organizationId) return null;
+  const why = (failureReason && BOT_FAILURES[failureReason]) ?? 'it failed';
+  return {
+    type: 'meeting_bot_failed',
+    organizationId,
+    projectId: projectId ?? null,
+    taskId: null,
+    audience: { kind: 'user', sub: organizerId },
+    requires: projectId
+      ? { project: 'meeting:read' }
+      : { organization: 'org:meeting:read' },
+    groupKey: `meeting-bot:${botId}`,
+    email: true,
+    link: projectId
+      ? `/orgs/${organizationId}/projects/${projectId}/meetings/${meetingId}`
+      : `/orgs/${organizationId}/meetings/${meetingId}`,
+    render: () => ({
+      title: "Your meeting's notes bot didn't make it",
+      body: `The notes bot sent to your meeting stopped: ${why}. Nothing more is recorded or transcribed by it. You can send another from the meeting's page.`,
     }),
   };
 }

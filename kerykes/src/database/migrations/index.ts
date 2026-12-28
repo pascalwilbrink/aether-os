@@ -15,6 +15,7 @@ import { OrganizationDeletionNotifications1800100000000 } from './1800100000000-
 import { AgentRegressionNotifications1800200000000 } from './1800200000000-AgentRegressionNotifications.js';
 import { SkillCandidateNotifications1802200000000 } from './1802200000000-SkillCandidateNotifications.js';
 import { SkillSignalNotifications1802300000000 } from './1802300000000-SkillSignalNotifications.js';
+import { MeetingBotNotifications1802400000000 } from './1802400000000-MeetingBotNotifications.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -35,4 +36,5 @@ export const migrations = [
   AgentRegressionNotifications1800200000000,
   SkillCandidateNotifications1802200000000,
   SkillSignalNotifications1802300000000,
+  MeetingBotNotifications1802400000000,
 ];

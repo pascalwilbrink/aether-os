@@ -13,6 +13,7 @@ import { downloadHref, formatBytes } from "@/lib/files";
 import {
   decisionsFor,
   knowledgeStatus,
+  meetingOf,
   shortCommit,
   sourceLabel,
   typeLabel,
@@ -97,7 +98,8 @@ async function KnowledgeItemDetails({ params }: Props) {
             </span>
           </h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            {typeLabel(item.type)} · version {item.version} · {sourceLabel(item)}
+            {typeLabel(item.type)} · version {item.version} ·{" "}
+            {sourceLabel(item)}
             {item.source.taskId ? (
               <>
                 {" "}
@@ -123,6 +125,18 @@ async function KnowledgeItemDetails({ params }: Props) {
                 </Link>
                 )
               </>
+            ) : null}
+            {meetingOf(item) ? (
+              <>
+                {" "}
+                from{" "}
+                <Link
+                  href={`${projectPath}/meetings/${meetingOf(item)}`}
+                  className="underline"
+                >
+                  a meeting
+                </Link>
+              </>
             ) : null}{" "}
             · updated {formatTime(item.updatedAt)}
             {item.acceptedBy ? ` · accepted by ${item.acceptedBy}` : ""}
@@ -133,10 +147,7 @@ async function KnowledgeItemDetails({ params }: Props) {
           {item.supersededBy ? (
             <p className="mt-2 text-sm">
               Superseded by{" "}
-              <Link
-                href={`${path}/${item.supersededBy}`}
-                className="underline"
-              >
+              <Link href={`${path}/${item.supersededBy}`} className="underline">
                 a newer item
               </Link>
               .

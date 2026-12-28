@@ -35,6 +35,12 @@ const SETTINGS = [
     text: "Rego policy sets that check agents' runs, the organization's, a project's and the agent sets versions pin.",
   },
   {
+    path: "meetings/settings",
+    atlas: false,
+    title: "Meetings",
+    text: "What meetings may keep, whether they may have guests, and the notes bot's name.",
+  },
+  {
     path: "members",
     atlas: true,
     title: "Members",

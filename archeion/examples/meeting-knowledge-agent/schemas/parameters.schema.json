@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A meeting scribe",
+  "type": "object",
+  "properties": {
+    "agentName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Meeting scribe"
+    },
+    "modelProvider": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "instructions": { "type": "string", "maxLength": 8000, "default": "" }
+  },
+  "required": ["modelProvider", "model"],
+  "additionalProperties": false
+}
