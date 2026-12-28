@@ -120,7 +120,7 @@ describe('Skills, copied from Agora (e2e)', () => {
     expect(kept.description).toBe('One');
   });
 
-  it('keeps a skill candidate\'s revision for the trial version that pins it', async () => {
+  it("keeps a skill candidate's revision for the trial version that pins it", async () => {
     const skill = await PublishedSkill.create(app, orgId, [
       { path: 'SKILL.md', content: skillMd('Reviews a change') },
     ]);
@@ -138,7 +138,10 @@ describe('Skills, copied from Agora (e2e)', () => {
         name: 'code-review',
         description: 'Reviews a change, tests first',
         files: [
-          { path: 'SKILL.md', content: skillMd('Reviews a change, tests first') },
+          {
+            path: 'SKILL.md',
+            content: skillMd('Reviews a change, tests first'),
+          },
         ],
         fileCount: 1,
         sizeBytes: 80,
