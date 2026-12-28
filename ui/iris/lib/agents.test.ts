@@ -161,7 +161,7 @@ describe("fieldsOf", () => {
       body: restricted,
     });
 
-    // So does a policy pin (Themis); a routine version takes none.
+    // So does a policy pin (Themis), as a routine version's does.
     const pinned = { ...version, policySetVersionId: "pin-1" };
     expect(versionFromForm(fieldsOf(pinned as never))).toEqual({
       body: pinned,
@@ -193,7 +193,7 @@ describe("routine versions", () => {
     allowedHosts: "not a host",
   };
 
-  it("runs on the signed-in person's routine, without tools, skills or a sandbox", () => {
+  it("runs on the signed-in person's routine, without tools, skills or a sandbox, with its policy pin", () => {
     expect(
       versionFromForm({ ...routine, policySetVersionId: "pin-1" }, owner),
     ).toEqual({
@@ -214,6 +214,7 @@ describe("routine versions", () => {
           engine: "routine",
           routine: { routineId: "trig_01Abc", ownerUserId: owner },
         },
+        policySetVersionId: "pin-1",
       },
     });
   });

@@ -291,6 +291,9 @@ export function VersionForm({
           skills={skills}
           start={start}
         />
+      </div>
+      {/* A routine's checks on what it sends and gets back use the pin too. */}
+      <div className="space-y-3">
         <label className="block text-sm">
           Policy set{" "}
           <span className="text-zinc-500">

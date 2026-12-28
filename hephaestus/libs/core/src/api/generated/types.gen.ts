@@ -429,6 +429,16 @@ export type CreateTaskRequest = {
      *
      */
     evidence?: TaskEvidence;
+    /**
+     * The person a platform service asks for the task on behalf of
+     * (Kairos: the automation's creator), a Pistis user ID. Only a
+     * platform service's request may name one (`FORBIDDEN`
+     * otherwise). It lets a Claude Code routine agent run the task
+     * when it's that person's (docs/routines.md, Who may use it),
+     * and is fixed at creation.
+     *
+     */
+    onBehalfOf?: string;
 };
 
 export type TaskEvidence = {
@@ -925,6 +935,10 @@ export type CreateTaskFromTemplateRequest = {
      * As on a task written by hand.
      */
     evidence?: TaskEvidence;
+    /**
+     * As on a task written by hand.
+     */
+    onBehalfOf?: string;
 };
 
 /**
@@ -1145,6 +1159,10 @@ export type TaskResponse = {
      * The tasks it learns from (a skill curator's); null for other tasks.
      */
     evidence: TaskEvidence | null;
+    /**
+     * The person a platform service asked for it on behalf of (`CreateTaskRequest.onBehalfOf`); null otherwise.
+     */
+    onBehalfOf?: string | null;
     createdAt: string;
     updatedAt: string;
     finishedAt: string | null;
@@ -1546,6 +1564,13 @@ export type ExecutionResponse = {
      */
     scaffold: ExecutionScaffold | null;
     /**
+     * The runs of the owner's Claude Code routine the execution started
+     * (docs/routines.md), oldest first: one per round, each with its
+     * session in Anthropic's cloud. Empty for other agent versions.
+     *
+     */
+    routineRuns: Array<ExecutionRoutineRun>;
+    /**
      * The execution's trace (OpenTelemetry, 32 hex characters): its
      * agent run, model and tool calls, in Jaeger and Langfuse. Null
      * when Hephaestus wasn't tracing (no `OTEL_EXPORTER_OTLP_ENDPOINT`).
@@ -1554,6 +1579,20 @@ export type ExecutionResponse = {
     traceId: string | null;
     startedAt: string;
     endedAt: string | null;
+};
+
+export type ExecutionRoutineRun = {
+    /**
+     * 1, 2, … within the execution.
+     */
+    round: number;
+    status: 'starting' | 'running' | 'reported' | 'cancelled' | 'failed';
+    /**
+     * The routine's session in claude.ai, once Anthropic answered; only its owner can open it.
+     */
+    sessionUrl: string | null;
+    startedAt: string;
+    updatedAt: string;
 };
 
 /**

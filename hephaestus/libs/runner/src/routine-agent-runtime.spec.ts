@@ -2,6 +2,15 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import type { AgentVersion, ApiTypes } from '@hephaestus/core';
+import {
+  ApsEngine,
+  ApsPolicyProcessor,
+  NoPolicyChecks,
+  PolicyChecks,
+  type InputPolicy,
+  type OutputPolicy,
+  type PolicyRun,
+} from '@hephaestus/policies';
 import type { TaskResponse } from '@hephaestus/tasks';
 
 import type { AgentRunInput } from './agent-runtime.js';
@@ -160,7 +169,35 @@ const tokens = {
     }),
 } as unknown as RepositoryTokens;
 
-function setup(callbackUrl: string | null = 'https://aether.example.com') {
+/** Policies tests write: the run and what each point saw, recorded. */
+class ScriptedPolicyChecks extends PolicyChecks {
+  readonly enabled = true;
+  runs: PolicyRun[] = [];
+  constructor(
+    private readonly input: InputPolicy['evaluate'],
+    private readonly output: OutputPolicy['evaluate'],
+  ) {
+    super();
+  }
+  processorFor(run: PolicyRun): ApsPolicyProcessor {
+    this.runs.push(run);
+    return new ApsPolicyProcessor(
+      new ApsEngine({
+        policySet: {
+          on_error: 'deny',
+          input: [{ id: 'test-input', evaluate: this.input }],
+          output: [{ id: 'test-output', evaluate: this.output }],
+        },
+      }),
+      run,
+    );
+  }
+}
+
+function setup(
+  callbackUrl: string | null = 'https://aether.example.com',
+  policies: PolicyChecks = new NoPolicyChecks(),
+) {
   const runs = new FakeRuns();
   const api = new FakeApi();
   const branches = new FakeBranches();
@@ -174,6 +211,7 @@ function setup(callbackUrl: string | null = 'https://aether.example.com') {
     api,
     tokens,
     branches as unknown as GitHubBranches,
+    policies,
     { callbackUrl, branchPollMs: 1, statePollMs: 1, maxStartsPerHour: 30 },
   );
   const submitted: unknown[] = [];
@@ -503,5 +541,109 @@ describe('HttpRoutineApi', () => {
     await expect(
       new HttpRoutineApi('http://127.0.0.1:1').fire('trig_abc', 'x', 'Do it'),
     ).rejects.toMatchObject({ reason: 'infrastructure', retryable: false });
+  });
+
+  describe('policies', () => {
+    const report = {
+      outcome: 'completed' as const,
+      summary: 'Fixed the alignment.',
+      artifacts: [
+        { kind: 'text' as const, title: 'Notes', content: 'secret-123' },
+      ],
+    };
+
+    it('checks the payload and the report, with the engine in the metadata', async () => {
+      const seen: { input: unknown[]; output: unknown[] } = {
+        input: [],
+        output: [],
+      };
+      const policies = new ScriptedPolicyChecks(
+        (context) => {
+          seen.input.push(context);
+          return {
+            decision: 'redact',
+            redactions: [
+              {
+                field: 'messages.0.content',
+                strategy: 'replace',
+                pattern: 'misaligned',
+                replacement: '[x]',
+              },
+            ],
+          };
+        },
+        (context) => {
+          seen.output.push(context);
+          return { decision: 'allow' };
+        },
+      );
+      const { runs, api, runtime, input } = setup(undefined, policies);
+      api.onFire = () => setTimeout(() => runs.report('run-1', report));
+
+      const result = await runtime.run(input());
+
+      expect(result.outcome).toBe('completed');
+      expect(policies.runs[0]).toMatchObject({
+        engine: 'routine',
+        taskId: 'task-1',
+      });
+      expect(seen.input[0]).toMatchObject({
+        metadata: { runtime_engine: 'routine', execution_id: 'execution-1' },
+      });
+      // What's sent is what the policies left.
+      expect(api.fired[0].text).toContain('The button is [x].');
+      expect(api.fired[0].text).not.toContain('misaligned');
+      expect(seen.output).toEqual([
+        expect.objectContaining({
+          response: { role: 'assistant', content: 'Fixed the alignment.' },
+        }),
+        expect.objectContaining({
+          response: { role: 'assistant', content: 'secret-123' },
+          artifact: { title: 'Notes', kind: 'text' },
+        }),
+      ]);
+    });
+
+    it('starts nothing when the payload is denied', async () => {
+      const policies = new ScriptedPolicyChecks(
+        () => ({ decision: 'deny', reason: 'No routines here' }),
+        () => ({ decision: 'allow' }),
+      );
+      const { runs, api, runtime, input } = setup(undefined, policies);
+
+      const error = await runtime.run(input()).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(RunnerFailure);
+      expect(error).toMatchObject({
+        reason: 'policy_denied',
+        retryable: false,
+      });
+      expect((error as Error).message).toContain('No routines here');
+      expect(api.fired).toHaveLength(0);
+      expect(runs.rows.get('run-1')?.status).toBe('failed');
+    });
+
+    it('fails the task when the report is denied, keeping none of its artifacts', async () => {
+      const policies = new ScriptedPolicyChecks(
+        () => ({ decision: 'allow' }),
+        (context) =>
+          context.response.content.includes('secret')
+            ? { decision: 'deny', reason: 'A secret in the output' }
+            : { decision: 'allow' },
+      );
+      const { runs, api, runtime, submitted, input } = setup(
+        undefined,
+        policies,
+      );
+      api.onFire = () => setTimeout(() => runs.report('run-1', report));
+
+      const error = await runtime.run(input()).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({
+        reason: 'policy_denied',
+        retryable: false,
+      });
+      expect(submitted).toEqual([]);
+    });
   });
 });

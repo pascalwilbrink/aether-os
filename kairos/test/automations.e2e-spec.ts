@@ -502,6 +502,7 @@ describe('Automations (e2e)', () => {
         version: 2,
         inputs: { issue: 'acme/api#12' },
         serviceAccountId: SERVICE_ACCOUNT,
+        onBehalfOf: 'user-1',
         untrustedInputs: [
           {
             name: 'issue.title',

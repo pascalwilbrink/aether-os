@@ -11,6 +11,12 @@ export {
   type ApprovalContext,
   type ApprovalDecision,
 } from './approval-policies.js';
+export {
+  ApsEngine,
+  type InputPolicy,
+  type OutputPolicy,
+  type ToolCallPolicy,
+} from './aps/index.js';
 export { apsMessages } from './prompt-messages.js';
 export { OpaDecisions, type OpaOptions } from './opa-policies.js';
 export {

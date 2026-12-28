@@ -584,6 +584,7 @@ export const zCreateTaskFromTemplateRequest = z.object({
   context: z.array(zTaskContextReference).max(50).optional(),
   untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
   evidence: zTaskEvidence.optional(),
+  onBehalfOf: z.string().min(1).max(200).optional(),
 });
 
 export const zTaskBriefResponse = z.object({
@@ -891,6 +892,14 @@ export const zExecutionFailureReason = z.enum([
   'scaffold_failed',
 ]);
 
+export const zExecutionRoutineRun = z.object({
+  round: z.int().gte(1),
+  status: z.enum(['starting', 'running', 'reported', 'cancelled', 'failed']),
+  sessionUrl: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
 export const zAgentReviewFinding = z.object({
   severity: z.enum(['blocking', 'note']),
   problem: z.string(),
@@ -986,6 +995,7 @@ export const zCreateTaskRequest = z.object({
   scaffold: zTaskScaffoldRequest.optional(),
   workContext: zTaskWorkContext.optional(),
   evidence: zTaskEvidence.optional(),
+  onBehalfOf: z.string().min(1).max(200).optional(),
 });
 
 /**
@@ -1017,6 +1027,7 @@ export const zExecutionResponse = z.object({
   sandbox: zExecutionSandbox.nullable(),
   agentReviews: z.array(zAgentReview),
   scaffold: zExecutionScaffold.nullable(),
+  routineRuns: z.array(zExecutionRoutineRun),
   traceId: z
     .string()
     .regex(/^[0-9a-f]{32}$/)
@@ -1328,6 +1339,7 @@ export const zTaskResponse = z.object({
   workContext: zTaskWorkContext.nullable(),
   scaffold: zTaskScaffold.nullable(),
   evidence: zTaskEvidence.nullable(),
+  onBehalfOf: z.string().nullish(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),

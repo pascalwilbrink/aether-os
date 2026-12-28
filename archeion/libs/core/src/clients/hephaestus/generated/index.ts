@@ -156,6 +156,7 @@ export type {
   ExecutionPage,
   ExecutionRepository,
   ExecutionResponse,
+  ExecutionRoutineRun,
   ExecutionSandbox,
   ExecutionScaffold,
   ExecutionStatus,

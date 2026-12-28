@@ -30,7 +30,7 @@ export class FakeHephaestus extends AgentVersionChecker {
       return Promise.reject(new ServiceUnavailableException('down'));
     }
     const { provider, model } = choices.model;
-    if (!this.models.has(`${provider}/${model}`)) {
+    if (!choices.routine && !this.models.has(`${provider}/${model}`)) {
       return Promise.reject(
         new AgentVersionChoiceError(
           `Model ${provider}/${model} isn't available.`,
@@ -49,7 +49,7 @@ export class FakeHephaestus extends AgentVersionChecker {
         ),
       );
     }
-    if (this.deniedModels.has(`${provider}/${model}`)) {
+    if (!choices.routine && this.deniedModels.has(`${provider}/${model}`)) {
       return Promise.reject(
         new AgentVersionChoiceError(
           `Policy doesn't allow model ${provider}/${model}.`,

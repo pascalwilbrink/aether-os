@@ -185,6 +185,7 @@ describe('Running tasks (e2e)', () => {
           failureReason: null,
           error: null,
           summary: 'Done.',
+          routineRuns: [],
           // The fake runtime calls no model.
           usage: {
             modelCalls: 0,

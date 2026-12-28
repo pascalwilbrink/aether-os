@@ -68,14 +68,19 @@ export class AgentVersionsService {
         'AGENT_RUNTIME_INVALID',
       );
     }
-    // A routine runs none of what the others check (docs/routines.md):
-    // its model is the routine's own, and it has no tools, skills or pin.
-    if (dto.runtime.engine !== 'routine') {
-      // Its skills are Agora's own; its model Pylon's, its tools
-      // Hephaestus's and its policy pin Themis's.
+    // Its skills are Agora's own; its model Pylon's, its tools and sandbox
+    // Hephaestus's and its policy pin Themis's. A routine's model is the
+    // routine's own and it has no tools or skills (docs/routines.md): only
+    // its pin and its checks' sandbox are asked about.
+    const routine = dto.runtime.engine === 'routine';
+    if (!routine) {
       await this.skills.assertChoosable(organizationId, dto.skills);
-      await this.checker.assertChoosable(organizationId, { ...dto, agentId });
     }
+    await this.checker.assertChoosable(organizationId, {
+      ...dto,
+      agentId,
+      ...(routine ? { routine } : {}),
+    });
 
     const current = await this.versions.maximum('version', { agentId });
     const entity = this.mapper.toEntity(

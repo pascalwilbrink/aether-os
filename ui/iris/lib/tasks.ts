@@ -1,4 +1,10 @@
-import type { Artifact, Execution, KnowledgeUse, Task, TaskStatus } from "./api";
+import type {
+  Artifact,
+  Execution,
+  KnowledgeUse,
+  Task,
+  TaskStatus,
+} from "./api";
 
 type Tone = "neutral" | "active" | "waiting" | "good" | "bad";
 
@@ -198,6 +204,33 @@ export function blockedHosts(
     .sort((a, b) => a.host.localeCompare(b.host));
 }
 
+/**
+ * Where the task runs when its agent version is a Claude Code routine
+ * (docs/routines.md): the latest run of the latest execution that started
+ * one, with its session in claude.ai once Anthropic answered. Null when no
+ * execution ran a routine.
+ */
+export function routineSession(executions: Execution[]): {
+  executionNumber: number;
+  round: number;
+  status: Execution["routineRuns"][number]["status"];
+  sessionUrl: string | null;
+} | null {
+  const latest = [...executions]
+    .filter((execution) => execution.routineRuns.length > 0)
+    .sort((a, b) => b.number - a.number)[0];
+  if (!latest) {
+    return null;
+  }
+  const run = latest.routineRuns.reduce((a, b) => (b.round > a.round ? b : a));
+  return {
+    executionNumber: latest.number,
+    round: run.round,
+    status: run.status,
+    sessionUrl: run.sessionUrl,
+  };
+}
+
 /** At most this many knowledge items pinned on one task (Hephaestus's limit). */
 export const MAX_TASK_CONTEXT = 50;
 
@@ -237,10 +270,17 @@ export function knowledgeUsedByExecution(
   executions: readonly Pick<Execution, "id" | "number">[],
   uses: readonly KnowledgeUse[],
   paths: { project: string; organization: string },
-): { executionId: string; number: number; read: KnowledgeUsed[]; found: KnowledgeUsed[] }[] {
+): {
+  executionId: string;
+  number: number;
+  read: KnowledgeUsed[];
+  found: KnowledgeUsed[];
+}[] {
   const shown = (use: KnowledgeUse): KnowledgeUsed => ({
     key: `${use.source}:${use.refId}:${use.version ?? 0}`,
-    label: use.title ?? (use.source === "episteme" ? "A concept" : "A knowledge item"),
+    label:
+      use.title ??
+      (use.source === "episteme" ? "A concept" : "A knowledge item"),
     kind: use.kind,
     version: use.version,
     href:

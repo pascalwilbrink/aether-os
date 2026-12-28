@@ -102,6 +102,32 @@ describe('Verifier: deliverables', () => {
     expect(noRepository.output).toContain('has no repository to commit in');
   });
 
+  it("passes a routine's pull request deliverable on what it pushed", async () => {
+    const { sandbox, calls } = sandboxCounting('0');
+    const [pushed] = await verifier.verify({
+      criteria: [criterion('pr')],
+      deliverables,
+      artifacts: [],
+      sandbox,
+      // The checks' checkout is at the pushed head: nothing on top of it.
+      repository: { path: '/workspace/repo', baseSha: 'f'.repeat(40) },
+      pushed: { headSha: 'f'.repeat(40) },
+    });
+    expect(pushed).toMatchObject({
+      outcome: 'passed',
+      output: `Pushed to the task's branch (${'f'.repeat(12)}) for the pull request.`,
+    });
+    expect(calls).toEqual([]);
+    const [nothing] = await verifier.verify({
+      criteria: [criterion('pr')],
+      deliverables,
+      artifacts: [],
+      sandbox: null,
+      pushed: null,
+    });
+    expect(nothing.outcome).toBe('failed');
+  });
+
   it("throws when git can't count the commits (never a pass)", async () => {
     await expect(
       verifier.verify({

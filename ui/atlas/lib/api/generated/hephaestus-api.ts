@@ -1600,6 +1600,15 @@ export interface components {
              *     inherit it.
              */
             evidence?: components["schemas"]["TaskEvidence"];
+            /**
+             * @description The person a platform service asks for the task on behalf of
+             *     (Kairos: the automation's creator), a Pistis user ID. Only a
+             *     platform service's request may name one (`FORBIDDEN`
+             *     otherwise). It lets a Claude Code routine agent run the task
+             *     when it's that person's (docs/routines.md, Who may use it),
+             *     and is fixed at creation.
+             */
+            onBehalfOf?: string;
         };
         TaskEvidence: {
             taskIds: string[];
@@ -2003,6 +2012,8 @@ export interface components {
             untrustedInputs?: components["schemas"]["UntrustedInput"][];
             /** @description As on a task written by hand. */
             evidence?: components["schemas"]["TaskEvidence"];
+            /** @description As on a task written by hand. */
+            onBehalfOf?: string;
         };
         /**
          * @description A concurrency key (docs/tasks.md, Concurrency): what to do with a new
@@ -2192,6 +2203,8 @@ export interface components {
             scaffold: components["schemas"]["TaskScaffold"] | null;
             /** @description The tasks it learns from (a skill curator's); null for other tasks. */
             evidence: components["schemas"]["TaskEvidence"] | null;
+            /** @description The person a platform service asked for it on behalf of (`CreateTaskRequest.onBehalfOf`); null otherwise. */
+            onBehalfOf?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2547,6 +2560,12 @@ export interface components {
             /** @description What the task's scaffold wrote in this execution; null without one, or before it was written. */
             scaffold: components["schemas"]["ExecutionScaffold"] | null;
             /**
+             * @description The runs of the owner's Claude Code routine the execution started
+             *     (docs/routines.md), oldest first: one per round, each with its
+             *     session in Anthropic's cloud. Empty for other agent versions.
+             */
+            routineRuns: components["schemas"]["ExecutionRoutineRun"][];
+            /**
              * @description The execution's trace (OpenTelemetry, 32 hex characters): its
              *     agent run, model and tool calls, in Jaeger and Langfuse. Null
              *     when Hephaestus wasn't tracing (no `OTEL_EXPORTER_OTLP_ENDPOINT`).
@@ -2556,6 +2575,18 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt: string | null;
+        };
+        ExecutionRoutineRun: {
+            /** @description 1, 2, … within the execution. */
+            round: number;
+            /** @enum {string} */
+            status: "starting" | "running" | "reported" | "cancelled" | "failed";
+            /** @description The routine's session in claude.ai, once Anthropic answered; only its owner can open it. */
+            sessionUrl: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         /** @description One review of the execution's result by the task's reviewing agent (docs/agent-reviews.md). */
         AgentReview: {

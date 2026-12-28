@@ -224,6 +224,9 @@ export function versionFromForm(
     body.runtime.engine = "routine";
     body.runtime.routine = { routineId, ownerUserId };
     body.runtime.sandboxRequired = false;
+    // APS checks what's sent to the routine and its report (docs/routines.md).
+    const routinePin = value("policySetVersionId");
+    if (routinePin) body.policySetVersionId = routinePin;
     return addModelSettings(fields, body);
   }
 
