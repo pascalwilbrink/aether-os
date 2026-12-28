@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extract knowledge when a transcript is final",
+  "type": "object",
+  "properties": {
+    "agentName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Meeting scribe"
+    },
+    "onlyMappedSpeakers": { "type": "boolean", "default": false }
+  },
+  "additionalProperties": false
+}

@@ -64,6 +64,7 @@ export const zKnowledgeReference = z.object({
     'url',
     'session',
     'round',
+    'meeting',
   ]),
   id: z.string().min(1).max(2000),
   title: z.string().max(200).optional(),

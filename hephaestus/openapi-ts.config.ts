@@ -65,6 +65,17 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Synaxis's API: the agents' meeting tools (a meeting and its
+  // transcripts, docs/synaxis.md), with the task's token.
+  {
+    input: 'node_modules/@aether-os/contracts/synaxis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/synaxis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
   // Pylon's API: budgets, task trees' budgets and usage (docs/pylon.md).
   {
     input: 'node_modules/@aether-os/contracts/pylon.openapi.yaml',

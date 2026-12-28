@@ -4,6 +4,8 @@ import {
   EpistemeApi,
   fetchFailure,
   SeshatApi,
+  createSynaxisHttpClient,
+  SynaxisApi,
 } from '@hephaestus/core';
 
 /**
@@ -24,6 +26,9 @@ export type KnowledgePassages = SeshatApi.KnowledgePassagePage;
 export type KnowledgeProposal = SeshatApi.CreateKnowledgeItemRequest;
 export type ConceptMatches = EpistemeApi.ConceptPage;
 export type Concept = EpistemeApi.ConceptResponse;
+export type Meeting = SynaxisApi.Meeting;
+export type MeetingTranscript = SynaxisApi.Transcript;
+export type TranscriptSegments = SynaxisApi.SegmentPage;
 
 /** What Seshat answered instead: the agent sees it as its tool's error. */
 export class KnowledgeError extends Error {
@@ -44,12 +49,33 @@ export class KnowledgeError extends Error {
  * With `EPISTEME_URL`, also the organization's vocabulary (`vocabulary`:
  * Episteme's published concepts, episteme/CLAUDE.md, Concepts), read with
  * the same token: what a term means here, and a concept's neighbours.
+ *
+ * With `SYNAXIS_URL`, also the project's meetings (`meetings`: Synaxis's
+ * meetings and their transcripts, docs/synaxis.md), read with the same
+ * token (`meeting:read`): what a meeting was for and what was said in it,
+ * which is untrusted text.
  */
 export abstract class KnowledgeBase {
   /** Seshat's knowledge: search, read, propose. */
   abstract readonly available: boolean;
   /** Episteme's concepts: define a term, a concept's neighbours. */
   abstract readonly vocabulary: boolean;
+  /** Synaxis's meetings: a meeting, its transcripts, their segments. */
+  abstract readonly meetings: boolean;
+
+  abstract meeting(scope: KnowledgeScope, meetingId: string): Promise<Meeting>;
+
+  abstract transcripts(
+    scope: KnowledgeScope,
+    meetingId: string,
+  ): Promise<MeetingTranscript[]>;
+
+  abstract segments(
+    scope: KnowledgeScope,
+    meetingId: string,
+    transcriptId: string,
+    page: { after?: number; limit: number },
+  ): Promise<TranscriptSegments>;
 
   abstract defineTerm(
     scope: KnowledgeScope,
@@ -87,6 +113,7 @@ export abstract class KnowledgeBase {
 export class NoKnowledgeBase extends KnowledgeBase {
   readonly available = false;
   readonly vocabulary = false;
+  readonly meetings = false;
 
   private none(): Promise<never> {
     return Promise.reject(new KnowledgeError('No Seshat is configured'));
@@ -99,28 +126,92 @@ export class NoKnowledgeBase extends KnowledgeBase {
   defineTerm = () => this.none();
   concept = () => this.none();
   glossary = () => this.none();
+  meeting = () => this.none();
+  transcripts = () => this.none();
+  segments = () => this.none();
 }
 
 /** Seshat's API (and Episteme's, for concepts), with the generated clients. */
 export class HttpKnowledgeBase extends KnowledgeBase {
   readonly available: boolean;
   readonly vocabulary: boolean;
+  readonly meetings: boolean;
 
   constructor(
     private readonly baseUrl: string | undefined,
     private readonly timeoutMs = 15_000,
     private readonly epistemeUrl?: string,
+    private readonly synaxisUrl?: string,
   ) {
     super();
     this.available = Boolean(baseUrl);
     this.vocabulary = Boolean(epistemeUrl);
+    this.meetings = Boolean(synaxisUrl);
   }
 
-  /** Configured from `SESHAT_URL` and `EPISTEME_URL`: none without either. */
-  static from(urls: { seshat?: string; episteme?: string }): KnowledgeBase {
-    return urls.seshat || urls.episteme
-      ? new HttpKnowledgeBase(urls.seshat, undefined, urls.episteme)
+  /** Configured from `SESHAT_URL`, `EPISTEME_URL` and `SYNAXIS_URL`: none without any. */
+  static from(urls: {
+    seshat?: string;
+    episteme?: string;
+    synaxis?: string;
+  }): KnowledgeBase {
+    return urls.seshat || urls.episteme || urls.synaxis
+      ? new HttpKnowledgeBase(
+          urls.seshat,
+          undefined,
+          urls.episteme,
+          urls.synaxis,
+        )
       : new NoKnowledgeBase();
+  }
+
+  async meeting(scope: KnowledgeScope, meetingId: string): Promise<Meeting> {
+    return this.ask('Synaxis', this.synaxis(scope), (client) =>
+      SynaxisApi.getMeeting({
+        client,
+        path: { organizationId: scope.organizationId, meetingId },
+      }),
+    );
+  }
+
+  async transcripts(
+    scope: KnowledgeScope,
+    meetingId: string,
+  ): Promise<MeetingTranscript[]> {
+    const list = await this.ask('Synaxis', this.synaxis(scope), (client) =>
+      SynaxisApi.listMeetingTranscripts({
+        client,
+        path: { organizationId: scope.organizationId, meetingId },
+      }),
+    );
+    return list.items;
+  }
+
+  async segments(
+    scope: KnowledgeScope,
+    meetingId: string,
+    transcriptId: string,
+    page: { after?: number; limit: number },
+  ): Promise<TranscriptSegments> {
+    return this.ask('Synaxis', this.synaxis(scope), (client) =>
+      SynaxisApi.listTranscriptSegments({
+        client,
+        path: { organizationId: scope.organizationId, meetingId, transcriptId },
+        query: page,
+      }),
+    );
+  }
+
+  private synaxis(scope: KnowledgeScope) {
+    if (!this.synaxisUrl) {
+      throw new KnowledgeError('No Synaxis is configured');
+    }
+    return createSynaxisHttpClient({
+      baseUrl: this.synaxisUrl,
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(this.timeoutMs) }),
+      auth: () => scope.token,
+    });
   }
 
   /** The concepts a term names, the ones applying in the task's project (or the work's department) first. */

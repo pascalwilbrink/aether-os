@@ -902,8 +902,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [item, document, file, task, artifact, url, session, round]
-          description: "`session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus."
+          enum: [item, document, file, task, artifact, url, session, round, meeting]
+          description: "`session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus. `meeting`: a meeting in Synaxis, the knowledge proposed from its transcript."
         id:
           type: string
           minLength: 1

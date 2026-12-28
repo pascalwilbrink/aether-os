@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: meeting-knowledge
+  displayName: Extract knowledge from meetings
+  description: An agent that reads each final transcript of the project's meetings and proposes the decisions, facts and lessons in it as knowledge for people to accept, and the automation that starts it.
+  version: 1.0.0
+  category: meetings
+  tags: [meeting, knowledge, agent, automation]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  dependencies:
+    - key: agent
+      ref: "template:meeting-knowledge-agent@^1"
+      inherit: [agentName, modelProvider, model, instructions]
+    - key: extract
+      ref: "template:meeting-knowledge-automation@^1"
+      inherit: [agentName, onlyMappedSpeakers]
+  requires:
+    archeion: ^1.0.0

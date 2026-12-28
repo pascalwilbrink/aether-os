@@ -558,10 +558,10 @@ export interface components {
         /** @description Something an item points at, e.g. the task or the document it came from. */
         KnowledgeReference: {
             /**
-             * @description `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus.
+             * @description `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus. `meeting`: a meeting in Synaxis, the knowledge proposed from its transcript.
              * @enum {string}
              */
-            kind: "item" | "document" | "file" | "task" | "artifact" | "url" | "session" | "round";
+            kind: "item" | "document" | "file" | "task" | "artifact" | "url" | "session" | "round" | "meeting";
             /** @description An ID, or for `url` the URL. */
             id: string;
             title?: string;

@@ -1,0 +1,19 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: meeting-knowledge-agent
+  displayName: A meeting scribe
+  description: An agent and its first version that reads a meeting's final transcript and proposes the knowledge in it.
+  version: 1.0.0
+  category: meetings
+  tags: [agent, meeting, knowledge]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  resource:
+    service: agora
+    type: agent
+    key: agent
+    request: templates/agent.yaml.hbs
+  requires:
+    archeion: ^1.0.0
