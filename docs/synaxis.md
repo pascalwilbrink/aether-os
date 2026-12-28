@@ -221,11 +221,23 @@ One or more per channel: a **live** transcript while the meeting runs (later), a
 
 ## Architecture
 
+### The frontend: Iris only
+
+Synaxis's whole frontend is in **Iris**, Atlas has no meeting pages. Meetings are daily work (scheduling, following a bot, reading a transcript, talking with a council), which is Iris's; Atlas is for running the organization. That includes the organization's **meeting settings** (what may be kept, external participants, the bot's name): an Iris page under the organization, shown to owners and admins (`org:meeting:settings`), as Iris already has organization pages (the organization's work, its knowledge). Connecting a Recall.ai account is Proxenos's and, like GitHub, could sit in Atlas's integrations; **proposed** here: on the same Iris settings page, so everything about meetings is in one place (Open questions).
+
+| Iris | |
+|---|---|
+| `…/projects/{p}/meetings`, `…/meetings` (organization) | Upcoming, live and past meetings; a new meeting (title, purpose, a link, a time, participants, agenda). |
+| `…/meetings/{id}` | The meeting: participants and attendance, channels, bots live (the SSE stream through an Iris route handler, as AG-UI's streams), a council's chat (step 3: the Hephaestus session's AG-UI, as Iris's session page), recordings and transcripts with speakers to map, downloads. |
+| `…/settings/meetings` (organization) | The organization's meeting settings, and the provider connection. |
+| Copilot | Actions to schedule a meeting and send a notes bot, confirmed by the person (as its other actions). |
+
+
 ### The services around it
 
 ```mermaid
 flowchart TB
-  Iris[Iris / Atlas] -- REST, SSE --> Synaxis
+  Iris -- REST, SSE --> Synaxis
   Kairos -- REST with an automation token --> Synaxis
   Synaxis -- tenancy --> Polis
   Synaxis -- versions to pin --> Agora
@@ -537,7 +549,7 @@ Consumed: Polis's (`organization.*`, `project.*`, `person.*`, deletion), Pistis'
 
 ## Build order
 
-1. **Meetings** (Synaxis's shell, registered everywhere: workspace, contracts, Krepis permissions, Pistis client, Faber, compose's database): meetings in a project or the organization, participants (people, guests, agents named but not run), agenda, context, channels of `external_call`, the organization's settings, the transitions, events, SSE. Iris's project **Meetings** tab and Atlas's settings. Useful alone as a meeting record, and everything after builds on it.
+1. **Meetings** (Synaxis's shell, registered everywhere: workspace, contracts, Krepis permissions, Pistis client, Faber, compose's database): meetings in a project or the organization, participants (people, guests, agents named but not run), agenda, context, channels of `external_call`, the organization's settings, the transitions, events, SSE. Iris's **Meetings** pages (a project's, and the organization's) and its meeting settings page. Useful alone as a meeting record, and everything after builds on it.
 2. **Recall.ai notes** (the first slice's value): Proxenos's Recall.ai connection, platform API and webhooks; Synaxis's bots, dispatcher and `ProxenosRecallBots`; attendance from Recall's participant events; the final transcript and the recordings the settings allow into Loculus (with Loculus's project files for platform services); speakers mapped where certain and by hand; deletion at Recall; `transcript.finalized` in Kairos's catalogue and the "Extract knowledge from a meeting" template (`interaction.md`); Kerykes's bot failures. Iris: send a bot, follow it live, the transcript with speakers, downloads.
 3. **Text meetings with agents and councils**: Hephaestus's sessions for meetings (several people, the platform routes, the meeting's brief), `aether_text` channels, the council as a participant with its members read from the session, the final transcript from the session. Iris: the meeting page holds the session's chat. Mostly a change to Hephaestus; Synaxis's part is small because steps 1 and 2 built the meeting around it.
 4. **Live transcripts**: Recall's real-time transcript into `live` transcripts, segments on the SSE stream, live speaker labels. The volume question (below) is answered here.
@@ -563,6 +575,8 @@ Consumed: Polis's (`organization.*`, `project.*`, `person.*`, deletion), Pistis'
 - Meetings are small (at most 200 participants, 5 channels) and last at most 6 hours.
 
 ## Open questions
+
+- **Recall.ai's connection:** on Iris's meeting settings page (proposed), or with GitHub in Atlas's integrations?
 
 - **Costs:** meter bot minutes and speech in Pylon (a usage kind beside model calls), or leave them to the provider's bill?
 - **Who reads recordings:** every reader of the meeting, or only the organizer and admins unless the organization says otherwise?
