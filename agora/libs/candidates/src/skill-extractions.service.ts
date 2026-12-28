@@ -13,6 +13,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  type KriterionEvents,
 } from '@agora/core';
 import { SkillsService } from '@agora/skills';
 
@@ -165,6 +166,10 @@ export class SkillExtractionsService {
       skillName: string | null;
       projectId: string;
       taskIds: string[];
+      /** An opportunity's other tasks: Kriterion makes its target suite from them. */
+      suiteTaskIds?: string[];
+      /** Names the target suite. */
+      suiteName?: string;
       note: string;
     },
   ): Promise<SignalOutcome> {
@@ -209,11 +214,41 @@ export class SkillExtractionsService {
       note: signal.note,
       requestedBy: SIGNALS_REQUESTED_BY,
     });
+    const evidence = new Set(extraction.evidenceTaskIds);
+    const suiteTaskIds = [...new Set(signal.suiteTaskIds ?? [])]
+      .filter((taskId) => !evidence.has(taskId))
+      .slice(0, 100);
+    if (suiteTaskIds.length > 0) {
+      extraction.targetSuiteCommandId = uuidv7();
+    }
     await this.start(extraction, {
       agentName: agent.name,
       skill: signal.skillName ?? 'a new skill',
       notes: signal.note,
     });
+    if (extraction.targetSuiteCommandId) {
+      // The new skill's target suite, from the work it should do well:
+      // never the evidence it's learned from.
+      await this.events.send<KriterionEvents.SuiteCreateFromTasks>(
+        'kriterion',
+        {
+          eventId: extraction.targetSuiteCommandId,
+          eventType: 'suite.create-from-tasks',
+          aggregateId: extraction.id,
+          aggregateVersion: 1,
+          organizationId: extraction.organizationId,
+          payload: {
+            name: (signal.suiteName ?? `Opportunity for ${agent.name}`).slice(
+              0,
+              200,
+            ),
+            description: `Made from the other tasks of Kriterion's opportunity, for the candidate of extraction ${extraction.id}.`,
+            taskIds: suiteTaskIds,
+            exclude: [...evidence],
+          },
+        },
+      );
+    }
     return 'started';
   }
 
@@ -288,6 +323,45 @@ export class SkillExtractionsService {
       0,
       100,
     );
+  }
+
+  /**
+   * Kriterion made an opportunity's target suite: kept on its extraction
+   * (found by the command's ID; anyone else's answers are ignored).
+   */
+  async recordTargetSuite(
+    organizationId: string,
+    commandId: string,
+    suiteId: string,
+  ): Promise<boolean> {
+    const extraction = await this.extractions.findOne({
+      where: { organizationId, targetSuiteCommandId: commandId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!extraction || extraction.targetSuiteId) return false;
+    extraction.targetSuiteId = suiteId;
+    await this.save(extraction);
+    return true;
+  }
+
+  /**
+   * The target suite of the extractions that proposed or revised a
+   * candidate (and of the curator's task behind a revision), or null.
+   */
+  async targetSuiteOf(
+    organizationId: string,
+    candidateId: string,
+    sourceTaskId: string | null,
+  ): Promise<string | null> {
+    const rows = await this.extractions.find({
+      where: [
+        { organizationId, candidateId },
+        ...(sourceTaskId ? [{ organizationId, taskId: sourceTaskId }] : []),
+      ],
+      select: { id: true, targetSuiteId: true, createdAt: true },
+      order: { createdAt: 'ASC' },
+    });
+    return rows.find((row) => row.targetSuiteId)?.targetSuiteId ?? null;
   }
 
   /** The extraction a curator's task belongs to, locked. */
@@ -367,6 +441,8 @@ export class SkillExtractionsService {
       status: 'requested',
       taskId: null,
       failure: null,
+      targetSuiteCommandId: null,
+      targetSuiteId: null,
       createdAt: now,
       updatedAt: now,
       ...fields,
@@ -486,6 +562,7 @@ function toResponse(entity: SkillExtractionEntity): ApiTypes.SkillExtraction {
     taskId: entity.taskId,
     failure: entity.failure,
     requestedBy: entity.requestedBy,
+    targetSuiteId: entity.targetSuiteId,
     createdAt: entity.createdAt.toISOString(),
     updatedAt: entity.updatedAt.toISOString(),
   };

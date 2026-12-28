@@ -622,6 +622,48 @@ describe('notification rules', () => {
     });
   });
 
+  describe('skill signals', () => {
+    const declined = (payload: object) => ({
+      ...event('skill-signal.declined', {
+        signalId: 'signal-1',
+        kind: 'struggling',
+        reason: 'weekly_limit',
+        agentId: 'agent-1',
+        skillName: 'migrating',
+        skillVersion: '2',
+        projectId: 'project-1',
+        ...payload,
+      }),
+      projectId: null,
+    });
+
+    it('tells the owners and admins once per signal, not by email, saying why', () => {
+      const plan = planFor(declined({}), 'agora')!;
+      expect(plan).toMatchObject({
+        type: 'skill_signal_declined',
+        organizationId: ORG,
+        audience: { kind: 'organization-admins' },
+        requires: { organization: 'org:manage' },
+        groupKey: 'skill-signal:signal-1',
+        email: false,
+        link: `/orgs/${ORG}/capabilities/skill-evolution`,
+      });
+      const struggling = plan.render(null);
+      expect(struggling.title).toContain('migrating');
+      expect(struggling.body).toContain("This week's limit");
+      const opportunity = planFor(
+        declined({
+          kind: 'opportunity',
+          reason: 'not_configured',
+          skillName: null,
+          skillVersion: null,
+        }),
+        'agora',
+      )!.render(null);
+      expect(opportunity.body).toContain("isn't set up");
+    });
+  });
+
   describe('skill candidates', () => {
     const evaluated = (payload: object) => ({
       ...event('skill-candidate.evaluated', {

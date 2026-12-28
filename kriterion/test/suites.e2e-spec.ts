@@ -2,6 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
+import { EventInbox, type DomainEvent } from '@aether-os/krepis';
+
 import { asMember, createApp } from './app.js';
 import type { FakeTaskBriefs } from './fake-task-briefs.js';
 import { outboxEvents } from './outbox.js';
@@ -272,5 +274,86 @@ describe('Suites (e2e)', () => {
       .post(`${base}/${suiteId}/versions/from-tasks`)
       .send({ taskIds: [used] })
       .expect(503);
+  });
+
+  it("makes a suite from a platform service's command, once, and answers", async () => {
+    const [used, running, evidence] = Array.from({ length: 3 }, () => uuidv7());
+    briefs.finished(organizationId, used);
+    briefs.finished(organizationId, running, { status: 'running' });
+    briefs.finished(organizationId, evidence);
+    const command = (
+      payload: Record<string, unknown>,
+      sub_type = 'service',
+      eventId = uuidv7(),
+    ) =>
+      ({
+        eventId,
+        eventType: 'suite.create-from-tasks',
+        schemaVersion: 1,
+        aggregateId: eventId,
+        aggregateVersion: 1,
+        occurredAt: new Date(),
+        organizationId,
+        projectId: null,
+        actor: { sub: 'agora', sub_type },
+        payload,
+      }) as DomainEvent;
+    const deliver = (event: DomainEvent) =>
+      app.get(EventInbox).receive('commands', event);
+    const answers = async (eventType: string, idempotencyKey: string) =>
+      (await outboxEvents(app)).filter(
+        (event) =>
+          event.eventType === eventType &&
+          (event.payload as { idempotencyKey?: string }).idempotencyKey ===
+            idempotencyKey,
+      );
+
+    const first = command({
+      name: 'Opportunity',
+      taskIds: [used, running, evidence],
+      exclude: [evidence],
+    });
+    await deliver(first);
+    await deliver(first);
+    const created = await answers('suite.created-from-tasks', first.eventId);
+    // Delivered again: answered again, with the same suite.
+    expect(created).toHaveLength(2);
+    expect(created[1].payload).toEqual(created[0].payload);
+    expect(created[0].payload).toMatchObject({
+      version: 1,
+      used: 1,
+      skipped: 2,
+    });
+    const { suiteId } = created[0].payload as { suiteId: string };
+    const admin = await asMember(app, organizationId, ['admin']);
+    const version = await admin
+      .get(`${base}/${suiteId}/versions/1`)
+      .expect(200);
+    expect(version.body.cases.map((item: { key: string }) => item.key)).toEqual(
+      [`task-${used}`],
+    );
+
+    // Nothing usable, a person's command, invalid fields: refused, no suite left.
+    const none = command({ name: 'None', taskIds: [running] });
+    await deliver(none);
+    const fromPerson = command({ name: 'Person', taskIds: [used] }, 'user');
+    await deliver(fromPerson);
+    const invalid = command({ name: '', taskIds: ['x'] });
+    await deliver(invalid);
+    for (const [event, code] of [
+      [none, 'SUITE_VERSION_INVALID'],
+      [fromPerson, 'FORBIDDEN'],
+      [invalid, 'VALIDATION_FAILED'],
+    ] as const) {
+      const [rejected] = await answers(
+        'suite.create-from-tasks-rejected',
+        event.eventId,
+      );
+      expect(rejected.payload).toMatchObject({ code });
+    }
+    const suites = await admin.get(base).expect(200);
+    expect(
+      suites.body.items.map((item: { name: string }) => item.name),
+    ).toEqual(['Opportunity']);
   });
 });

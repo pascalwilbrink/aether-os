@@ -134,10 +134,17 @@ describe('Skill signals (e2e)', () => {
         projectId,
       },
     });
-    const { taskIds } = events[0].payload as { taskIds: string[] };
+    const { taskIds, suiteTaskIds } = events[0].payload as {
+      taskIds: string[];
+      suiteTaskIds: string[];
+    };
     expect(taskIds).toHaveLength(10);
     expect(taskIds[0]).toBe(best);
     expect(taskIds.every((id) => without.includes(id))).toBe(true);
+    // The agent's other finished work from the template, however it went;
+    // never the evidence, nor an evaluation's.
+    expect(suiteTaskIds).toHaveLength(without.length - 10 + 4);
+    expect(suiteTaskIds.some((id) => taskIds.includes(id))).toBe(false);
   });
 
   it('finds a struggling skill version once, with the agent failing most and its tasks', async () => {

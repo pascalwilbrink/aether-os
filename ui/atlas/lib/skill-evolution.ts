@@ -136,3 +136,89 @@ export function curatorProblems(settings: SkillEvolutionSettings): string[] {
         "No curator template is chosen, so candidates can be proposed by hand but not extracted from tasks.",
       ];
 }
+
+/** A task tree's usage as Pylon gives it: its ID and cost (null without a price). */
+export interface TreeCost {
+  group: string | null;
+  modelCalls: number;
+  costUsd: string | null;
+}
+
+/** An extraction's cost: dollars, `unpriced` for calls without a price, null before its task. */
+export type ExtractionCost = string | "unpriced" | null;
+
+const MICROS = BigInt(1_000_000);
+
+/** A decimal dollar string as millionths (Pylon's amounts have at most six places). */
+function micros(amount: string): bigint {
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole) * MICROS + BigInt((fraction + "000000").slice(0, 6));
+}
+
+function fromMicros(value: bigint): string {
+  const whole = value / MICROS;
+  const fraction = (value % MICROS)
+    .toString()
+    .padStart(6, "0")
+    .replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+/**
+ * What the curator's extractions cost (each its task's tree: the curator's
+ * calls, never the comparisons', which run as tasks of their own), and this
+ * week's total. A task with no usage cost nothing; one whose calls had no
+ * price is `unpriced`, and the week's total then says it's partial.
+ */
+export function extractionCosts(
+  extractions: readonly SkillExtraction[],
+  usage: readonly TreeCost[],
+  now: Date,
+): {
+  byExtraction: Map<string, ExtractionCost>;
+  weekUsd: string;
+  weekPartial: boolean;
+} {
+  const trees = new Map(usage.map((item) => [item.group, item]));
+  const since = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const byExtraction = new Map<string, ExtractionCost>();
+  let week = BigInt(0);
+  let weekPartial = false;
+  for (const extraction of extractions) {
+    if (!extraction.taskId) {
+      byExtraction.set(extraction.id, null);
+      continue;
+    }
+    const tree = trees.get(extraction.taskId);
+    const cost: ExtractionCost = !tree
+      ? "0"
+      : tree.costUsd === null
+        ? tree.modelCalls > 0
+          ? "unpriced"
+          : "0"
+        : tree.costUsd;
+    byExtraction.set(extraction.id, cost);
+    if (Date.parse(extraction.createdAt) < since) continue;
+    if (cost === "unpriced") weekPartial = true;
+    else week += micros(cost);
+  }
+  return { byExtraction, weekUsd: fromMicros(week), weekPartial };
+}
+
+/** The tasks whose cost the page shows: the first `shown` extractions' and this week's. */
+export function taskIdsToCost(
+  extractions: readonly SkillExtraction[],
+  shown: number,
+  now: Date,
+): string[] {
+  const since = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  return [
+    ...new Set(
+      extractions
+        .filter(
+          (item, index) => index < shown || Date.parse(item.createdAt) >= since,
+        )
+        .flatMap((item) => (item.taskId ? [item.taskId] : [])),
+    ),
+  ];
+}

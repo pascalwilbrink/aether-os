@@ -1,20 +1,34 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import {
+  AgoraEvents,
   OnDomainEvent,
   Transactional,
   type DomainEvent,
   type KriterionEvents,
+  type SkillSignalDeclined,
 } from '@agora/core';
 import { SkillsService } from '@agora/skills';
 
-import { SkillExtractionsService } from './skill-extractions.service.js';
+import {
+  SkillExtractionsService,
+  type SignalOutcome,
+} from './skill-extractions.service.js';
 
 /** Kriterion's signals Agora may start extractions from. */
 export const SIGNAL_SUBSCRIPTIONS = [
   'skill-opportunity.detected',
   'skill-version.struggling',
+  'suite.created-from-tasks',
+  'suite.create-from-tasks-rejected',
 ] as const;
+
+/** Why a signal started nothing that the organization may want to know: its settings. */
+const DECLINED = new Set<SignalOutcome>([
+  'not_configured',
+  'not_taken',
+  'weekly_limit',
+]);
 
 /**
  * Kriterion's skill signals (../../../../docs/skill-evolution.md, Signals):
@@ -31,6 +45,7 @@ export class SignalProgress {
   constructor(
     private readonly extractions: SkillExtractionsService,
     private readonly skills: SkillsService,
+    private readonly events: AgoraEvents,
   ) {}
 
   @OnDomainEvent('kriterion.skill-opportunity.detected')
@@ -48,12 +63,21 @@ export class SignalProgress {
       skillName: null,
       projectId: signal.projectId,
       taskIds: signal.taskIds,
+      suiteTaskIds: signal.suiteTaskIds ?? [],
+      suiteName: `Opportunity ${signal.windowStart}: template ${signal.taskTemplateId}`,
       note: [
         `Kriterion found an opportunity (${signal.opportunityId}): ${signal.outcomes} of this agent's tasks from task template ${signal.taskTemplateId} went well in four weeks (first round passed, not sent back, not rated bad), ${signal.withoutSkill} of them without reading any skill.`,
         'The evidence is the best of those. Look for the way of working they share that a skill could teach; propose nothing if there is none.',
       ].join('\n'),
     });
-    this.report(event, outcome);
+    await this.settle(event, outcome, {
+      signalId: signal.opportunityId,
+      kind: 'opportunity',
+      agentId: signal.agentId,
+      skillName: null,
+      skillVersion: null,
+      projectId: signal.projectId,
+    });
   }
 
   @OnDomainEvent('kriterion.skill-version.struggling')
@@ -87,7 +111,58 @@ export class SignalProgress {
         "That says the work it's read in goes badly, not that the skill causes it. The evidence is this agent's tasks that failed their first round: find what the skill gets wrong or leaves out, and propose its next version only if a change to it would help.",
       ].join('\n'),
     });
+    await this.settle(event, outcome, {
+      signalId: signal.strugglingId,
+      kind: 'struggling',
+      agentId: signal.agentId,
+      skillName: signal.skillName,
+      skillVersion: signal.skillVersion,
+      projectId: signal.projectId,
+    });
+  }
+
+  /** Kriterion made an opportunity's target suite (`suite.create-from-tasks`). */
+  @OnDomainEvent('kriterion.suite.created-from-tasks')
+  @Transactional()
+  async onSuiteCreated(
+    event: DomainEvent<KriterionEvents.SuiteCreatedFromTasks>,
+  ): Promise<void> {
+    if (!event.organizationId) return;
+    await this.extractions.recordTargetSuite(
+      event.organizationId,
+      event.payload.idempotencyKey,
+      event.payload.suiteId,
+    );
+  }
+
+  /** No suite: the candidate is judged on the agent's regression suite alone. */
+  @OnDomainEvent('kriterion.suite.create-from-tasks-rejected')
+  onSuiteRejected(
+    event: DomainEvent<KriterionEvents.SuiteCreateFromTasksRejected>,
+  ): void {
+    this.logger.warn(
+      `suite.create-from-tasks ${event.payload.idempotencyKey} rejected: ${event.payload.code} ${event.payload.message}`,
+    );
+  }
+
+  /** Logged; declined by the settings, announced (Kerykes tells the owners and admins). */
+  private async settle(
+    event: DomainEvent,
+    outcome: SignalOutcome,
+    signal: Omit<SkillSignalDeclined, 'reason'>,
+  ): Promise<void> {
     this.report(event, outcome);
+    if (!DECLINED.has(outcome) || !event.organizationId) return;
+    await this.events.emit({
+      eventType: 'skill-signal.declined',
+      aggregateId: signal.signalId,
+      aggregateVersion: 1,
+      organizationId: event.organizationId,
+      payload: {
+        ...signal,
+        reason: outcome as 'not_configured' | 'not_taken' | 'weekly_limit',
+      },
+    });
   }
 
   private report(event: DomainEvent, outcome: string): void {

@@ -45,7 +45,9 @@ export type NextCursor = CommonOpenapiNextCursor;
  * Kriterion's `agent-version.regression-detected`); and for its owners
  * and admins, `skill_candidate_ready` (a skill candidate was evaluated,
  * or taken unevaluated, and waits for a decision, Agora's
- * `skill-candidate.evaluated`).
+ * `skill-candidate.evaluated`), `skill_signal_declined` (Kriterion's
+ * signal started no extraction because of the skill evolution settings,
+ * Agora's `skill-signal.declined`; never emailed).
  *
  */
 export type NotificationType =
@@ -69,7 +71,8 @@ export type NotificationType =
   | 'person_account_deleted'
   | 'organization_deletion_requested'
   | 'agent_regression'
-  | 'skill_candidate_ready';
+  | 'skill_candidate_ready'
+  | 'skill_signal_declined';
 
 export type NotificationResponse = {
   id: string;

@@ -18,6 +18,8 @@ const EPOCH_MONDAY = Date.UTC(1970, 0, 5);
 /** Thresholds (docs/skill-evolution.md, Signals). */
 export const OPPORTUNITY_MIN_OUTCOMES = 10;
 export const OPPORTUNITY_TASKS = 10;
+/** At most this many of an opportunity's other tasks for its target suite. */
+export const OPPORTUNITY_SUITE_TASKS = 50;
 export const STRUGGLING_MIN_OUTCOMES = 20;
 /** Under this first-round pass rate a skill version is struggling. */
 export const STRUGGLING_BELOW = 0.5;
@@ -109,6 +111,24 @@ export class SkillSignalsService {
             group.task_template_id,
           ],
         );
+      // The rest of the agent's finished work from the template, however
+      // it went: a target suite for what's proposed from the best.
+      const others: { task_id: string }[] = await this.outcomes.query(
+        `SELECT task_id FROM task_outcomes
+          WHERE ${IN_WINDOW} AND organization_id = $3 AND agent_id = $4
+            AND task_template_id = $5 AND status IN ('succeeded', 'failed')
+            AND NOT (task_id = ANY($6::uuid[]))
+          ORDER BY finished_at DESC, task_id
+          LIMIT ${OPPORTUNITY_SUITE_TASKS}`,
+        [
+          from,
+          now,
+          group.organization_id,
+          group.agent_id,
+          group.task_template_id,
+          tasks.map((task) => task.task_id),
+        ],
+      );
       found.push({
         organizationId: group.organization_id,
         agentId: group.agent_id,
@@ -118,6 +138,7 @@ export class SkillSignalsService {
         withoutSkill: Number(group.without_skill),
         projectId: mostCommon(tasks.map((task) => task.project_id)),
         taskIds: tasks.map((task) => task.task_id),
+        suiteTaskIds: others.map((task) => task.task_id),
       });
     }
     return found;

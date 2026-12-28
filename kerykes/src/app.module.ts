@@ -76,7 +76,10 @@ export const KRITERION_SUBSCRIPTIONS = [
 ] as const;
 
 /** Agora's events that need people: a skill candidate evaluated, waiting for review (docs/skill-evolution.md). */
-export const AGORA_SUBSCRIPTIONS = ['skill-candidate.evaluated'] as const;
+export const AGORA_SUBSCRIPTIONS = [
+  'skill-candidate.evaluated',
+  'skill-signal.declined',
+] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({

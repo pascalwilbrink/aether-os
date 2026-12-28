@@ -278,6 +278,10 @@ export interface SkillOpportunityDetected {
    * @maxItems 10
    */
   taskIds: string[];
+  /**
+   * @maxItems 50
+   */
+  suiteTaskIds?: string[];
 }
 
 /**
@@ -322,6 +326,34 @@ export interface SuiteArchived {
 }
 
 /**
+ * Payload of `suite.create-from-tasks`.
+ */
+export interface SuiteCreateFromTasks {
+  name: string;
+  description?: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  taskIds: string[];
+  /**
+   * Tasks never made a case (a candidate's evidence).
+   *
+   * @maxItems 100
+   */
+  exclude?: string[];
+}
+
+/**
+ * Payload of `suite.create-from-tasks-rejected`.
+ */
+export interface SuiteCreateFromTasksRejected {
+  idempotencyKey: string;
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `suite.created`.
  */
 export interface SuiteCreated {
@@ -329,6 +361,24 @@ export interface SuiteCreated {
   name: string;
   createdBy: string;
   createdAt: string;
+}
+
+/**
+ * Payload of `suite.created-from-tasks`.
+ */
+export interface SuiteCreatedFromTasks {
+  idempotencyKey: string;
+  suiteId: string;
+  suiteVersionId: string;
+  version: number;
+  /**
+   * Tasks made a case.
+   */
+  used: number;
+  /**
+   * Tasks left out.
+   */
+  skipped: number;
 }
 
 /**
@@ -360,7 +410,9 @@ export interface KriterionEventPayloads {
   'skill-version.struggling': SkillVersionStruggling;
   'suite-version.created': SuiteVersionCreated;
   'suite.archived': SuiteArchived;
+  'suite.create-from-tasks-rejected': SuiteCreateFromTasksRejected;
   'suite.created': SuiteCreated;
+  'suite.created-from-tasks': SuiteCreatedFromTasks;
   'suite.updated': SuiteUpdated;
 }
 
@@ -387,13 +439,16 @@ export const KRITERION_EVENT_TYPES = [
   'skill-version.struggling',
   'suite-version.created',
   'suite.archived',
+  'suite.create-from-tasks-rejected',
   'suite.created',
+  'suite.created-from-tasks',
   'suite.updated',
 ] as const satisfies readonly KriterionEventType[];
 
 /** Every command Kriterion accepts, mapped to its payload. */
 export interface KriterionCommandPayloads {
   'evaluation-comparison.create': EvaluationComparisonCreate;
+  'suite.create-from-tasks': SuiteCreateFromTasks;
 }
 
 export type KriterionCommandType = keyof KriterionCommandPayloads;
@@ -401,4 +456,5 @@ export type KriterionCommandType = keyof KriterionCommandPayloads;
 /** Every command Kriterion accepts (on `kriterion.commands`). */
 export const KRITERION_COMMAND_TYPES = [
   'evaluation-comparison.create',
+  'suite.create-from-tasks',
 ] as const satisfies readonly KriterionCommandType[];

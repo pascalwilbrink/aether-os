@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agora API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Agent management for Aether-os: agents and their immutable versions
     (instructions, model, tools, skills, capabilities, runtime), the
@@ -2372,6 +2372,7 @@ components:
           taskId,
           failure,
           requestedBy,
+          targetSuiteId,
           createdAt,
           updatedAt,
         ]
@@ -2379,6 +2380,14 @@ components:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         reason: { $ref: "#/components/schemas/SkillExtractionReason" }
+        targetSuiteId:
+          description: |
+            For an opportunity, the suite Kriterion made from its other tasks
+            (`suite.create-from-tasks`), once it answered: the candidate's
+            target suite, and the new skill's once approved. Null until
+            then, when it couldn't be made, and for other extractions.
+          type: [string, "null"]
+          format: uuid
         status: { $ref: "#/components/schemas/SkillExtractionStatus" }
         agentId: { type: string, format: uuid }
         skillId: { type: [string, "null"], format: uuid }

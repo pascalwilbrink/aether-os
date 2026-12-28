@@ -95,6 +95,17 @@ export class CandidateReviews {
       );
       skillId = created.id;
       version = created.latestVersion;
+      // A new skill from an opportunity keeps the suite it was judged on.
+      const targetSuiteId = await this.extractions.targetSuiteOf(
+        organizationId,
+        candidate.id,
+        null,
+      );
+      if (targetSuiteId) {
+        await this.skills.setEvaluation(organizationId, skillId, {
+          suiteId: targetSuiteId,
+        });
+      }
     }
     await this.trials.close(organizationId, revision.trialAgentVersionId);
 

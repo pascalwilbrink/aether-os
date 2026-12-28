@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SkillEvolutionSettings, SkillExtraction } from "./api/agora";
 import {
+  extractionCosts,
   curatorProblems,
   extractionsThisWeek,
   settingsFromForm,
@@ -113,5 +114,47 @@ describe("signals in the settings", () => {
     expect(settingsFromForm(reader({ strugglingBelowPercent: "60" }))).toEqual({
       error: expect.stringContaining("from 5 to 50"),
     });
+  });
+});
+
+describe("extractionCosts", () => {
+  const now = new Date("2026-12-28T12:00:00Z");
+  const extraction = (id: string, taskId: string | null, createdAt: string) =>
+    ({ id, taskId, createdAt }) as SkillExtraction;
+
+  it("adds this week's costs exactly, marks unpriced calls, and skips older ones", () => {
+    const { byExtraction, weekUsd, weekPartial } = extractionCosts(
+      [
+        extraction("a", "t1", "2026-12-27T00:00:00Z"),
+        extraction("b", "t2", "2026-12-26T00:00:00Z"),
+        extraction("c", null, "2026-12-28T00:00:00Z"),
+        extraction("d", "t4", "2026-12-01T00:00:00Z"),
+        extraction("e", "t5", "2026-12-27T00:00:00Z"),
+      ],
+      [
+        { group: "t1", modelCalls: 3, costUsd: "0.1" },
+        { group: "t2", modelCalls: 2, costUsd: "0.200001" },
+        { group: "t4", modelCalls: 1, costUsd: "5" },
+      ],
+      now,
+    );
+    expect(Object.fromEntries(byExtraction)).toEqual({
+      a: "0.1",
+      b: "0.200001",
+      c: null,
+      d: "5",
+      e: "0",
+    });
+    expect(weekUsd).toBe("0.300001");
+    expect(weekPartial).toBe(false);
+
+    const unpriced = extractionCosts(
+      [extraction("a", "t1", "2026-12-27T00:00:00Z")],
+      [{ group: "t1", modelCalls: 2, costUsd: null }],
+      now,
+    );
+    expect(unpriced.byExtraction.get("a")).toBe("unpriced");
+    expect(unpriced.weekUsd).toBe("0");
+    expect(unpriced.weekPartial).toBe(true);
   });
 });

@@ -204,6 +204,10 @@ export function planFor(
       return skillCandidateReady(
         event as DomainEvent<Agora['skill-candidate.evaluated']>,
       );
+    case 'agora.skill-signal.declined':
+      return skillSignalDeclined(
+        event as DomainEvent<Agora['skill-signal.declined']>,
+      );
     case 'archeion.catalog-share.offered':
       return catalogShareOffered(
         event as DomainEvent<Archeion['catalog-share.offered']>,
@@ -944,6 +948,50 @@ function skillCandidateReady(
     render: () => ({
       title: `A skill candidate is waiting for review: ${name}`,
       body: `Revision ${revision} of a candidate for the skill ${name} is ready for your decision. ${how} Approve it, send it back with comments, or reject it.`,
+    }),
+  };
+}
+
+/**
+ * Kriterion found where a skill would help, or a skill version struggling,
+ * and the organization's skill evolution settings started nothing (Agora's
+ * `skill-signal.declined`, docs/skill-evolution.md, Signals): the owners
+ * and admins, who change the settings on Atlas's Skill evolution page (through
+ * Iris's redirect). Once per signal; not emailed: it's advice, and the next
+ * window brings it again while it holds.
+ */
+function skillSignalDeclined(
+  event: DomainEvent<Agora['skill-signal.declined']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { signalId, kind, reason, skillName, skillVersion } = event.payload;
+  const what =
+    kind === 'opportunity'
+      ? 'Kriterion found work an agent does well without any skill: a skill could be learned from it.'
+      : `Kriterion found version ${skillVersion ?? '?'} of the skill ${skillName ?? '?'} passing its checks first time too rarely.`;
+  const why =
+    reason === 'not_configured'
+      ? "Skill evolution isn't set up, so no extraction was started."
+      : reason === 'not_taken'
+        ? "The settings don't start extractions from this kind of signal."
+        : "This week's limit of extractions from signals was reached.";
+  return {
+    type: 'skill_signal_declined',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'org:manage' },
+    link: `/orgs/${organizationId}/capabilities/skill-evolution`,
+    groupKey: `skill-signal:${signalId}`,
+    email: false,
+    render: () => ({
+      title:
+        kind === 'opportunity'
+          ? 'A skill could be learned, but nothing was started'
+          : `A struggling skill wasn't improved: ${skillName ?? 'a skill'}`,
+      body: `${what} ${why} Change the skill evolution settings to act on signals like this one.`,
     }),
   };
 }

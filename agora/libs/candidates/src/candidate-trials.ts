@@ -75,10 +75,18 @@ export class CandidateTrials {
     const suites = [
       {
         role: 'target' as const,
-        suiteId: await this.skills.evaluationSuiteOf(
-          organizationId,
-          candidate.skillId,
-        ),
+        // The skill's own suite, else (a new skill from an opportunity)
+        // the one Kriterion made from the opportunity's other tasks.
+        suiteId:
+          (await this.skills.evaluationSuiteOf(
+            organizationId,
+            candidate.skillId,
+          )) ??
+          (await this.extractions.targetSuiteOf(
+            organizationId,
+            candidate.id,
+            sourceTaskId,
+          )),
       },
       {
         role: 'regression' as const,

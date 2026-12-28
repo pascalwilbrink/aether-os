@@ -525,6 +525,7 @@ export const zSkillExtraction = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
   reason: zSkillExtractionReason,
+  targetSuiteId: z.uuid().nullable(),
   status: zSkillExtractionStatus,
   agentId: z.uuid(),
   skillId: z.uuid().nullable(),

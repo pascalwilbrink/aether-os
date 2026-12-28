@@ -12,6 +12,7 @@ import { OutcomeAnnouncements1801900000000 } from './1801900000000-OutcomeAnnoun
 import { EvaluationComparisons1802000000000 } from './1802000000000-EvaluationComparisons.js';
 import { HeldOutCases1802100000000 } from './1802100000000-HeldOutCases.js';
 import { SkillSignals1802200000000 } from './1802200000000-SkillSignals.js';
+import { SuiteSourceCommands1802300000000 } from './1802300000000-SuiteSourceCommands.js';
 
 /** Every migration, in order (the CLI and the tests run them). */
 export const migrations = [
@@ -29,4 +30,5 @@ export const migrations = [
   EvaluationComparisons1802000000000,
   HeldOutCases1802100000000,
   SkillSignals1802200000000,
+  SuiteSourceCommands1802300000000,
 ];

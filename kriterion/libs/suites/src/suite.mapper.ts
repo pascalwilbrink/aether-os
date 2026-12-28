@@ -13,6 +13,7 @@ export class SuiteMapper {
     organizationId: string,
     createdBy: string,
     now: Date,
+    sourceCommandId: string | null = null,
   ): SuiteEntity {
     return Object.assign(new SuiteEntity(), {
       id: uuidv7(),
@@ -23,6 +24,7 @@ export class SuiteMapper {
       latestVersion: 0,
       version: 1,
       createdBy,
+      sourceCommandId,
       createdAt: now,
       updatedAt: now,
     } satisfies SuiteEntity);

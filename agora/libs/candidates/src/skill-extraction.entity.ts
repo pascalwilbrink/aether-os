@@ -21,6 +21,7 @@ import type { ApiTypes } from '@agora/core';
   'createdAt',
 ])
 @Index('ix_skill_extractions_task_id', ['taskId'])
+@Index('ix_skill_extractions_target_suite_command_id', ['targetSuiteCommandId'])
 export class SkillExtractionEntity {
   @PrimaryColumn({
     type: 'uuid',
@@ -65,6 +66,14 @@ export class SkillExtractionEntity {
 
   @Column({ type: 'text' })
   requestedBy: string;
+
+  /** An opportunity's `suite.create-from-tasks` command to Kriterion, if one was sent. */
+  @Column({ type: 'uuid', nullable: true })
+  targetSuiteCommandId: string | null;
+
+  /** The suite Kriterion made from the opportunity's other tasks, once it answered. */
+  @Column({ type: 'uuid', nullable: true })
+  targetSuiteId: string | null;
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;

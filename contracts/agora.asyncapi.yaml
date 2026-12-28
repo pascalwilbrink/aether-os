@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Agora events
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Events Agora publishes to the `agora.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -25,7 +25,13 @@ info:
     as their aggregate, its `version` growing by one with each change.
     Their events carry IDs, codes and verdicts, never a candidate's files
     or comments, except `skill-candidate.trial-opened`, which carries the
-    revision's files for Hephaestus's copy (at most 1 MiB).
+    revision's files for Hephaestus's copy (at most 1 MiB). They carry
+    the learning project on the envelope (Kairos's automations fire in it).
+
+    `skill-signal.declined` (../docs/skill-evolution.md, Signals) has
+    Kriterion's **signal** as its aggregate (version 1) and no project:
+    Agora started no extraction from it, because of the organization's
+    settings.
 
 defaultContentType: application/json
 
@@ -73,6 +79,7 @@ channels:
       skillCandidateWithdrawn: { $ref: "#/components/messages/skillCandidateWithdrawn" }
       skillExtractionRequested: { $ref: "#/components/messages/skillExtractionRequested" }
       skillExtractionEnded: { $ref: "#/components/messages/skillExtractionEnded" }
+      skillSignalDeclined: { $ref: "#/components/messages/skillSignalDeclined" }
       councilCreated: { $ref: "#/components/messages/councilCreated" }
       councilArchived: { $ref: "#/components/messages/councilArchived" }
       councilVersionPublished:
@@ -105,6 +112,7 @@ operations:
       - $ref: "#/channels/agoraEvents/messages/skillCandidateWithdrawn"
       - $ref: "#/channels/agoraEvents/messages/skillExtractionRequested"
       - $ref: "#/channels/agoraEvents/messages/skillExtractionEnded"
+      - $ref: "#/channels/agoraEvents/messages/skillSignalDeclined"
       - $ref: "#/channels/agoraEvents/messages/councilCreated"
       - $ref: "#/channels/agoraEvents/messages/councilArchived"
       - $ref: "#/channels/agoraEvents/messages/councilVersionPublished"
@@ -353,6 +361,16 @@ components:
             properties:
               eventType: { const: skill-extraction.ended }
               payload: { $ref: "#/components/schemas/SkillExtractionEnded" }
+    skillSignalDeclined:
+      name: skill-signal.declined
+      summary: "Agora started no extraction from Kriterion's signal because of the organization's settings: skill evolution not configured, the signal's kind not taken, or the week's limit reached."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-signal.declined }
+              payload: { $ref: "#/components/schemas/SkillSignalDeclined" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -884,6 +902,22 @@ components:
         taskId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
         candidateId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
         failureCode: { type: [string, "null"] }
+    SkillSignalDeclined:
+      type: object
+      additionalProperties: false
+      required: [signalId, kind, reason, agentId, skillName, skillVersion, projectId]
+      properties:
+        signalId:
+          description: The opportunity's or struggling signal's ID (Kriterion's).
+          $ref: "#/components/schemas/Uuid"
+        kind: { type: string, enum: [opportunity, struggling] }
+        reason:
+          type: string
+          enum: [not_configured, not_taken, weekly_limit]
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        skillName: { type: [string, "null"], description: A struggling skill's name; null for an opportunity. }
+        skillVersion: { type: [string, "null"] }
+        projectId: { $ref: "#/components/schemas/Uuid", description: Where the signal's evidence is. }
     SkillCandidateDecided:
       type: object
       additionalProperties: false

@@ -60,7 +60,7 @@ import { SkillsModule } from '@agora/skills';
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
       send: {
-        kriterion: ['evaluation-comparison.create'],
+        kriterion: ['evaluation-comparison.create', 'suite.create-from-tasks'],
         hephaestus: ['task.create'],
       },
       rabbitmq: {

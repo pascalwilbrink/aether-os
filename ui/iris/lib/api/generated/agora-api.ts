@@ -1512,6 +1512,14 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
             reason: components["schemas"]["SkillExtractionReason"];
+            /**
+             * Format: uuid
+             * @description For an opportunity, the suite Kriterion made from its other tasks
+             *     (`suite.create-from-tasks`), once it answered: the candidate's
+             *     target suite, and the new skill's once approved. Null until
+             *     then, when it couldn't be made, and for other extractions.
+             */
+            targetSuiteId: string | null;
             status: components["schemas"]["SkillExtractionStatus"];
             /** Format: uuid */
             agentId: string;

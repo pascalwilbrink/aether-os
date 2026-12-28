@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kriterion events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Kriterion publishes to the `kriterion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -32,7 +32,11 @@ info:
     services: `evaluation-comparison.create` (Agora, for skill candidates,
     ../docs/skill-evolution.md), answered with
     `evaluation-comparison.started` (whose `idempotencyKey` is the
-    command's `eventId`) or `evaluation-comparison.create-rejected`.
+    command's `eventId`) or `evaluation-comparison.create-rejected`; and
+    `suite.create-from-tasks` (Agora, an opportunity's target suite),
+    answered with `suite.created-from-tasks` or
+    `suite.create-from-tasks-rejected`, both with the command's `eventId`
+    as aggregate (version 1) and as `idempotencyKey`, and no project.
 
 defaultContentType: application/json
 
@@ -86,6 +90,10 @@ channels:
         { $ref: "#/components/messages/evaluationComparisonCancelled" }
       evaluationComparisonCreateRejected:
         { $ref: "#/components/messages/evaluationComparisonCreateRejected" }
+      suiteCreatedFromTasks:
+        { $ref: "#/components/messages/suiteCreatedFromTasks" }
+      suiteCreateFromTasksRejected:
+        { $ref: "#/components/messages/suiteCreateFromTasksRejected" }
 
   kriterionCommands:
     address: kriterion.commands
@@ -101,6 +109,8 @@ channels:
     messages:
       evaluationComparisonCreate:
         { $ref: "#/components/messages/evaluationComparisonCreate" }
+      suiteCreateFromTasks:
+        { $ref: "#/components/messages/suiteCreateFromTasks" }
 
 operations:
   receiveKriterionCommands:
@@ -108,6 +118,7 @@ operations:
     channel: { $ref: "#/channels/kriterionCommands" }
     messages:
       - $ref: "#/channels/kriterionCommands/messages/evaluationComparisonCreate"
+      - $ref: "#/channels/kriterionCommands/messages/suiteCreateFromTasks"
   publishKriterionEvents:
     action: send
     channel: { $ref: "#/channels/kriterionEvents" }
@@ -133,6 +144,8 @@ operations:
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCompleted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCancelled"
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCreateRejected"
+      - $ref: "#/channels/kriterionEvents/messages/suiteCreatedFromTasks"
+      - $ref: "#/channels/kriterionEvents/messages/suiteCreateFromTasksRejected"
 
 components:
   messages:
@@ -376,8 +389,84 @@ components:
               projectId: { $ref: "#/components/schemas/Uuid" }
               payload:
                 { $ref: "#/components/schemas/EvaluationComparisonCreate" }
+    suiteCreateFromTasks:
+      name: suite.create-from-tasks
+      summary: A command to make a new suite and its first version from finished tasks (../docs/skill-evolution.md, Signals); answered with `suite.created-from-tasks` or `suite.create-from-tasks-rejected`.
+      description: |
+        Handled like `POST …/suites` and then `POST
+        …/suites/{suiteId}/versions/from-tasks`, as the sending service
+        (only `service` actors). The envelope's `eventId` is the
+        idempotency key: a command delivered again makes nothing new and
+        is answered again.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [actor]
+            properties:
+              eventType: { const: suite.create-from-tasks }
+              payload: { $ref: "#/components/schemas/SuiteCreateFromTasks" }
+    suiteCreatedFromTasks:
+      name: suite.created-from-tasks
+      summary: A `suite.create-from-tasks` command made its suite and first version.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: suite.created-from-tasks }
+              payload: { $ref: "#/components/schemas/SuiteCreatedFromTasks" }
+    suiteCreateFromTasksRejected:
+      name: suite.create-from-tasks-rejected
+      summary: "A `suite.create-from-tasks` command can never make a suite (no task could be a case, invalid fields); it isn't retried."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: suite.create-from-tasks-rejected }
+              payload:
+                { $ref: "#/components/schemas/SuiteCreateFromTasksRejected" }
   schemas:
     Uuid: { type: string, format: uuid }
+    SuiteCreateFromTasks:
+      type: object
+      additionalProperties: false
+      required: [name, taskIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/Uuid" }
+        exclude:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: Tasks never made a case (a candidate's evidence).
+          items: { $ref: "#/components/schemas/Uuid" }
+    SuiteCreatedFromTasks:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, suiteId, suiteVersionId, version, used, skipped]
+      properties:
+        idempotencyKey: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: integer, minimum: 1 }
+        used: { type: integer, minimum: 1, description: Tasks made a case. }
+        skipped: { type: integer, minimum: 0, description: Tasks left out. }
+    SuiteCreateFromTasksRejected:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, code, message]
+      properties:
+        idempotencyKey: { $ref: "#/components/schemas/Uuid" }
+        code: { type: string }
+        message: { type: string }
     EvaluationComparisonCreate:
       type: object
       additionalProperties: false
@@ -728,7 +817,9 @@ components:
         window it's announced once for starts on (windows follow each
         other from 1970-01-05). `taskIds` are the best ten (judged highest,
         rated good, latest first); `projectId` is the project most of them
-        are in.
+        are in. `suiteTaskIds` are the agent's other finished tasks from
+        the template in the window (however they went, latest first, at
+        most 50): a target suite for a skill proposed from the evidence.
       required:
         [
           opportunityId,
@@ -752,6 +843,10 @@ components:
           type: array
           minItems: 1
           maxItems: 10
+          items: { $ref: "#/components/schemas/Uuid" }
+        suiteTaskIds:
+          type: array
+          maxItems: 50
           items: { $ref: "#/components/schemas/Uuid" }
     SkillVersionStruggling:
       type: object

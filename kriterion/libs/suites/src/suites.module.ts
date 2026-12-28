@@ -15,6 +15,7 @@ import { SuiteMapper } from './suite.mapper.js';
 import { SuitesController } from './suites.controller.js';
 import { SuitesService } from './suites.service.js';
 import { SuitesFromTasks } from './suites-from-tasks.js';
+import { SuiteCommands } from './suite-commands.js';
 import {
   HttpTaskBriefs,
   NoTaskBriefs,
@@ -37,6 +38,7 @@ import {
     SuiteVersionsService,
     SuiteVersionMapper,
     SuitesFromTasks,
+    SuiteCommands,
     {
       provide: TASK_BRIEFS_OPTIONS,
       inject: [ConfigService],

@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   organization_deletion_requested: "Organization",
   agent_regression: "Agent",
   skill_candidate_ready: "Skill",
+  skill_signal_declined: "Skill",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;
@@ -92,6 +93,8 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     organization_deletion_requested: "Your organization is being deleted",
     agent_regression: "An agent's new version doing worse than the one before",
     skill_candidate_ready: "A skill candidate waiting for your decision",
+    skill_signal_declined:
+      "A signal from outcomes your skill evolution settings left alone",
   };
 
 /** Every type, in the contract's order. */

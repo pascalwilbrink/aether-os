@@ -60,6 +60,7 @@ const ORGANIZATION_PERMISSIONS: Partial<
   organization_deletion_requested: 'org:delete',
   agent_regression: 'org:insights:read',
   skill_candidate_ready: 'agent:publish',
+  skill_signal_declined: 'org:manage',
 };
 
 @Injectable()

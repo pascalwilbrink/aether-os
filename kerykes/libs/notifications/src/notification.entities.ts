@@ -13,7 +13,7 @@ export type NotificationType = ApiTypes.NotificationType;
 @Entity('notifications')
 @Check(
   'ck_notifications_type',
-  `type IN ('review_requested', 'task_failed', 'task_succeeded', 'task_paused', 'budget_threshold', 'membership_granted', 'plan_review_requested', 'work_assigned', 'work_review_requested', 'workflow_approval_requested', 'invitation_accepted', 'invitation_expired', 'knowledge_review_due', 'knowledge_expired', 'knowledge_indexing_failed', 'plan_application_stopped', 'catalog_share_offered', 'person_account_deleted', 'organization_deletion_requested', 'agent_regression', 'skill_candidate_ready')`,
+  `type IN ('review_requested', 'task_failed', 'task_succeeded', 'task_paused', 'budget_threshold', 'membership_granted', 'plan_review_requested', 'work_assigned', 'work_review_requested', 'workflow_approval_requested', 'invitation_accepted', 'invitation_expired', 'knowledge_review_due', 'knowledge_expired', 'knowledge_indexing_failed', 'plan_application_stopped', 'catalog_share_offered', 'person_account_deleted', 'organization_deletion_requested', 'agent_regression', 'skill_candidate_ready', 'skill_signal_declined')`,
 )
 @Index(
   'uq_notifications_organization_id_recipient_group_key',

@@ -764,6 +764,14 @@ export type SkillExtraction = {
   id: string;
   organizationId: string;
   reason: SkillExtractionReason;
+  /**
+   * For an opportunity, the suite Kriterion made from its other tasks
+   * (`suite.create-from-tasks`), once it answered: the candidate's
+   * target suite, and the new skill's once approved. Null until
+   * then, when it couldn't be made, and for other extractions.
+   *
+   */
+  targetSuiteId: string | null;
   status: SkillExtractionStatus;
   agentId: string;
   skillId: string | null;

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AlertIcon, PuzzleIcon, ZapIcon } from "@aether-os/design";
+import { AlertIcon, PulseIcon, PuzzleIcon, ZapIcon } from "@aether-os/design";
 
 import {
   getSkillEvolutionSettings,
@@ -10,6 +10,8 @@ import {
 } from "@/lib/api/agora";
 import { listTaskTemplates } from "@/lib/api/hephaestus";
 import { listServiceAccounts } from "@/lib/api/pistis";
+import { usageByTaskTree } from "@/lib/api/pylon";
+import { dollars } from "@/lib/budgets";
 import { listProjects } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
@@ -18,7 +20,10 @@ import {
   curatorProblems,
   EXTRACTION_REASON_LABEL,
   EXTRACTION_STATUS_LABEL,
+  extractionCosts,
   extractionsThisWeek,
+  taskIdsToCost,
+  type ExtractionCost,
 } from "@/lib/skill-evolution";
 
 import {
@@ -75,11 +80,20 @@ async function Content({ params }: Pick<Props, "params">) {
   const templates = settings?.projectId
     ? await orNull(listTaskTemplates(token, organizationId, settings.projectId))
     : null;
+  // What the curator's tasks cost, from Pylon (without it, not shown).
+  const shown = (extractions ?? []).slice(0, 25);
+  const now = new Date();
+  const taskIds = taskIdsToCost(extractions ?? [], shown.length, now);
+  const usage =
+    taskIds.length > 0
+      ? await orNull(usageByTaskTree(token, organizationId, taskIds))
+      : [];
+  const costs = usage ? extractionCosts(extractions ?? [], usage, now) : null;
   const iris = `${config.irisUrl}/orgs/${organizationId}`;
   const agentName = (id: string) =>
     agents?.find((agent) => agent.id === id)?.name ?? "An agent";
   const waiting = [...(ready ?? []), ...(belowBar ?? [])];
-  const week = extractionsThisWeek(extractions ?? [], new Date());
+  const week = extractionsThisWeek(extractions ?? [], now);
 
   return (
     <div className="space-y-6">
@@ -122,6 +136,19 @@ async function Content({ params }: Pick<Props, "params">) {
             label: "Failed this week",
             value: extractions ? String(week.failed) : "–",
             Icon: AlertIcon,
+          },
+          {
+            label: "Curator's cost this week",
+            value:
+              extractions && costs
+                ? `${dollars(costs.weekUsd)}${costs.weekPartial ? "+" : ""}`
+                : "–",
+            title: costs
+              ? costs.weekPartial
+                ? "Some calls had no price in Pylon's catalogue, so the total is more than this."
+                : "The curator's model calls, from Pylon; the comparisons' tasks count separately."
+              : "Pylon can't be reached right now.",
+            Icon: PulseIcon,
           },
         ]}
       />
@@ -200,8 +227,10 @@ async function Content({ params }: Pick<Props, "params">) {
             None yet. Open a finished task in Iris and choose Turn into a skill.
           </Empty>
         ) : (
-          <Table headings={["For", "Why", "Status", "Evidence", "Asked"]}>
-            {extractions.slice(0, 25).map((extraction) => (
+          <Table
+            headings={["For", "Why", "Status", "Evidence", "Cost", "Asked"]}
+          >
+            {shown.map((extraction) => (
               <tr key={extraction.id}>
                 <Cell>{agentName(extraction.agentId)}</Cell>
                 <Cell muted>{EXTRACTION_REASON_LABEL[extraction.reason]}</Cell>
@@ -236,6 +265,9 @@ async function Content({ params }: Pick<Props, "params">) {
                   {extraction.evidence.taskIds.length}{" "}
                   {extraction.evidence.taskIds.length === 1 ? "task" : "tasks"}
                 </Cell>
+                <Cell muted>
+                  {costLabel(costs?.byExtraction.get(extraction.id), !costs)}
+                </Cell>
                 <Cell muted>{shortDate(extraction.createdAt)}</Cell>
               </tr>
             ))}
@@ -244,4 +276,12 @@ async function Content({ params }: Pick<Props, "params">) {
       </Panel>
     </div>
   );
+}
+
+/** An extraction's cost in the table. */
+function costLabel(cost: ExtractionCost | undefined, unavailable: boolean) {
+  if (unavailable) return "–";
+  if (cost === null || cost === undefined) return "Not started";
+  if (cost === "unpriced") return "No price";
+  return dollars(cost);
 }

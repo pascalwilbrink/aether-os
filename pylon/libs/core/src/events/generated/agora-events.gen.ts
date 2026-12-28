@@ -424,6 +424,22 @@ export interface SkillExtractionRequested {
 }
 
 /**
+ * Payload of `skill-signal.declined`.
+ */
+export interface SkillSignalDeclined {
+  signalId: string;
+  kind: 'opportunity' | 'struggling';
+  reason: 'not_configured' | 'not_taken' | 'weekly_limit';
+  agentId: string;
+  /**
+   * A struggling skill's name; null for an opportunity.
+   */
+  skillName: string | null;
+  skillVersion: string | null;
+  projectId: string;
+}
+
+/**
  * Payload of `skill-version.deprecated`.
  */
 export interface SkillVersionDeprecated {
@@ -504,6 +520,7 @@ export interface AgoraEventPayloads {
   'skill-candidate.withdrawn': SkillCandidateWithdrawn;
   'skill-extraction.ended': SkillExtractionEnded;
   'skill-extraction.requested': SkillExtractionRequested;
+  'skill-signal.declined': SkillSignalDeclined;
   'skill-version.deprecated': SkillVersionDeprecated;
   'skill-version.published': SkillVersionPublished;
   'skill.archived': SkillArchived;
@@ -534,6 +551,7 @@ export const AGORA_EVENT_TYPES = [
   'skill-candidate.withdrawn',
   'skill-extraction.ended',
   'skill-extraction.requested',
+  'skill-signal.declined',
   'skill-version.deprecated',
   'skill-version.published',
   'skill.archived',
