@@ -6,6 +6,7 @@ import {
   agendaText,
   allowedRetentions,
   channelLabel,
+  conversationPath,
   instantOf,
   localOf,
   meetingActions,
@@ -245,6 +246,25 @@ describe("meetings", () => {
     expect(channelLabel({ medium: "external_call", platform: "other" })).toBe(
       "Call",
     );
+    expect(channelLabel({ medium: "aether_text", platform: null })).toBe(
+      "Conversation with agents",
+    );
+  });
+
+  it("links a conversation to its session in the project", () => {
+    const scope = { organizationId: "o", projectId: "p" };
+    expect(
+      conversationPath(scope, { medium: "aether_text", sessionId: "s" }),
+    ).toBe("/orgs/o/projects/p/sessions/s");
+    expect(
+      conversationPath(scope, { medium: "aether_text", sessionId: null }),
+    ).toBeNull();
+    expect(
+      conversationPath(
+        { organizationId: "o", projectId: null },
+        { medium: "aether_text", sessionId: "s" },
+      ),
+    ).toBeNull();
   });
 
   it("reads a participant from the form", () => {

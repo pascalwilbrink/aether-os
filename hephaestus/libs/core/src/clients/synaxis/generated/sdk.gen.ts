@@ -466,6 +466,17 @@ export const updateMeeting = <ThrowOnError extends boolean = false>(
  * → `ended`: its channels end) or `cancel` (`scheduled` →
  * `cancelled`). Any other is `MEETING_INVALID_TRANSITION`.
  *
+ * Starting a meeting with an `aether_text` channel opens its
+ * conversation (../docs/synaxis.md, Agent meetings on Hephaestus): a
+ * Hephaestus session with the meeting's council, or else its one
+ * agent, started by the caller (a person, with their own token), used
+ * by the meeting's people, the meeting's purpose and agenda its brief.
+ * Without a council or exactly one agent, or Hephaestus refusing (the
+ * agent not published, …), the start is refused
+ * (`MEETING_CONVERSATION_INVALID`, Hephaestus's reason in `detail`);
+ * Hephaestus not answering is a 503. When the meeting ends, the
+ * session ends and its messages become the channel's final transcript.
+ *
  */
 export const transitionMeeting = <ThrowOnError extends boolean = false>(
   options: Options<TransitionMeetingData, ThrowOnError>,
@@ -572,12 +583,16 @@ export const updateMeetingParticipant = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Adds a channel, answered with the meeting. Step 1 has only
- * `external_call`: a call on Zoom, Google Meet or Teams by its `https`
- * URL (`platform` read from it, `other` for any other host), once per
- * meeting (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
+ * Adds a channel, answered with the meeting: `external_call`, a call
+ * on Zoom, Google Meet or Teams by its `https` URL (`platform` read
+ * from it, `other` for any other host), once per meeting; or
+ * `aether_text`, a written conversation with the meeting's agents or
+ * council in a Hephaestus session, only in a project's meeting, once
+ * per meeting, and only where Synaxis reaches Hephaestus
+ * (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
  * meeting is `ended` or `cancelled`. A channel added to a `live`
- * meeting is `live` at once.
+ * meeting is `live` at once (an `aether_text` one opens its session
+ * then, as `start` does).
  *
  */
 export const addMeetingChannel = <ThrowOnError extends boolean = false>(

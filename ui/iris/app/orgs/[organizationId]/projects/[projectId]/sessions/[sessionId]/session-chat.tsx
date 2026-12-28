@@ -5,9 +5,11 @@ import "@copilotkit/react-core/v2/styles.css";
 import {
   CopilotChat,
   CopilotChatAssistantMessage,
+  CopilotChatUserMessage,
   CopilotKitProvider,
   defineToolCallRenderer,
   type CopilotChatAssistantMessageProps,
+  type CopilotChatUserMessageProps,
 } from "@copilotkit/react-core/v2";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
@@ -37,7 +39,9 @@ const Authors = createContext<{
   authors: ReadonlyMap<string, SessionAuthor>;
   label: (author: SessionAuthor) => string;
   roundOf: (messageId: string) => number | null;
-}>({ authors: new Map(), label: () => "", roundOf: () => null });
+  /** Who is reading: their own messages need no name. */
+  me: string;
+}>({ authors: new Map(), label: () => "", roundOf: () => null, me: "" });
 
 /**
  * The conversation, on CopilotKit (`docs/interaction.md`): its runtime is
@@ -57,6 +61,8 @@ export function SessionChat({
   agentName,
   members,
   ended,
+  people = [],
+  me,
 }: {
   project: ProjectRef;
   sessionId: string;
@@ -66,6 +72,10 @@ export function SessionChat({
   agentName: string;
   members: SessionMember[];
   ended: boolean;
+  /** A meeting's session: its people, each message named by its writer. */
+  people?: { userId: string; name: string }[];
+  /** The person reading (their Pistis `sub`). */
+  me: string;
 }) {
   const [addressed, setAddressed] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
@@ -88,6 +98,8 @@ export function SessionChat({
           agentName={agentName}
           members={members}
           ended={ended}
+          people={people}
+          me={me}
           onFailure={setFailure}
         />
       </CopilotKitProvider>
@@ -125,6 +137,8 @@ function Conversation({
   agentName,
   members,
   ended,
+  people,
+  me,
   onFailure,
 }: {
   sessionId: string;
@@ -133,11 +147,15 @@ function Conversation({
   agentName: string;
   members: SessionMember[];
   ended: boolean;
+  people: { userId: string; name: string }[];
+  me: string;
   onFailure: (message: string | null) => void;
 }) {
   const router = useRouter();
   const [authors, setAuthors] = useState(() => authorsOf(initial));
-  const [messageRounds, setMessageRounds] = useState(() => roundsOfMessages(initial));
+  const [messageRounds, setMessageRounds] = useState(() =>
+    roundsOfMessages(initial),
+  );
   const [roundNumbers, setRoundNumbers] = useState(
     () => new Map(rounds.map((round) => [round.id, round.number])),
   );
@@ -156,7 +174,9 @@ function Conversation({
   });
   const context = {
     authors,
-    label: (author: SessionAuthor) => authorLabel(author, { agent: agentName, members }),
+    label: (author: SessionAuthor) =>
+      authorLabel(author, { agent: agentName, members, people, me }),
+    me,
     roundOf: (messageId: string) => {
       const roundId = messageRounds.get(messageId);
       return roundId ? (roundNumbers.get(roundId) ?? null) : null;
@@ -168,9 +188,14 @@ function Conversation({
         <CopilotChat
           agentId={AGENT_ID}
           threadId={sessionId}
-          messageView={{ assistantMessage: AuthoredAssistant }}
+          messageView={{
+            assistantMessage: AuthoredAssistant,
+            userMessage: AuthoredUser,
+          }}
           labels={{
-            chatInputPlaceholder: ended ? "This session has ended." : "Write a message",
+            chatInputPlaceholder: ended
+              ? "This session has ended."
+              : "Write a message",
           }}
           {...(ended ? { input: Ended } : {})}
         />
@@ -206,6 +231,26 @@ function AuthoredAssistantMessage(props: CopilotChatAssistantMessageProps) {
 /** The slot's type wants the default's sub-components too; it only renders it. */
 const AuthoredAssistant =
   AuthoredAssistantMessage as unknown as typeof CopilotChatAssistantMessage;
+
+/** A person's message: in a meeting's session, someone else's is named. */
+function AuthoredUserMessage(props: CopilotChatUserMessageProps) {
+  const { authors, label, me } = useContext(Authors);
+  const author = authors.get(props.message.id);
+  return (
+    <div>
+      {author?.userId && author.userId !== me && (
+        <p className="mb-1 text-right text-xs font-medium text-zinc-500">
+          {label(author)}
+        </p>
+      )}
+      <CopilotChatUserMessage {...props} />
+    </div>
+  );
+}
+
+/** As for the assistant's: the slot's type wants the default's sub-components. */
+const AuthoredUser =
+  AuthoredUserMessage as unknown as typeof CopilotChatUserMessage;
 
 /** In place of the message box, once the session has ended. */
 function Ended() {
@@ -247,7 +292,9 @@ const TOOL_RENDERERS = [
         </pre>
         {result !== undefined && (
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all">
-            {typeof result === "string" ? result : JSON.stringify(result, null, 2)}
+            {typeof result === "string"
+              ? result
+              : JSON.stringify(result, null, 2)}
           </pre>
         )}
       </details>

@@ -346,7 +346,11 @@ describe('the examples', () => {
       name: 'Meeting scribe on final transcripts',
       description:
         "Starts Meeting scribe on each final transcript of the project's meetings, to propose the knowledge in it.",
-      trigger: { type: 'event', event: 'synaxis.transcript.finalized' },
+      trigger: {
+        type: 'event',
+        event: 'synaxis.transcript.finalized',
+        when: { all: [{ not: { field: 'councilTookPart', equals: 'true' } }] },
+      },
       action: {
         task: {
           agentId: '$ref:steps.agent.id',
@@ -367,7 +371,12 @@ describe('the examples', () => {
     expect(mapped.resources[1].request).toMatchObject({
       name: 'Scribe on final transcripts',
       trigger: {
-        when: { not: { field: 'transcript.speakersMapped', equals: '0' } },
+        when: {
+          all: [
+            { not: { field: 'councilTookPart', equals: 'true' } },
+            { not: { field: 'transcript.speakersMapped', equals: '0' } },
+          ],
+        },
       },
     });
   });

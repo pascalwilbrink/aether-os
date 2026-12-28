@@ -117,6 +117,17 @@ async function Session({ params }: Props) {
             <Link href={sessionsPath} className="underline">
               Sessions
             </Link>
+            {session.meetingId ? (
+              <>
+                {" · "}
+                <Link
+                  href={`/orgs/${organizationId}/projects/${projectId}/meetings/${session.meetingId}`}
+                  className="underline"
+                >
+                  Its meeting
+                </Link>
+              </>
+            ) : null}
           </p>
           <h1 className="text-2xl font-semibold">
             {session.title ?? `With ${council?.name ?? agentName}`}
@@ -327,6 +338,8 @@ async function Session({ params }: Props) {
         agentName={agentName}
         members={session.members}
         ended={ended}
+        people={session.people}
+        me={auth.sub}
       />
     </div>
   );

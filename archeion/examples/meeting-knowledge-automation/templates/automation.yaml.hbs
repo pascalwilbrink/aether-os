@@ -8,11 +8,17 @@ description: >-
 trigger:
   type: event
   event: synaxis.transcript.finalized
-{{#if onlyMappedSpeakers}}
+  # A council records its own decisions and syntheses: its meetings are
+  # left out.
   when:
-    not:
-      field: transcript.speakersMapped
-      equals: "0"
+    all:
+      - not:
+          field: councilTookPart
+          equals: "true"
+{{#if onlyMappedSpeakers}}
+      - not:
+          field: transcript.speakersMapped
+          equals: "0"
 {{/if}}
 action:
   task:

@@ -520,6 +520,11 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
         description: 'The transcript.',
         read: (p) => p.transcriptId,
       },
+      'transcript.medium': {
+        description:
+          'What it came from: external_call (a notes bot) or aether_text (a conversation with agents).',
+        read: (p) => p.medium,
+      },
       'transcript.language': {
         description: 'Its language (BCP 47), when known.',
         read: (p) => p.language,
@@ -534,7 +539,8 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
         read: (p) => p.speakersMapped,
       },
       councilTookPart: {
-        description: 'Whether a council took part.',
+        description:
+          'Whether a council took part (its rounds, decisions and syntheses are in its session, not to be extracted again).',
         read: (p) => p.councilTookPart,
       },
     },

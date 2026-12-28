@@ -18,7 +18,10 @@ type CouncilSettings = CouncilVersion["settings"];
  */
 
 /** CopilotKit's runtime for a project's sessions (`…/copilotkit/[[...path]]/route.ts`). */
-export const copilotKitPath = (project: { organizationId: string; projectId: string }) =>
+export const copilotKitPath = (project: {
+  organizationId: string;
+  projectId: string;
+}) =>
   `/orgs/${project.organizationId}/projects/${project.projectId}/copilotkit`;
 
 /** The headers that tell Iris's runtime which session a request is for. */
@@ -43,15 +46,21 @@ export function sessionRunBody(
   },
   sessionId: string,
 ): Record<string, unknown> {
-  const memberAgentId = (input.forwardedProps as { memberAgentId?: unknown } | null | undefined)
-    ?.memberAgentId;
+  const memberAgentId = (
+    input.forwardedProps as { memberAgentId?: unknown } | null | undefined
+  )?.memberAgentId;
   return {
     threadId: sessionId,
-    runId: typeof input.runId === "string" && input.runId ? input.runId : crypto.randomUUID(),
+    runId:
+      typeof input.runId === "string" && input.runId
+        ? input.runId
+        : crypto.randomUUID(),
     messages: Array.isArray(input.messages) ? input.messages : [],
     ...(Array.isArray(input.tools) ? { tools: input.tools } : {}),
     ...(Array.isArray(input.context) ? { context: input.context } : {}),
-    ...(input.state !== undefined && input.state !== null ? { state: input.state } : {}),
+    ...(input.state !== undefined && input.state !== null
+      ? { state: input.state }
+      : {}),
     ...(typeof memberAgentId === "string" && memberAgentId
       ? { forwardedProps: { memberAgentId } }
       : {}),
@@ -67,7 +76,8 @@ export function sessionEventOf(event: {
   value?: unknown;
 }): { sessionId: string | null } | undefined {
   if (event.name !== SESSION_EVENT) return undefined;
-  const sessionId = (event.value as { sessionId?: unknown } | undefined)?.sessionId;
+  const sessionId = (event.value as { sessionId?: unknown } | undefined)
+    ?.sessionId;
   return { sessionId: typeof sessionId === "string" ? sessionId : null };
 }
 
@@ -77,8 +87,13 @@ export function isRefusal(message: string | undefined): boolean {
   const body = text.indexOf("{");
   if (body === -1) return false;
   try {
-    const problem = JSON.parse(text.slice(body)) as { code?: unknown; detail?: unknown };
-    return typeof problem.code === "string" || typeof problem.detail === "string";
+    const problem = JSON.parse(text.slice(body)) as {
+      code?: unknown;
+      detail?: unknown;
+    };
+    return (
+      typeof problem.code === "string" || typeof problem.detail === "string"
+    );
   } catch {
     return false;
   }
@@ -168,7 +183,11 @@ export function authorsOf(
 export function authorEvent(event: {
   name?: string;
   value?: unknown;
-}): { messageId: string; author: SessionAuthor; roundId: string | null } | null {
+}): {
+  messageId: string;
+  author: SessionAuthor;
+  roundId: string | null;
+} | null {
   const value = event.value as
     | { messageId?: unknown; author?: SessionAuthor; roundId?: unknown }
     | undefined;
@@ -191,7 +210,9 @@ export function roundEvent(event: {
   name?: string;
   value?: unknown;
 }): { roundId: string; number: number } | null {
-  const value = event.value as { roundId?: unknown; number?: unknown } | undefined;
+  const value = event.value as
+    | { roundId?: unknown; number?: unknown }
+    | undefined;
   return (event.name === "round-started" || event.name === "round-concluded") &&
     typeof value?.roundId === "string" &&
     typeof value.number === "number"
@@ -200,7 +221,9 @@ export function roundEvent(event: {
 }
 
 /** A round's status, in words. */
-export function roundStatus(round: Pick<DeliberationRound, "status" | "conclusion">): string {
+export function roundStatus(
+  round: Pick<DeliberationRound, "status" | "conclusion">,
+): string {
   if (round.status === "open") return "Under way";
   return round.conclusion ? "Concluded" : "Closed without a conclusion";
 }
@@ -210,7 +233,10 @@ export function roundStatus(round: Pick<DeliberationRound, "status" | "conclusio
  * (Iris's route passes Hephaestus's problem details on, which CopilotKit's
  * agent reports as an HTTP error with the body) or a `RUN_ERROR`.
  */
-export function runFailureMessage(error: { message?: string; code?: string }): string {
+export function runFailureMessage(error: {
+  message?: string;
+  code?: string;
+}): string {
   const text = error.message ?? "";
   const body = text.indexOf("{");
   if (body !== -1) {
@@ -226,31 +252,46 @@ export function runFailureMessage(error: { message?: string; code?: string }): s
       // Not problem details.
     }
   }
-  return runErrorMessage({ message: text || "The run failed.", code: error.code ?? "" });
+  return runErrorMessage({
+    message: text || "The run failed.",
+    code: error.code ?? "",
+  });
 }
 
 /** Who wrote a message, as the conversation names them. */
 export function authorLabel(
   author: SessionAuthor,
-  names: { agent: string; members: readonly SessionMember[] },
+  names: {
+    agent: string;
+    members: readonly SessionMember[];
+    /** A meeting's session: its people, and who is reading. */
+    people?: readonly { userId: string; name: string }[];
+    me?: string;
+  },
 ): string {
   switch (author.kind) {
     case "user":
-      return "You";
+      return !author.userId || author.userId === names.me
+        ? "You"
+        : (names.people?.find((person) => person.userId === author.userId)
+            ?.name ?? "Someone");
     case "agent":
       return names.agent;
     case "facilitator":
       return `${names.agent} (facilitator)`;
     case "member":
       return (
-        names.members.find((member) => member.agentId === author.agentId)?.name ??
-        "A member"
+        names.members.find((member) => member.agentId === author.agentId)
+          ?.name ?? "A member"
       );
   }
 }
 
 /** What a run's error code means for the person. */
-export function runErrorMessage(error: { message: string; code: string }): string {
+export function runErrorMessage(error: {
+  message: string;
+  code: string;
+}): string {
   switch (error.code) {
     case "BUDGET_EXHAUSTED":
       return `A budget ran out: ${error.message} Raise it on the project's or the organization's budget page, then try again.`;
@@ -266,7 +307,10 @@ export function runErrorMessage(error: { message: string; code: string }): strin
 }
 
 /** Why Hephaestus refused a run, for the person. */
-export function refusalMessage(code: string | undefined, detail: string): string {
+export function refusalMessage(
+  code: string | undefined,
+  detail: string,
+): string {
   switch (code) {
     case "SESSION_BUSY":
       return "The agent is still answering. Wait for it to finish.";
@@ -280,7 +324,9 @@ export function refusalMessage(code: string | undefined, detail: string): string
 }
 
 /** The session's status, as a label and colours. */
-export function sessionStatus(session: Pick<AgentSession, "status" | "endedReason" | "running">): {
+export function sessionStatus(
+  session: Pick<AgentSession, "status" | "endedReason" | "running">,
+): {
   label: string;
   classes: string;
 } {
@@ -291,8 +337,16 @@ export function sessionStatus(session: Pick<AgentSession, "status" | "endedReaso
     };
   }
   return session.running
-    ? { label: "Answering", classes: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" }
-    : { label: "Active", classes: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200" };
+    ? {
+        label: "Answering",
+        classes:
+          "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
+      }
+    : {
+        label: "Active",
+        classes:
+          "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
+      };
 }
 
 /** How a council session can work, in words (docs/councils.md, Collaboration modes). */

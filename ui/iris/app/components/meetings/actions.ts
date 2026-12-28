@@ -241,6 +241,38 @@ export async function addChannelAction(
   return {};
 }
 
+/**
+ * Adds the meeting's conversation with agents (a project's meeting): its
+ * council, or its one agent, answers its people in a session that opens
+ * when the meeting starts.
+ */
+export async function addConversationAction(
+  ref: MeetingRef,
+): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, pathOf(ref));
+  try {
+    await addMeetingChannel(
+      session.accessToken,
+      ref.organizationId,
+      ref.meetingId,
+      ref.version,
+      { medium: "aether_text" },
+    );
+  } catch (error) {
+    // Synaxis says why (no project, one already, …): its detail is shown.
+    return {
+      error: messageOf(error, {
+        FORBIDDEN:
+          "Your role doesn't allow that: meetings need editor or above in the project.",
+        VERSION_MISMATCH:
+          "The meeting has changed meanwhile; reload to see it.",
+      }),
+    };
+  }
+  refresh();
+  return {};
+}
+
 export async function removeChannelAction(
   ref: MeetingRef & { channelId: string },
 ): Promise<FormState> {
