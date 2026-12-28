@@ -22,6 +22,7 @@ export const AUDITED_SERVICES = [
   'proxenos',
   'pylon',
   'seshat',
+  'synaxis',
   'themis',
 ] as const satisfies readonly AuditServiceName[];
 

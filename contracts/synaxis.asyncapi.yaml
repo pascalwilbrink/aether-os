@@ -1,0 +1,233 @@
+asyncapi: 3.0.0
+info:
+  title: Synaxis events
+  version: 0.1.0
+  description: |
+    Events Synaxis publishes to the `synaxis.events` topic exchange on
+    RabbitMQ (`../docs/synaxis.md`, Events); the routing key is the event
+    type. Every message is the Krepis `DomainEvent` envelope (see
+    `../docs/events.md`), JSON, persistent, with the event ID as AMQP
+    `messageId` and the event type as `type`.
+
+    Delivery is at least once (transactional outbox and relay): deduplicate
+    on `eventId`. Meeting events have the **meeting** as aggregate and its
+    `version` as `aggregateVersion`, and its project when it has one; the
+    settings' have the **organization**. Payloads carry IDs, states and
+    counts, never what was said, guests' names or addresses.
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ from ../docker-compose.yml
+
+channels:
+  synaxisEvents:
+    address: synaxis.events
+    description: Topic exchange; consumers bind their own durable queue (`<consumer>.synaxis-events`) to the routing keys they need.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: synaxis.events
+          type: topic
+          durable: true
+          autoDelete: false
+    messages:
+      meetingCreated: { $ref: "#/components/messages/meetingCreated" }
+      meetingChanged: { $ref: "#/components/messages/meetingChanged" }
+      meetingStarted: { $ref: "#/components/messages/meetingStarted" }
+      meetingEnded: { $ref: "#/components/messages/meetingEnded" }
+      meetingCancelled: { $ref: "#/components/messages/meetingCancelled" }
+      meetingParticipantAdded: { $ref: "#/components/messages/meetingParticipantAdded" }
+      meetingParticipantRemoved: { $ref: "#/components/messages/meetingParticipantRemoved" }
+      meetingSettingsChanged: { $ref: "#/components/messages/meetingSettingsChanged" }
+
+operations:
+  publishSynaxisEvents:
+    action: send
+    channel: { $ref: "#/channels/synaxisEvents" }
+    messages:
+      - $ref: "#/channels/synaxisEvents/messages/meetingCreated"
+      - $ref: "#/channels/synaxisEvents/messages/meetingChanged"
+      - $ref: "#/channels/synaxisEvents/messages/meetingStarted"
+      - $ref: "#/channels/synaxisEvents/messages/meetingEnded"
+      - $ref: "#/channels/synaxisEvents/messages/meetingCancelled"
+      - $ref: "#/channels/synaxisEvents/messages/meetingParticipantAdded"
+      - $ref: "#/channels/synaxisEvents/messages/meetingParticipantRemoved"
+      - $ref: "#/channels/synaxisEvents/messages/meetingSettingsChanged"
+
+components:
+  messages:
+    meetingCreated:
+      name: meeting.created
+      summary: "A meeting was made (`scheduled`)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.created }
+              payload: { $ref: "#/components/schemas/MeetingChanged" }
+    meetingChanged:
+      name: meeting.changed
+      summary: "What a meeting is about, when, its participants or channels changed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.changed }
+              payload: { $ref: "#/components/schemas/MeetingChanged" }
+    meetingStarted:
+      name: meeting.started
+      summary: "A meeting went `live`."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.started }
+              payload: { $ref: "#/components/schemas/MeetingChanged" }
+    meetingEnded:
+      name: meeting.ended
+      summary: "A meeting `ended`."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.ended }
+              payload: { $ref: "#/components/schemas/MeetingChanged" }
+    meetingCancelled:
+      name: meeting.cancelled
+      summary: "A `scheduled` meeting was cancelled."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.cancelled }
+              payload: { $ref: "#/components/schemas/MeetingChanged" }
+    meetingParticipantAdded:
+      name: meeting.participant-added
+      summary: "A participant was added to a meeting."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.participant-added }
+              payload: { $ref: "#/components/schemas/ParticipantChanged" }
+    meetingParticipantRemoved:
+      name: meeting.participant-removed
+      summary: "A participant was removed from a meeting."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting.participant-removed }
+              payload: { $ref: "#/components/schemas/ParticipantChanged" }
+    meetingSettingsChanged:
+      name: meeting-settings.changed
+      summary: "An organization changed its meeting settings."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: meeting-settings.changed }
+              payload: { $ref: "#/components/schemas/MeetingSettingsChanged" }
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Envelope:
+      type: object
+      description: Krepis's `DomainEvent`.
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
+      properties:
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
+        eventType: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        aggregateId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "The meeting, or the organization for its settings.",
+          }
+        aggregateVersion: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          description: "The meeting's project; null for the organization's own meetings and the settings."
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        actor:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [sub, sub_type]
+              properties:
+                sub: { type: string }
+                sub_type: { enum: [user, service_account, service] }
+        payload: { type: object }
+    MeetingChanged:
+      type: object
+      additionalProperties: false
+      required:
+        [meetingId, projectId, departmentId, teamId, title, status, scheduledStart, scheduledEnd, startedAt, endedAt, retention, participants, channels]
+      properties:
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        projectId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        departmentId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        teamId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        title: { type: string }
+        status: { type: string, enum: [scheduled, live, ended, cancelled] }
+        scheduledStart: { type: [string, "null"], format: date-time }
+        scheduledEnd: { type: [string, "null"], format: date-time }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        retention: { type: string, enum: [transcript, audio, video] }
+        participants: { type: integer, minimum: 0, description: "How many participants (not removed)." }
+        channels: { type: integer, minimum: 0, description: "How many channels." }
+    ParticipantChanged:
+      type: object
+      additionalProperties: false
+      required: [meetingId, participantId, kind, role, personId, subject, agentId, councilId]
+      properties:
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        participantId: { $ref: "#/components/schemas/Uuid" }
+        kind: { type: string, enum: [person, guest, agent, council] }
+        role: { type: string, enum: [organizer, attendee, observer, assistant, notetaker] }
+        personId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        subject: { type: [string, "null"], description: "A person's Pistis `sub`, when linked." }
+        agentId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        councilId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+    MeetingSettingsChanged:
+      type: object
+      additionalProperties: false
+      required: [maxRetention, externalParticipants]
+      properties:
+        maxRetention: { type: string, enum: [transcript, audio, video] }
+        externalParticipants: { type: boolean }

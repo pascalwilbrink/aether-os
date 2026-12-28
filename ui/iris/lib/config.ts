@@ -90,6 +90,10 @@ export const config = {
   get archeionUrl() {
     return value("ARCHEION_URL", "http://localhost:3020");
   },
+  /** Meetings and conversations: a project's and the organization's meetings. */
+  get synaxisUrl() {
+    return value("SYNAXIS_URL", "http://localhost:3021");
+  },
   /** Knowledge governance: the organization's policies, procedures, runbooks and the like. */
   get epistemeUrl() {
     return value("EPISTEME_URL", "http://localhost:3014");

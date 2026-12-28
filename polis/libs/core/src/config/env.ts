@@ -32,7 +32,7 @@ export const zEnv = z.object({
   ORGANIZATION_PURGING_SERVICES: z
     .string()
     .default(
-      'agora,archeion,episteme,ergon,hephaestus,initium,kairos,kerykes,kriterion,loculus,mnemon,pistis,proxenos,pylon,seshat,themis',
+      'agora,archeion,episteme,ergon,hephaestus,initium,kairos,kerykes,kriterion,loculus,mnemon,pistis,proxenos,pylon,seshat,synaxis,themis',
     )
     .transform((text) =>
       text

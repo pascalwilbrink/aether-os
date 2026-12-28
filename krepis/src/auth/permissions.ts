@@ -68,6 +68,9 @@ const ORGANIZATION_PERMISSIONS = {
   'org:template:read': ['owner', 'admin', 'member', 'viewer'],
   'org:template:write': ['owner', 'admin', 'member'],
   'org:template:publish': ['owner', 'admin'],
+  'org:meeting:read': ['owner', 'admin', 'member', 'viewer'],
+  'org:meeting:write': ['owner', 'admin', 'member'],
+  'org:meeting:settings': ['owner', 'admin'],
 } as const satisfies Record<string, readonly OrganizationRole[]>;
 
 const PROJECT_PERMISSIONS = {
@@ -109,6 +112,8 @@ const PROJECT_PERMISSIONS = {
   // creating, changing, assigning and transitioning them.
   'work:read': ['admin', 'approver', 'editor', 'viewer'],
   'work:write': ['admin', 'approver', 'editor'],
+  'meeting:read': ['admin', 'approver', 'editor', 'viewer'],
+  'meeting:manage': ['admin', 'approver', 'editor'],
 } as const satisfies Record<string, readonly ProjectRole[]>;
 
 /**
@@ -271,6 +276,12 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
     'Create templates and starter kits and write their draft versions.',
   'org:template:publish':
     'Publish and deprecate versions of templates and starter kits.',
+  'org:meeting:read':
+    'Read the organization’s own meetings, outside any project.',
+  'org:meeting:write':
+    'Schedule, change, start and end the organization’s own meetings.',
+  'org:meeting:settings':
+    'Change the organization’s meeting settings: what may be kept, guests, the bot’s name.',
   'project:read': 'Read the project.',
   'project:manage': 'Change and archive the project.',
   'project-member:manage': 'Give, change and remove roles in the project.',
@@ -299,4 +310,7 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
   'session:use': 'Start and use sessions with agents and councils.',
   'work:read': 'Read the project’s work items.',
   'work:write': 'Create, change, assign and move the project’s work items.',
+  'meeting:read': 'Read the project’s meetings.',
+  'meeting:manage':
+    'Schedule, change, start and end the project’s meetings and their participants.',
 };
