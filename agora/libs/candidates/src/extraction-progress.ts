@@ -3,8 +3,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   DomainError,
   OnDomainEvent,
+  runAsPrincipal,
   Transactional,
   type DomainEvent,
+  type Principal,
   type HephaestusEvents,
 } from '@agora/core';
 import { SkillsService } from '@agora/skills';
@@ -83,14 +85,20 @@ export class ExtractionProgress {
     }
     const candidateId = submitted.candidateId ?? extraction?.candidateId;
     try {
-      const candidate = candidateId
-        ? await this.candidates.revise(
-            organizationId,
-            candidateId,
-            { files: submitted.files, rationale: submitted.rationale },
-            origin,
-          )
-        : await this.propose(organizationId, submitted, extraction, origin);
+      // As the curator's service account: who proposed it, and who opened
+      // the trial version its evaluation drafts.
+      const candidate = await runAsPrincipal(
+        curatorPrincipal(submitted.submittedBy, organizationId),
+        () =>
+          candidateId
+            ? this.candidates.revise(
+                organizationId,
+                candidateId,
+                { files: submitted.files, rationale: submitted.rationale },
+                origin,
+              )
+            : this.propose(organizationId, submitted, extraction, origin),
+      );
       if (extraction) {
         extraction.candidateId = candidate.id;
         await this.extractions.save(extraction);
@@ -250,4 +258,23 @@ function ended(extraction: SkillExtractionEntity): boolean {
 
 function isNotFound(error: unknown): boolean {
   return (error as { status?: number }).status === 404;
+}
+
+/** The curator's service account, acting outside a request. */
+function curatorPrincipal(sub: string, organizationId: string): Principal {
+  return {
+    sub,
+    subType: 'service_account',
+    organizationId,
+    organizationRoles: [],
+    projectRoles: {},
+    projectId: null,
+    taskId: null,
+    taskTreeId: null,
+    agentId: null,
+    agentVersionId: null,
+    sessionId: null,
+    actor: null,
+    scopes: [],
+  };
 }

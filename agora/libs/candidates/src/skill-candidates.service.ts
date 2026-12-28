@@ -415,7 +415,11 @@ export class SkillCandidatesService {
     const failed = checked.checks.errors.length > 0;
     let started = null;
     if (!failed) {
-      started = await this.trials.start(candidate, revision.revision);
+      started = await this.trials.start(
+        candidate,
+        revision.revision,
+        revision.source.taskId,
+      );
       revision.trialAgentVersionId = started.trialAgentVersionId;
       revision.evaluation = started.evaluation;
       await this.revisions.save(revision);

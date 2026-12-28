@@ -112,6 +112,16 @@ export class SuiteVersionsService {
     return this.mapper.toResponse(await this.load(suiteId, version));
   }
 
+  /** The latest version's cases (none before a first version). */
+  async latestCases(
+    organizationId: string,
+    suiteId: string,
+  ): Promise<ApiTypes.SuiteCase[]> {
+    const suite = await this.suites.assertExists(organizationId, suiteId);
+    if (suite.latestVersion === 0) return [];
+    return (await this.load(suiteId, suite.latestVersion)).cases;
+  }
+
   /**
    * The version an evaluation runs: the one numbered, else the latest, of
    * an active suite of the organization (404, `SUITE_ARCHIVED`; a suite

@@ -191,6 +191,7 @@ export const zSuiteCase = z.object({
   constraints: z.array(zCaseItem).max(50).optional(),
   deliverables: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
   acceptanceCriteria: z.array(zCaseCriterion).min(1).max(50),
+  sourceTaskId: z.uuid().optional(),
 });
 
 export const zSuiteVersionRequest = z.object({
@@ -205,6 +206,38 @@ export const zSuiteVersionResponse = z.object({
   cases: z.array(zSuiteCase),
   createdBy: z.string(),
   createdAt: zTimestamp,
+});
+
+export const zSuiteVersionFromTasksRequest = z.object({
+  taskIds: z.array(z.uuid()).min(1).max(100),
+  exclude: z.array(z.uuid()).max(100).optional(),
+  keepCases: z.boolean().optional().default(false),
+});
+
+export const zSuiteCaseSkipped = z.object({
+  taskId: z.uuid(),
+  reason: z.enum([
+    'excluded',
+    'not_found',
+    'unfinished',
+    'input_files',
+    'repository',
+    'scaffold',
+    'context',
+    'untrusted_inputs',
+    'no_criteria',
+  ]),
+});
+
+export const zSuiteVersionFromTasksResponse = z.object({
+  version: zSuiteVersionResponse,
+  used: z.array(
+    z.object({
+      taskId: z.uuid(),
+      caseKey: z.string(),
+    }),
+  ),
+  skipped: z.array(zSuiteCaseSkipped),
 });
 
 export const zEvaluationStatus = z.enum(['running', 'completed', 'cancelled']);
@@ -335,6 +368,7 @@ export const zEvaluationComparisonRequest = z.object({
   serviceAccountId: z.uuid(),
   repetitions: z.int().gte(1).lte(5).optional().default(1),
   maxCostUsd: zUsd.optional(),
+  heldOutTaskIds: z.array(z.uuid()).max(100).optional(),
 });
 
 /**
@@ -405,6 +439,7 @@ export const zEvaluationComparisonResponse = z.object({
   candidateEvaluationId: z.uuid(),
   serviceAccountId: z.uuid(),
   repetitions: z.int().gte(1),
+  heldOutCaseKeys: z.array(z.string()),
   status: zEvaluationStatus,
   verdicts: zComparisonVerdicts.nullable(),
   maxCostUsd: zUsd.nullable(),
@@ -1030,6 +1065,23 @@ export const zCreateSuiteVersionPath = z.object({
  * Created
  */
 export const zCreateSuiteVersionResponse = zSuiteVersionResponse;
+
+export const zCreateSuiteVersionFromTasksBody = zSuiteVersionFromTasksRequest;
+
+export const zCreateSuiteVersionFromTasksHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zCreateSuiteVersionFromTasksPath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateSuiteVersionFromTasksResponse =
+  zSuiteVersionFromTasksResponse;
 
 export const zGetSuiteVersionPath = z.object({
   organizationId: z.uuid(),

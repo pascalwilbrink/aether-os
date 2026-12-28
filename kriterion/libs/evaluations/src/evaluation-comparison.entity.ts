@@ -70,6 +70,10 @@ export class EvaluationComparisonEntity {
   @Column({ type: 'integer' })
   repetitions: number;
 
+  /** Cases not run: made from a held-out task (a candidate's evidence). */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  heldOutCaseKeys: string[];
+
   @Column({ type: 'text' })
   status: ApiTypes.EvaluationStatus;
 

@@ -309,6 +309,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/suites/{suiteId}/versions/from-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                suiteId: components["parameters"]["SuiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A new version of an active suite whose cases are tasks' briefs and
+         *     acceptance criteria (../docs/skill-evolution.md, Suite from tasks),
+         *     read from Hephaestus with Kriterion's own token: each case keyed
+         *     `task-<taskId>`, its `sourceTaskId` the task, `manual` checks and
+         *     the criteria a deliverable implies left out (Hephaestus adds those
+         *     again), `judge` checks pinned as for any version. Tasks that are
+         *     still running, excluded, or needed input files, a repository, a
+         *     scaffold, pinned knowledge or untrusted inputs are skipped, each
+         *     with why. None left is `SUITE_VERSION_INVALID`; Hephaestus not
+         *     answering is `503`.
+         */
+        post: operations["createSuiteVersionFromTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/suites/{suiteId}/versions/{version}": {
         parameters: {
             query?: never;
@@ -889,6 +920,12 @@ export interface components {
                 [key: string]: unknown;
             }[];
             acceptanceCriteria: components["schemas"]["CaseCriterion"][];
+            /**
+             * Format: uuid
+             * @description The Hephaestus task this case was made from (`…/versions/from-tasks`),
+             *     so a comparison can hold out a candidate's evidence (`heldOutTaskIds`).
+             */
+            sourceTaskId?: string;
         };
         SuiteVersionRequest: {
             /** @description Keys are unique. */
@@ -905,6 +942,38 @@ export interface components {
             cases: components["schemas"]["SuiteCase"][];
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
+        };
+        SuiteVersionFromTasksRequest: {
+            /** @description The organization's tasks to make cases of, in this order. */
+            taskIds: string[];
+            /** @description Tasks never to make a case of (a candidate's evidence), here or in the kept cases. */
+            exclude?: string[];
+            /**
+             * @description Start from the latest version's cases (a case made from the same task again is replaced).
+             * @default false
+             */
+            keepCases: boolean;
+        };
+        SuiteCaseSkipped: {
+            /** Format: uuid */
+            taskId: string;
+            /**
+             * @description `unfinished`: still running; `input_files`, `repository`, `scaffold`,
+             *     `context`, `untrusted_inputs`: it needed what a case can't carry;
+             *     `no_criteria`: nothing left to check once `manual` checks and the
+             *     deliverables' own are left out.
+             * @enum {string}
+             */
+            reason: "excluded" | "not_found" | "unfinished" | "input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs" | "no_criteria";
+        };
+        SuiteVersionFromTasksResponse: {
+            version: components["schemas"]["SuiteVersionResponse"];
+            used: {
+                /** Format: uuid */
+                taskId: string;
+                caseKey: string;
+            }[];
+            skipped: components["schemas"]["SuiteCaseSkipped"][];
         };
         SuiteVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SuiteVersionResponse"][];
@@ -1096,6 +1165,11 @@ export interface components {
             repetitions: number;
             /** @description Caps the whole comparison, half for each side (see `EvaluationRequest`). */
             maxCostUsd?: components["schemas"]["Usd"];
+            /**
+             * @description Tasks whose cases (`sourceTaskId`) aren't run: what a candidate
+             *     was learned from. Every case held out is `SUITE_VERSION_INVALID`.
+             */
+            heldOutTaskIds?: string[];
         };
         /**
          * @description The candidate against the baseline. `better` / `worse` only when the
@@ -1167,6 +1241,8 @@ export interface components {
             /** Format: uuid */
             serviceAccountId: string;
             repetitions: number;
+            /** @description The suite version's cases not run because they were made from a held-out task. */
+            heldOutCaseKeys: string[];
             status: components["schemas"]["EvaluationStatus"];
             /** @description Null until both evaluations complete. */
             verdicts: components["schemas"]["ComparisonVerdicts"] | null;
@@ -2290,6 +2366,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuiteVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createSuiteVersionFromTasks: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                suiteId: components["parameters"]["SuiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuiteVersionFromTasksRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuiteVersionFromTasksResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

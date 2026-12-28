@@ -302,6 +302,41 @@ describe('Evaluation comparisons (e2e)', () => {
     expect(refused.body.code).toBe('COMPARISON_COMPLETED');
   });
 
+  it("holds out the cases made from a candidate's evidence", async () => {
+    const base = `/v1/organizations/${organizationId}/suites`;
+    const suiteId = (await admin.post(base).send({ name: 'Work' }).expect(201))
+      .body.id as string;
+    const [evidence, other] = [uuidv7(), uuidv7()];
+    await admin
+      .post(`${base}/${suiteId}/versions`)
+      .send({
+        cases: [
+          { ...suiteCase('a'), sourceTaskId: evidence },
+          { ...suiteCase('b'), sourceTaskId: other },
+          suiteCase('c'),
+        ],
+      })
+      .expect(201);
+    const started = await start(admin, {
+      suiteId,
+      heldOutTaskIds: [evidence],
+    }).expect(201);
+    expect(started.body.heldOutCaseKeys).toEqual(['a']);
+    expect(
+      (await commands()).map((command) => command.payload.task.title),
+    ).toEqual(['Case b', 'Case b', 'Case c', 'Case c']);
+    const read = await admin
+      .get(`${comparisons()}/${started.body.id}`)
+      .expect(200);
+    expect(read.body.heldOutCaseKeys).toEqual(['a']);
+
+    const all = await start(admin, {
+      suiteId,
+      heldOutTaskIds: [evidence, other, uuidv7()],
+    }).expect(201);
+    expect(all.body.heldOutCaseKeys).toEqual(['a', 'b']);
+  });
+
   it('cancels both sides together, from the comparison or either evaluation', async () => {
     const suiteId = await suite(['a', 'b']);
     const first = (await start(admin, { suiteId }).expect(201)).body;
@@ -359,7 +394,7 @@ describe('Evaluation comparisons (e2e)', () => {
     });
   });
 
-  it('starts a comparison from a platform service\'s command, and answers once per command', async () => {
+  it("starts a comparison from a platform service's command, and answers once per command", async () => {
     const suiteId = await suite(['a', 'b']);
     const command = (payload: Record<string, unknown>, eventId = uuidv7()) =>
       ({
@@ -402,7 +437,9 @@ describe('Evaluation comparisons (e2e)', () => {
     });
     const comparisonId = (started.payload as { comparisonId: string })
       .comparisonId;
-    const read = await admin.get(`${comparisons()}/${comparisonId}`).expect(200);
+    const read = await admin
+      .get(`${comparisons()}/${comparisonId}`)
+      .expect(200);
     expect(read.body).toMatchObject({ status: 'running', createdBy: 'agora' });
     expect(await commands()).toHaveLength(4);
 
@@ -435,7 +472,10 @@ describe('Evaluation comparisons (e2e)', () => {
       await answers('evaluation-comparison.create-rejected', same.eventId),
     ).toEqual([
       expect.objectContaining({
-        payload: expect.objectContaining({ code: 'VALIDATION_FAILED', suiteId }),
+        payload: expect.objectContaining({
+          code: 'VALIDATION_FAILED',
+          suiteId,
+        }),
       }),
     ]);
     const fromAPerson = {
@@ -450,7 +490,10 @@ describe('Evaluation comparisons (e2e)', () => {
     } as DomainEvent;
     await deliver(fromAPerson);
     expect(
-      await answers('evaluation-comparison.create-rejected', fromAPerson.eventId),
+      await answers(
+        'evaluation-comparison.create-rejected',
+        fromAPerson.eventId,
+      ),
     ).toEqual([
       expect.objectContaining({
         payload: expect.objectContaining({ code: 'FORBIDDEN' }),

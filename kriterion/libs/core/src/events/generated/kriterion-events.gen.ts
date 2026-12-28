@@ -91,6 +91,12 @@ export interface EvaluationComparisonCreate {
    * The cost limit for both sides together (US dollars, a decimal string).
    */
   maxCostUsd?: string;
+  /**
+   * Tasks whose cases aren't run (a candidate's evidence).
+   *
+   * @maxItems 100
+   */
+  heldOutTaskIds?: string[];
 }
 
 /**

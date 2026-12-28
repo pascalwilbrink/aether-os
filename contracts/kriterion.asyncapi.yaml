@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kriterion events
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Events Kriterion publishes to the `kriterion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -376,6 +376,11 @@ components:
           type: string
           pattern: '^\d{1,9}(\.\d{1,6})?$'
           description: The cost limit for both sides together (US dollars, a decimal string).
+        heldOutTaskIds:
+          type: array
+          maxItems: 100
+          description: Tasks whose cases aren't run (a candidate's evidence).
+          items: { $ref: "#/components/schemas/Uuid" }
     EvaluationComparisonCreateRejected:
       type: object
       additionalProperties: false

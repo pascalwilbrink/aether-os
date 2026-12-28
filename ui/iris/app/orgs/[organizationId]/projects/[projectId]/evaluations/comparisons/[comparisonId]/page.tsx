@@ -131,6 +131,23 @@ async function Comparison({ params }: Props) {
               ? ` · finished ${formatTime(comparison.completedAt)}`
               : null}
           </p>
+          {comparison.heldOutCaseKeys.length > 0 ? (
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Held out:{" "}
+              {comparison.heldOutCaseKeys.length === 1
+                ? "1 case was"
+                : `${comparison.heldOutCaseKeys.length} cases were`}{" "}
+              made from the tasks the candidate was learned from, so they
+              weren&apos;t run (
+              {comparison.heldOutCaseKeys.map((key, index) => (
+                <span key={key}>
+                  {index > 0 ? ", " : null}
+                  <code className="text-xs">{key}</code>
+                </span>
+              ))}
+              ).
+            </p>
+          ) : null}
           {comparison.status === "cancelled" && stopped ? (
             <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
               {stopped}

@@ -278,6 +278,12 @@ export type SuiteCase = {
     [key: string]: unknown;
   }>;
   acceptanceCriteria: Array<CaseCriterion>;
+  /**
+   * The Hephaestus task this case was made from (`…/versions/from-tasks`),
+   * so a comparison can hold out a candidate's evidence (`heldOutTaskIds`).
+   *
+   */
+  sourceTaskId?: string;
 };
 
 export type SuiteVersionRequest = {
@@ -295,6 +301,51 @@ export type SuiteVersionResponse = {
   cases: Array<SuiteCase>;
   createdBy: string;
   createdAt: Timestamp;
+};
+
+export type SuiteVersionFromTasksRequest = {
+  /**
+   * The organization's tasks to make cases of, in this order.
+   */
+  taskIds: Array<string>;
+  /**
+   * Tasks never to make a case of (a candidate's evidence), here or in the kept cases.
+   */
+  exclude?: Array<string>;
+  /**
+   * Start from the latest version's cases (a case made from the same task again is replaced).
+   */
+  keepCases?: boolean;
+};
+
+export type SuiteCaseSkipped = {
+  taskId: string;
+  /**
+   * `unfinished`: still running; `input_files`, `repository`, `scaffold`,
+   * `context`, `untrusted_inputs`: it needed what a case can't carry;
+   * `no_criteria`: nothing left to check once `manual` checks and the
+   * deliverables' own are left out.
+   *
+   */
+  reason:
+    | 'excluded'
+    | 'not_found'
+    | 'unfinished'
+    | 'input_files'
+    | 'repository'
+    | 'scaffold'
+    | 'context'
+    | 'untrusted_inputs'
+    | 'no_criteria';
+};
+
+export type SuiteVersionFromTasksResponse = {
+  version: SuiteVersionResponse;
+  used: Array<{
+    taskId: string;
+    caseKey: string;
+  }>;
+  skipped: Array<SuiteCaseSkipped>;
 };
 
 export type SuiteVersionPage = PageMeta & {
@@ -519,6 +570,12 @@ export type EvaluationComparisonRequest = {
    * Caps the whole comparison, half for each side (see `EvaluationRequest`).
    */
   maxCostUsd?: Usd;
+  /**
+   * Tasks whose cases (`sourceTaskId`) aren't run: what a candidate
+   * was learned from. Every case held out is `SUITE_VERSION_INVALID`.
+   *
+   */
+  heldOutTaskIds?: Array<string>;
 };
 
 /**
@@ -591,6 +648,10 @@ export type EvaluationComparisonResponse = {
   candidateEvaluationId: string;
   serviceAccountId: string;
   repetitions: number;
+  /**
+   * The suite version's cases not run because they were made from a held-out task.
+   */
+  heldOutCaseKeys: Array<string>;
   status: EvaluationStatus;
   /**
    * Null until both evaluations complete.
@@ -2303,6 +2364,84 @@ export type CreateSuiteVersionResponses = {
 
 export type CreateSuiteVersionResponse =
   CreateSuiteVersionResponses[keyof CreateSuiteVersionResponses];
+
+export type CreateSuiteVersionFromTasksData = {
+  body: SuiteVersionFromTasksRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions/from-tasks';
+};
+
+export type CreateSuiteVersionFromTasksErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateSuiteVersionFromTasksError =
+  CreateSuiteVersionFromTasksErrors[keyof CreateSuiteVersionFromTasksErrors];
+
+export type CreateSuiteVersionFromTasksResponses = {
+  /**
+   * Created
+   */
+  201: SuiteVersionFromTasksResponse;
+};
+
+export type CreateSuiteVersionFromTasksResponse =
+  CreateSuiteVersionFromTasksResponses[keyof CreateSuiteVersionFromTasksResponses];
 
 export type GetSuiteVersionData = {
   body?: never;

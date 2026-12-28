@@ -9,6 +9,7 @@ import { SkillsService } from '@agora/skills';
 
 import { splitUsd } from './candidate-evaluation.js';
 import { SkillCandidateComparisonEntity } from './skill-candidate-comparison.entity.js';
+import { SkillExtractionsService } from './skill-extractions.service.js';
 import type { RevisionEvaluation } from './skill-candidate-revision.entity.js';
 import type { SkillCandidateEntity } from './skill-candidate.entity.js';
 import {
@@ -39,6 +40,7 @@ export class CandidateTrials {
     private readonly versions: AgentVersionsService,
     private readonly agents: AgentsService,
     private readonly skills: SkillsService,
+    private readonly extractions: SkillExtractionsService,
     private readonly events: AgoraEvents,
   ) {}
 
@@ -50,6 +52,7 @@ export class CandidateTrials {
   async start(
     candidate: SkillCandidateEntity,
     revision: number,
+    sourceTaskId: string | null = null,
   ): Promise<TrialStart> {
     const organizationId = candidate.organizationId;
     const settings = await this.settings.of(organizationId);
@@ -111,6 +114,12 @@ export class CandidateTrials {
     );
     await this.versions.openTrial(organizationId, candidate.agentId, trial.id);
 
+    // What the candidate was learned from isn't what it's judged on.
+    const heldOutTaskIds = await this.extractions.evidenceOf(
+      organizationId,
+      candidate.id,
+      sourceTaskId,
+    );
     const maxCostUsd = splitUsd(settings.maxEvaluationCostUsd, suites.length);
     for (const suite of suites) {
       const row = Object.assign(new SkillCandidateComparisonEntity(), {
@@ -149,6 +158,7 @@ export class CandidateTrials {
             serviceAccountId: settings.serviceAccountId,
             repetitions: settings.repetitions,
             ...(maxCostUsd ? { maxCostUsd } : {}),
+            ...(heldOutTaskIds.length > 0 ? { heldOutTaskIds } : {}),
           },
         },
       );

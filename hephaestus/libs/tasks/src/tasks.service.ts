@@ -385,6 +385,43 @@ export class TasksService {
   }
 
   /**
+   * A task's brief and criteria as given, for a platform service (Kriterion's
+   * suites from tasks, ../docs/skill-evolution.md): nothing else of it, the
+   * untrusted inputs' values left out, and what else it needed (`needs`).
+   */
+  async briefOf(
+    organizationId: string,
+    taskId: string,
+  ): Promise<ApiTypes.TaskBriefResponse> {
+    await this.organizations.assertExists(organizationId);
+    const task = await this.tasks.findOneBy({ organizationId, id: taskId });
+    if (!task) throw new NotFoundException('Task not found');
+    const needs: ApiTypes.TaskBriefResponse['needs'] = [];
+    if (task.inputFileIds.length > 0) needs.push('input_files');
+    if (task.repositoryLinkId) needs.push('repository');
+    if (task.scaffold) needs.push('scaffold');
+    if (task.context.length > 0) needs.push('context');
+    if (task.untrustedInputs.length > 0) needs.push('untrusted_inputs');
+    return {
+      taskId: task.id,
+      organizationId: task.organizationId,
+      projectId: task.projectId,
+      parentTaskId: task.parentTaskId,
+      status: task.status,
+      agentId: task.agentId,
+      taskTemplateId: task.taskTemplateId,
+      title: task.title,
+      description: task.instructions,
+      expectedOutcome: task.expectedOutcome,
+      requirements: task.requirements,
+      constraints: task.constraints,
+      deliverables: task.deliverables,
+      acceptanceCriteria: task.acceptanceCriteria,
+      needs,
+    };
+  }
+
+  /**
    * A curator's evidence task, for its `get_task_evidence` tool: only one
    * of the curating task's own evidence (no caller: the runner's).
    */

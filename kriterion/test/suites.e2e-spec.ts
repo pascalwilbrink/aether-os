@@ -3,16 +3,18 @@ import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
 import { asMember, createApp } from './app.js';
+import type { FakeTaskBriefs } from './fake-task-briefs.js';
 import { outboxEvents } from './outbox.js';
 import { MODEL, publishedEvaluator, suiteCase } from './suites.js';
 
 describe('Suites (e2e)', () => {
   let app: INestApplication<App>;
+  let briefs: FakeTaskBriefs;
   const organizationId = uuidv7();
   const base = `/v1/organizations/${organizationId}/suites`;
 
   beforeEach(async () => {
-    ({ app } = await createApp());
+    ({ app, briefs } = await createApp());
   });
 
   afterEach(async () => {
@@ -152,5 +154,123 @@ describe('Suites (e2e)', () => {
     expect(
       (await admin.get(`${base}/${suiteId}`).expect(200)).body.latestVersion,
     ).toBe(1);
+  });
+
+  it("makes a version of tasks' briefs, saying which it skipped and why", async () => {
+    const admin = await asMember(app, organizationId, ['admin']);
+    const suiteId = (
+      await admin.post(base).send({ name: 'From work' }).expect(201)
+    ).body.id as string;
+    const [used, again, running, files, manualOnly, excluded, other] =
+      Array.from({ length: 7 }, () => uuidv7());
+    briefs.finished(organizationId, used, {
+      expectedOutcome: 'It works',
+      requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+      deliverables: [{ key: 'notes', kind: 'text', description: 'Notes' }],
+      acceptanceCriteria: [
+        {
+          key: 'tests',
+          description: 'Tests pass',
+          requirementKey: 'REQ-1',
+          check: { type: 'command', command: 'pnpm test' },
+          source: 'task',
+        },
+        {
+          key: 'looked',
+          description: 'Someone looked',
+          check: { type: 'manual' },
+          source: 'task',
+        },
+        {
+          key: 'deliverable.notes',
+          description: 'Notes',
+          check: { type: 'artifact', deliverable: 'notes' },
+          source: 'deliverable',
+        },
+      ],
+    });
+    briefs.finished(organizationId, again);
+    briefs.finished(organizationId, running, { status: 'running' });
+    briefs.finished(organizationId, files, { needs: ['input_files'] });
+    briefs.finished(organizationId, manualOnly, {
+      acceptanceCriteria: [
+        {
+          key: 'looked',
+          description: 'Someone looked',
+          check: { type: 'manual' },
+          source: 'task',
+        },
+      ],
+    });
+    briefs.finished(uuidv7(), other);
+
+    const made = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({
+        taskIds: [used, running, files, manualOnly, excluded, other],
+        exclude: [excluded],
+      })
+      .expect(201);
+    expect(made.body.used).toEqual([{ taskId: used, caseKey: `task-${used}` }]);
+    expect(made.body.skipped).toEqual([
+      { taskId: running, reason: 'unfinished' },
+      { taskId: files, reason: 'input_files' },
+      { taskId: manualOnly, reason: 'no_criteria' },
+      { taskId: excluded, reason: 'excluded' },
+      { taskId: other, reason: 'not_found' },
+    ]);
+    expect(made.body.version).toMatchObject({ version: 1 });
+    expect(made.body.version.cases).toEqual([
+      {
+        key: `task-${used}`,
+        title: `Task ${used}`,
+        description: 'Fix the bug.',
+        expectedOutcome: 'It works',
+        requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+        constraints: [],
+        deliverables: [{ key: 'notes', kind: 'text', description: 'Notes' }],
+        acceptanceCriteria: [
+          {
+            key: 'tests',
+            description: 'Tests pass',
+            requirementKey: 'REQ-1',
+            check: { type: 'command', command: 'pnpm test' },
+          },
+        ],
+        sourceTaskId: used,
+      },
+    ]);
+
+    // Kept cases, one task's case made again, an excluded task's dropped.
+    const next = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [again], keepCases: true })
+      .expect(201);
+    expect(
+      next.body.version.cases.map((item: { key: string }) => item.key),
+    ).toEqual([`task-${used}`, `task-${again}`]);
+    const dropped = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [again], keepCases: true, exclude: [used] })
+      .expect(201);
+    expect(
+      dropped.body.version.cases.map((item: { key: string }) => item.key),
+    ).toEqual([`task-${again}`]);
+
+    const none = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [running] })
+      .expect(409);
+    expect(none.body.code).toBe('SUITE_VERSION_INVALID');
+    const viewer = await asMember(app, organizationId, ['viewer']);
+    await viewer
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [used] })
+      .expect(403);
+    briefs.unavailable = true;
+    await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [used] })
+      .expect(503);
   });
 });

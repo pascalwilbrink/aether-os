@@ -36,6 +36,11 @@ export const zEnv = z.object({
    * pass-through with the caller's task token (CLAUDE.md, Decisions).
    */
   PYLON_URL: z.url({ protocol: /^https?$/ }),
+  /**
+   * Hephaestus's API: tasks' briefs for suite versions made from tasks
+   * (with Kriterion's own token); without it those are refused (503).
+   */
+  HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** How long one judge's model call may take (Pylon retries inside it). */
   JUDGE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(120_000),
   /**

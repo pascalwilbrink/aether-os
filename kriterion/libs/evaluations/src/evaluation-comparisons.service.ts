@@ -206,6 +206,7 @@ export class EvaluationComparisonsService {
       candidateEvaluationId: '',
       serviceAccountId: dto.serviceAccountId,
       repetitions: dto.repetitions,
+      heldOutCaseKeys: [] as string[],
       status: 'running',
       verdicts: null,
       maxCostUsd: dto.maxCostUsd ?? null,
@@ -217,14 +218,19 @@ export class EvaluationComparisonsService {
       cancelledBy: null,
       cancelledAt: null,
     } satisfies EvaluationComparisonEntity);
-    const [baseline, candidate] = await this.evaluations.insertSides(
+    const {
+      evaluations: [baseline, candidate],
+      heldOutCaseKeys,
+    } = await this.evaluations.insertSides(
       organizationId,
       projectId,
       [
         side(dto.baselineAgentVersionId, 'baseline'),
         side(dto.candidateAgentVersionId, 'candidate'),
       ],
+      dto.heldOutTaskIds ?? [],
     );
+    comparison.heldOutCaseKeys = heldOutCaseKeys;
     comparison.suiteVersionId = baseline.suiteVersionId;
     comparison.suiteVersion = baseline.suiteVersion;
     comparison.baselineEvaluationId = baseline.id;

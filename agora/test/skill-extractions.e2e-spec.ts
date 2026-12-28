@@ -199,7 +199,23 @@ describe('Skill extractions (e2e)', () => {
       .expect(200);
     expect(running.body).toMatchObject({ status: 'running', taskId });
 
-    await submitted(taskId);
+    // The candidate is compared on the agent's regression suite, without
+    // the cases made from the tasks it was learned from.
+    const regressionSuiteId = uuidv7();
+    await owner
+      .put(`${org}/agents/${agentId}/evaluation`)
+      .send({ regressionSuiteId })
+      .expect(200);
+    await submitted(taskId, { agentId });
+    const [comparison] = (await app
+      .get(DataSource)
+      .query(
+        `SELECT message FROM outbox WHERE exchange = 'kriterion.commands'`,
+      )) as { message: { payload: Record<string, unknown> } }[];
+    expect(comparison.message.payload).toMatchObject({
+      suiteId: regressionSuiteId,
+      heldOutTaskIds: taskIds,
+    });
     const candidates = await owner.get(`${org}/skill-candidates`).expect(200);
     expect(candidates.body.items).toHaveLength(1);
     const candidate = candidates.body.items[0];

@@ -582,6 +582,32 @@ export const zCreateTaskFromTemplateRequest = z.object({
   evidence: zTaskEvidence.optional(),
 });
 
+export const zTaskBriefResponse = z.object({
+  taskId: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  parentTaskId: z.uuid().nullable(),
+  status: zTaskStatus,
+  agentId: z.uuid(),
+  taskTemplateId: z.uuid().nullable(),
+  title: z.string(),
+  description: z.string(),
+  expectedOutcome: z.string().nullable(),
+  requirements: z.array(zTaskItem),
+  constraints: z.array(zTaskItem),
+  deliverables: z.array(zTaskDeliverable),
+  acceptanceCriteria: z.array(zAcceptanceCriterion),
+  needs: z.array(
+    z.enum([
+      'input_files',
+      'repository',
+      'scaffold',
+      'context',
+      'untrusted_inputs',
+    ]),
+  ),
+});
+
 /**
  * `pending`: recorded while its execution runs; becomes `final` when
  * the task succeeds, `partial` when the execution fails. `draft`,
@@ -1648,6 +1674,16 @@ export const zCheckAgentVersionPath = z.object({
  * Choosable
  */
 export const zCheckAgentVersionResponse = z.void();
+
+export const zGetTaskBriefPath = z.object({
+  organizationId: z.uuid(),
+  taskId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetTaskBriefResponse = zTaskBriefResponse;
 
 export const zListWorkspacesPath = z.object({
   organizationId: z.uuid(),

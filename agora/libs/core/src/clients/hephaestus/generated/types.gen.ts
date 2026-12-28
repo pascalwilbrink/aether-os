@@ -1056,6 +1056,32 @@ export type TaskReviewAgent = {
   maxRounds?: number;
 };
 
+export type TaskBriefResponse = {
+  taskId: string;
+  organizationId: string;
+  projectId: string;
+  parentTaskId: string | null;
+  status: TaskStatus;
+  agentId: string;
+  taskTemplateId: string | null;
+  title: string;
+  description: string;
+  expectedOutcome: string | null;
+  requirements: Array<TaskItem>;
+  constraints: Array<TaskItem>;
+  deliverables: Array<TaskDeliverable>;
+  /**
+   * Every criterion, its `source` saying where it came from (a deliverable's are implied again by the deliverable).
+   */
+  acceptanceCriteria: Array<AcceptanceCriterion>;
+  /**
+   * What the task had that a brief alone doesn't carry.
+   */
+  needs: Array<
+    'input_files' | 'repository' | 'scaffold' | 'context' | 'untrusted_inputs'
+  >;
+};
+
 export type TaskResponse = {
   id: string;
   organizationId: string;
@@ -2493,6 +2519,50 @@ export type CheckAgentVersionResponses = {
 
 export type CheckAgentVersionResponse =
   CheckAgentVersionResponses[keyof CheckAgentVersionResponses];
+
+export type GetTaskBriefData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    taskId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/tasks/{taskId}/brief';
+};
+
+export type GetTaskBriefErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetTaskBriefError = GetTaskBriefErrors[keyof GetTaskBriefErrors];
+
+export type GetTaskBriefResponses = {
+  /**
+   * OK
+   */
+  200: TaskBriefResponse;
+};
+
+export type GetTaskBriefResponse =
+  GetTaskBriefResponses[keyof GetTaskBriefResponses];
 
 export type ListWorkspacesData = {
   body?: never;

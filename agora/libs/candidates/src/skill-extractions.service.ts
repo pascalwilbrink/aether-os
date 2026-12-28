@@ -178,6 +178,30 @@ export class SkillExtractionsService {
     });
   }
 
+  /**
+   * The tasks a candidate was learned from: the evidence of the
+   * extractions that proposed or revised it, and of the curator's task that
+   * proposed this revision (its extraction isn't linked to the candidate
+   * yet while the candidate is made). Held out of its comparisons.
+   */
+  async evidenceOf(
+    organizationId: string,
+    candidateId: string,
+    sourceTaskId: string | null,
+  ): Promise<string[]> {
+    const rows = await this.extractions.find({
+      where: [
+        { organizationId, candidateId },
+        ...(sourceTaskId ? [{ organizationId, taskId: sourceTaskId }] : []),
+      ],
+      select: { id: true, evidenceTaskIds: true },
+    });
+    return [...new Set(rows.flatMap((row) => row.evidenceTaskIds))].slice(
+      0,
+      100,
+    );
+  }
+
   /** The extraction a curator's task belongs to, locked. */
   async lockByTask(
     organizationId: string,

@@ -14,7 +14,7 @@ import { suiteCasesText } from "@/lib/evaluations";
 import { formatTime } from "@/lib/tasks";
 
 import { archiveSuiteAction } from "../actions";
-import { SuiteVersionForm } from "../suite-forms";
+import { SuiteFromTasksForm, SuiteVersionForm } from "../suite-forms";
 
 type Props = PageProps<"/orgs/[organizationId]/suites/[suiteId]">;
 
@@ -124,6 +124,17 @@ async function Suite({ params }: Props) {
             </div>
           ) : null}
           <SuiteVersionForm suite={ref} cases={suiteCasesText(latest?.cases)} />
+        </section>
+      ) : null}
+
+      {active ? (
+        <section className="space-y-3">
+          <h2 className="font-medium">New version from tasks</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Real work makes the best cases: the briefs and checks of tasks
+            people ran, read from Hephaestus as they were given.
+          </p>
+          <SuiteFromTasksForm suite={ref} />
         </section>
       ) : null}
     </div>

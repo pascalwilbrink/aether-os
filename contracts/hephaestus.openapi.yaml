@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.46.0
+  version: 0.47.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -100,6 +100,31 @@ paths:
           description: Choosable
         "400": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/tasks/{taskId}/brief:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [tasks]
+      operationId: getTaskBrief
+      x-permission: "`platform:read` (platform services only: Kriterion)"
+      description: |
+        A task's brief and acceptance criteria, nothing else of it, for
+        Kriterion to make a suite's case from (../docs/skill-evolution.md,
+        Suite from tasks): the brief as given (untrusted inputs' values not
+        filled in), and whether it needs what a case can't carry (input
+        files, a repository, a scaffold, pinned knowledge, untrusted inputs).
+        Any of the organization's tasks; another organization's is a 404.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskBriefResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/workspaces:
     parameters:
@@ -3128,6 +3153,56 @@ components:
           minimum: 1
           maximum: 5
           description: How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings.
+    TaskBriefResponse:
+      type: object
+      required:
+        [
+          taskId,
+          organizationId,
+          projectId,
+          parentTaskId,
+          status,
+          agentId,
+          taskTemplateId,
+          title,
+          description,
+          expectedOutcome,
+          requirements,
+          constraints,
+          deliverables,
+          acceptanceCriteria,
+          needs,
+        ]
+      properties:
+        taskId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        parentTaskId: { type: [string, "null"], format: uuid }
+        status: { $ref: "#/components/schemas/TaskStatus" }
+        agentId: { type: string, format: uuid }
+        taskTemplateId: { type: [string, "null"], format: uuid }
+        title: { type: string }
+        description: { type: string }
+        expectedOutcome: { type: [string, "null"] }
+        requirements:
+          type: array
+          items: { $ref: "#/components/schemas/TaskItem" }
+        constraints:
+          type: array
+          items: { $ref: "#/components/schemas/TaskItem" }
+        deliverables:
+          type: array
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
+        acceptanceCriteria:
+          type: array
+          description: Every criterion, its `source` saying where it came from (a deliverable's are implied again by the deliverable).
+          items: { $ref: "#/components/schemas/AcceptanceCriterion" }
+        needs:
+          type: array
+          description: What the task had that a brief alone doesn't carry.
+          items:
+            type: string
+            enum: [input_files, repository, scaffold, context, untrusted_inputs]
     TaskResponse:
       type: object
       required:

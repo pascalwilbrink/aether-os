@@ -160,6 +160,19 @@ export const createSuiteVersion = (
     },
   );
 
+/** A new version of tasks' briefs (Kriterion reads them from Hephaestus). */
+export const createSuiteVersionFromTasks = (
+  token: string,
+  organizationId: string,
+  suiteId: string,
+  body: KriterionSchema<"SuiteVersionFromTasksRequest">,
+) =>
+  kriterion<KriterionSchema<"SuiteVersionFromTasksResponse">>(
+    `${suitesOf(organizationId)}/${suiteId}/versions/from-tasks`,
+    token,
+    { method: "POST", body },
+  );
+
 // --- Evaluations ---
 
 export function listEvaluations(

@@ -56,6 +56,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/tasks/{taskId}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A task's brief and acceptance criteria, nothing else of it, for
+         *     Kriterion to make a suite's case from (../docs/skill-evolution.md,
+         *     Suite from tasks): the brief as given (untrusted inputs' values not
+         *     filled in), and whether it needs what a case can't carry (input
+         *     files, a repository, a scaffold, pinned knowledge, untrusted inputs).
+         *     Any of the organization's tasks; another organization's is a 404.
+         */
+        get: operations["getTaskBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/workspaces": {
         parameters: {
             query?: never;
@@ -2025,6 +2052,31 @@ export interface components {
             /** @description How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings. */
             maxRounds?: number;
         };
+        TaskBriefResponse: {
+            /** Format: uuid */
+            taskId: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            parentTaskId: string | null;
+            status: components["schemas"]["TaskStatus"];
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            taskTemplateId: string | null;
+            title: string;
+            description: string;
+            expectedOutcome: string | null;
+            requirements: components["schemas"]["TaskItem"][];
+            constraints: components["schemas"]["TaskItem"][];
+            deliverables: components["schemas"]["TaskDeliverable"][];
+            /** @description Every criterion, its `source` saying where it came from (a deliverable's are implied again by the deliverable). */
+            acceptanceCriteria: components["schemas"]["AcceptanceCriterion"][];
+            /** @description What the task had that a brief alone doesn't carry. */
+            needs: ("input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
+        };
         TaskResponse: {
             /** Format: uuid */
             id: string;
@@ -3263,6 +3315,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    getTaskBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskBriefResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWorkspaces: {

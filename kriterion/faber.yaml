@@ -17,5 +17,6 @@ pistisClient: kriterion
 calls:
   - polis
   - pylon
+  - hephaestus
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/kriterion
