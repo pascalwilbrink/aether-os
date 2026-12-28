@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
+import { AgentsService } from '@pylon/agents';
 import { EventInbox } from '@pylon/core';
 
 import {
@@ -306,5 +307,32 @@ describe('Catalogue, keys and budgets (e2e)', () => {
         payload: { agentId: MISSING_ID },
       }),
     ).rejects.toThrow(/isn't in Pylon's copy yet/);
+  });
+
+  it("keeps a trial version's pin, for its evaluation tasks' model policy", async () => {
+    const agentId = await agoraAgent(app, orgId);
+    const agentVersionId = uuidv7();
+    const policySetVersionId = uuidv7();
+    const agents = app.get(AgentsService);
+    expect(await agents.pinOf(orgId, agentVersionId)).toEqual({
+      known: false,
+      policySetVersionId: null,
+    });
+    await app.get(EventInbox).receive('agora', {
+      eventId: uuidv7(),
+      eventType: 'agent-version.trial-opened',
+      schemaVersion: 1,
+      aggregateId: agentId,
+      aggregateVersion: 2,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId: null,
+      actor: null,
+      payload: { agentId, agentVersionId, policySetVersionId },
+    });
+    expect(await agents.pinOf(orgId, agentVersionId)).toEqual({
+      known: true,
+      policySetVersionId,
+    });
   });
 });

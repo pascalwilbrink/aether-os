@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  evaluable,
   cancellationText,
   dollars,
   comparisonFromForm,
@@ -300,6 +301,20 @@ describe("comparisonSentence", () => {
       ),
     ).toBe(
       "Too few cases to tell the judges' scores: 90% against – (1 case); it takes at least 6.",
+    );
+  });
+});
+
+describe("evaluable", () => {
+  it("takes published and deprecated versions, and drafts on trial", () => {
+    expect(evaluable({ status: "published", trial: null })).toBe(true);
+    expect(evaluable({ status: "deprecated" })).toBe(true);
+    expect(evaluable({ status: "draft", trial: null })).toBe(false);
+    expect(evaluable({ status: "draft", trial: { status: "closed" } })).toBe(
+      false,
+    );
+    expect(evaluable({ status: "draft", trial: { status: "open" } })).toBe(
+      true,
     );
   });
 });

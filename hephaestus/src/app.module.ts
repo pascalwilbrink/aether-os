@@ -55,6 +55,8 @@ export const AGORA_SUBSCRIPTIONS = [
   'agent.archived',
   'agent-version.published',
   'agent-version.deprecated',
+  'agent-version.trial-opened',
+  'agent-version.trial-closed',
   'skill.created',
   'skill-version.published',
   'skill.archived',

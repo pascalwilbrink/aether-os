@@ -60,4 +60,24 @@ export class AgentVersionsController {
   publish(@Param() { organizationId, agentId, versionId }: AgentVersionParams) {
     return this.versions.publish(organizationId, agentId, versionId);
   }
+
+  @Post(':versionId/trial')
+  @RequirePermission('agent:write')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(AgentVersionResponse)
+  openTrial(
+    @Param() { organizationId, agentId, versionId }: AgentVersionParams,
+  ) {
+    return this.versions.openTrial(organizationId, agentId, versionId);
+  }
+
+  @Post(':versionId/trial/close')
+  @RequirePermission('agent:write')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(AgentVersionResponse)
+  closeTrial(
+    @Param() { organizationId, agentId, versionId }: AgentVersionParams,
+  ) {
+    return this.versions.closeTrial(organizationId, agentId, versionId);
+  }
 }

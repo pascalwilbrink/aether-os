@@ -240,9 +240,23 @@ export type AgentVersionResponse = {
    * The agent-scoped policy set version (Themis) it pins; null for none.
    */
   policySetVersionId: string | null;
+  /**
+   * Its trial (a draft opened for evaluation, `POST …/trial`); null if it never had one.
+   */
+  trial: AgentVersionTrial | null;
   createdBy: string;
   createdAt: Timestamp;
   publishedAt: string | null;
+};
+
+export type AgentVersionTrial = {
+  /**
+   * `open`: Kriterion's evaluations may run it; `closed`: no new tasks (closed by hand, or the draft was published).
+   */
+  status: 'open' | 'closed';
+  openedBy: string;
+  openedAt: Timestamp;
+  closedAt: string | null;
 };
 
 export type AgentVersionPage = PageMeta & {
@@ -1164,6 +1178,126 @@ export type PublishAgentVersionResponses = {
 
 export type PublishAgentVersionResponse =
   PublishAgentVersionResponses[keyof PublishAgentVersionResponses];
+
+export type OpenAgentVersionTrialData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    agentId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial';
+};
+
+export type OpenAgentVersionTrialErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type OpenAgentVersionTrialError =
+  OpenAgentVersionTrialErrors[keyof OpenAgentVersionTrialErrors];
+
+export type OpenAgentVersionTrialResponses = {
+  /**
+   * The version, its trial open
+   */
+  200: AgentVersionResponse;
+};
+
+export type OpenAgentVersionTrialResponse =
+  OpenAgentVersionTrialResponses[keyof OpenAgentVersionTrialResponses];
+
+export type CloseAgentVersionTrialData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    agentId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial/close';
+};
+
+export type CloseAgentVersionTrialErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CloseAgentVersionTrialError =
+  CloseAgentVersionTrialErrors[keyof CloseAgentVersionTrialErrors];
+
+export type CloseAgentVersionTrialResponses = {
+  /**
+   * The version, its trial closed
+   */
+  200: AgentVersionResponse;
+};
+
+export type CloseAgentVersionTrialResponse =
+  CloseAgentVersionTrialResponses[keyof CloseAgentVersionTrialResponses];
 
 export type ListSkillsData = {
   body?: never;

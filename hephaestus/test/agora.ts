@@ -129,6 +129,63 @@ export async function publishVersion(
   return id;
 }
 
+/**
+ * Agora opened a draft of the agent for evaluation
+ * (`agent-version.trial-opened`, the whole draft); `aggregateVersion` is
+ * the agent's version after it.
+ */
+export async function openTrial(
+  app: INestApplicationContext,
+  organizationId: string,
+  agentId: string,
+  fields: VersionFields & { aggregateVersion: number; version?: number },
+): Promise<string> {
+  const id = uuidv7();
+  const { aggregateVersion, ...rest } = fields;
+  const version: AgentVersion = {
+    ...DEFAULT_VERSION,
+    ...rest,
+    id,
+    agentId,
+    organizationId,
+    version: fields.version ?? 2,
+    status: 'draft',
+    createdBy: 'user-1',
+    createdAt: new Date().toISOString(),
+    publishedAt: null,
+  };
+  await deliverAgoraEvent(app, {
+    eventType: 'agent-version.trial-opened',
+    aggregateId: agentId,
+    aggregateVersion,
+    organizationId,
+    payload: {
+      agentId,
+      agentVersionId: id,
+      policySetVersionId: version.policySetVersionId ?? null,
+      version,
+    },
+  });
+  return id;
+}
+
+/** Agora closed a draft's trial (`agent-version.trial-closed`). */
+export async function closeTrial(
+  app: INestApplicationContext,
+  organizationId: string,
+  agentId: string,
+  agentVersionId: string,
+  aggregateVersion: number,
+): Promise<void> {
+  await deliverAgoraEvent(app, {
+    eventType: 'agent-version.trial-closed',
+    aggregateId: agentId,
+    aggregateVersion,
+    organizationId,
+    payload: { agentId, agentVersionId },
+  });
+}
+
 /** An agent with one published version, as Agora would have announced it. */
 export async function publishedAgent(
   app: INestApplicationContext,

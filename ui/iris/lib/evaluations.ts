@@ -19,6 +19,17 @@ export type Fields = Record<string, string | undefined>;
 
 const value = (fields: Fields, name: string) => (fields[name] ?? "").trim();
 
+// --- Agent versions ---
+
+/**
+ * Whether Kriterion can evaluate an agent version: published or deprecated,
+ * or a draft whose trial is open (docs/skill-evolution.md, Trial versions).
+ */
+export const evaluable = (version: {
+  status: string;
+  trial?: { status: "open" | "closed" } | null;
+}) => version.status !== "draft" || version.trial?.status === "open";
+
 // --- Evaluators ---
 
 /** What a first evaluator version's rubric starts from. */

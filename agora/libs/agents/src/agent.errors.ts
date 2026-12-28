@@ -30,6 +30,16 @@ export class InvalidAgentVersionTransitionError extends DomainError {
   }
 }
 
+/** Only a draft is opened for evaluation (a trial). */
+export class AgentVersionNotTrialableError extends DomainError {
+  constructor(versionId: string, status: AgentVersionStatus) {
+    super(
+      `Agent version ${versionId} is ${status}: only a draft is opened for evaluation.`,
+      'AGENT_VERSION_INVALID_TRANSITION',
+    );
+  }
+}
+
 /**
  * Hephaestus refused a version's model, tools or skills
  * (`MODEL_NOT_AVAILABLE`, `TOOL_SERVER_INVALID`, `SKILL_INVALID`): the

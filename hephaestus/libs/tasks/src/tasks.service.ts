@@ -213,6 +213,8 @@ export class TasksService {
       organizationId,
       dto.agentId,
       dto.agentVersionId,
+      // Trial versions are for evaluations: platform services' tasks (Kriterion's).
+      this.access.principal().scopes.includes('platform:read'),
     );
     const reviewAgent = await this.reviewAgentFor(organizationId, dto);
     await this.assertScaffoldable(

@@ -93,6 +93,8 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 | `agent.archived` | `agentId` | Hephaestus (no new tasks), Kairos, Ergon (ends the agent's assignments) |
 | `agent-version.published` | `agentId`, `agentVersionId`, `policySetVersionId` (null until Agora pins one of Themis's), `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new tasks pin it), Pylon (the pin, for model policy), Kairos, Kriterion. Re-sent with `agent-version.deprecated` by `POST /v1/agents/announce` for every published and deprecated version (older ones at version 1, so a copy stores them deprecated; the latest at the agent's version) |
 | `agent-version.deprecated` | `agentId`, `agentVersionId` | Kairos (warn about automations still using it) |
+| `agent-version.trial-opened` | `agentId`, `agentVersionId`, `policySetVersionId`, `version` (the whole draft) | Hephaestus (its copy: Kriterion's evaluation tasks may pin it), Pylon (the pin). A draft opened for evaluation (`../docs/skill-evolution.md`, Trial versions); not replayed by the backfill |
+| `agent-version.trial-closed` | `agentId`, `agentVersionId` | Hephaestus (no new task pins it). Not sent when the draft is published: `agent-version.published` supersedes the trial |
 | `skill.created` | `skillId`, `name`, `createdBy`, `createdAt` (its first version follows) | Hephaestus (its copy of skills) |
 | `skill.archived` | `skillId` | Hephaestus (new versions can't choose it) |
 | `skill-version.published` | `skillId`, `skillVersionId`, `version` (the whole version, its files included: at most 1 MiB) | Hephaestus (its copy: runs read it), Kriterion |

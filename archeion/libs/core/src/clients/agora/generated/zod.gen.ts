@@ -142,6 +142,13 @@ export const zCreateAgentVersionRequest = z.object({
   policySetVersionId: z.uuid().nullish(),
 });
 
+export const zAgentVersionTrial = z.object({
+  status: z.enum(['open', 'closed']),
+  openedBy: z.string(),
+  openedAt: zTimestamp,
+  closedAt: z.iso.datetime().nullable(),
+});
+
 export const zAgentVersionResponse = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
@@ -155,6 +162,7 @@ export const zAgentVersionResponse = z.object({
   skills: z.array(zAgentSkillConfiguration),
   runtime: zAgentRuntimeConfiguration,
   policySetVersionId: z.uuid().nullable(),
+  trial: zAgentVersionTrial.nullable(),
   createdBy: z.string(),
   createdAt: zTimestamp,
   publishedAt: z.iso.datetime().nullable(),
@@ -579,6 +587,28 @@ export const zPublishAgentVersionPath = z.object({
  * Published
  */
 export const zPublishAgentVersionResponse = zAgentVersionResponse;
+
+export const zOpenAgentVersionTrialPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * The version, its trial open
+ */
+export const zOpenAgentVersionTrialResponse = zAgentVersionResponse;
+
+export const zCloseAgentVersionTrialPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * The version, its trial closed
+ */
+export const zCloseAgentVersionTrialResponse = zAgentVersionResponse;
 
 export const zListSkillsPath = z.object({
   organizationId: z.uuid(),

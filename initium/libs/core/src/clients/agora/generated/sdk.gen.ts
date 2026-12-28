@@ -24,6 +24,9 @@ import type {
   ArchiveSkillData,
   ArchiveSkillErrors,
   ArchiveSkillResponses,
+  CloseAgentVersionTrialData,
+  CloseAgentVersionTrialErrors,
+  CloseAgentVersionTrialResponses,
   CreateAgentData,
   CreateAgentErrors,
   CreateAgentResponses,
@@ -78,6 +81,9 @@ import type {
   ListSkillVersionsData,
   ListSkillVersionsErrors,
   ListSkillVersionsResponses,
+  OpenAgentVersionTrialData,
+  OpenAgentVersionTrialErrors,
+  OpenAgentVersionTrialResponses,
   PublishAgentVersionData,
   PublishAgentVersionErrors,
   PublishAgentVersionResponses,
@@ -281,6 +287,56 @@ export const publishAgentVersion = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/publish',
+    ...options,
+  });
+
+/**
+ * Opens a draft for evaluation (`../docs/skill-evolution.md`, Trial
+ * versions): Hephaestus's copy takes it as a trial version, which
+ * only Kriterion's evaluation tasks may run; it's never the agent's
+ * published version and nothing else pins it. Opening an open trial
+ * returns the version unchanged; a closed one opens again. Only a
+ * draft (409 `AGENT_VERSION_INVALID_TRANSITION`) of an active agent
+ * (409 `AGENT_ARCHIVED`). Publishing the draft ends its trial.
+ *
+ */
+export const openAgentVersionTrial = <ThrowOnError extends boolean = false>(
+  options: Options<OpenAgentVersionTrialData, ThrowOnError>,
+): RequestResult<
+  OpenAgentVersionTrialResponses,
+  OpenAgentVersionTrialErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    OpenAgentVersionTrialResponses,
+    OpenAgentVersionTrialErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial',
+    ...options,
+  });
+
+/**
+ * Ends a draft's trial: Hephaestus refuses new tasks naming it (those
+ * already running finish). Idempotent; a version that never had a
+ * trial is returned unchanged.
+ *
+ */
+export const closeAgentVersionTrial = <ThrowOnError extends boolean = false>(
+  options: Options<CloseAgentVersionTrialData, ThrowOnError>,
+): RequestResult<
+  CloseAgentVersionTrialResponses,
+  CloseAgentVersionTrialErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CloseAgentVersionTrialResponses,
+    CloseAgentVersionTrialErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial/close',
     ...options,
   });
 

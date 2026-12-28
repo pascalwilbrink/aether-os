@@ -81,16 +81,18 @@ export class AgentsService {
   }
 
   /**
-   * The version a new task pins: the one named, if the agent has it (the
-   * copy holds only published and deprecated versions, so either may be
-   * pinned: Kriterion evaluates older ones), else `AGENT_VERSION_INVALID`;
-   * without one, the published version (`publishedVersion`). The agent
-   * must exist and be active either way.
+   * The version a new task pins: the one named, if the agent has it
+   * published or deprecated (Kriterion evaluates older ones), or with
+   * `trials` (a platform service's task: Kriterion's evaluations) a draft
+   * whose trial is open (../docs/skill-evolution.md, Trial versions), else
+   * `AGENT_VERSION_INVALID`; without one, the published version
+   * (`publishedVersion`). The agent must exist and be active either way.
    */
   async versionToPin(
     organizationId: string,
     agentId: string,
     versionId?: string | null,
+    trials = false,
   ): Promise<string> {
     if (!versionId) {
       return this.publishedVersion(organizationId, agentId);
@@ -102,7 +104,14 @@ export class AgentsService {
     if (entity.status !== 'active') {
       throw new AgentArchivedError(agentId);
     }
-    if (!(await this.versions.exists(organizationId, agentId, versionId))) {
+    if (
+      !(await this.versions.pinnable(
+        organizationId,
+        agentId,
+        versionId,
+        trials,
+      ))
+    ) {
       throw new AgentVersionInvalidError(agentId, versionId);
     }
     return versionId;
@@ -190,6 +199,35 @@ export class AgentsService {
     );
     if (agent) {
       agent.latestVersionId = event.payload.agentVersionId;
+      await this.save(agent, event);
+    }
+  }
+
+  /**
+   * A draft Agora opened for evaluation: stored as a draft with its trial
+   * open, or closed when a newer event about the agent got there first (a
+   * later close or publish decides).
+   */
+  @OnDomainEvent('agora.agent-version.trial-opened')
+  @Transactional()
+  async onTrialOpened(
+    event: DomainEvent<AgoraEvents.AgentVersionTrialOpened>,
+  ): Promise<void> {
+    const agent = await this.lockForEvent(event);
+    await this.versions.storeTrial(event.payload.version, agent !== null);
+    if (agent) {
+      await this.save(agent, event);
+    }
+  }
+
+  @OnDomainEvent('agora.agent-version.trial-closed')
+  @Transactional()
+  async onTrialClosed(
+    event: DomainEvent<AgoraEvents.AgentVersionTrialClosed>,
+  ): Promise<void> {
+    const agent = await this.lockForEvent(event);
+    if (agent) {
+      await this.versions.closeTrial(event.payload.agentVersionId);
       await this.save(agent, event);
     }
   }

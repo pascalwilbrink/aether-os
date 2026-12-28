@@ -28,6 +28,9 @@ export class AgentVersionMapper {
       skills: dto.skills,
       runtime: dto.runtime,
       policySetVersionId: dto.policySetVersionId ?? null,
+      trialOpenedBy: null,
+      trialOpenedAt: null,
+      trialClosedAt: null,
       createdBy,
       createdAt: now,
       publishedAt: null,
@@ -48,6 +51,15 @@ export class AgentVersionMapper {
       skills: entity.skills,
       runtime: entity.runtime,
       policySetVersionId: entity.policySetVersionId,
+      trial:
+        entity.trialOpenedAt && entity.trialOpenedBy
+          ? {
+              status: entity.trialClosedAt ? 'closed' : 'open',
+              openedBy: entity.trialOpenedBy,
+              openedAt: entity.trialOpenedAt.toISOString(),
+              closedAt: entity.trialClosedAt?.toISOString() ?? null,
+            }
+          : null,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       publishedAt: entity.publishedAt?.toISOString() ?? null,

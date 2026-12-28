@@ -23,6 +23,7 @@ import { routineProblems } from './agent-routine.js';
 import {
   AgentVersionChoiceError,
   AgentVersionConflictError,
+  AgentVersionNotTrialableError,
   InvalidAgentVersionTransitionError,
 } from './agent.errors.js';
 import { AgentsService, type AnnouncedAgent } from './agents.service.js';
@@ -167,6 +168,11 @@ export class AgentVersionsService {
 
     version.status = next;
     version.publishedAt = now;
+    // Published, it's no longer a trial: Hephaestus takes the published
+    // event over its trial copy, so no trial-closed event is needed.
+    if (version.trialOpenedAt && !version.trialClosedAt) {
+      version.trialClosedAt = now;
+    }
     await this.versions.save(version);
 
     // The events Hephaestus keeps its copy from, in this transaction: the
@@ -203,6 +209,83 @@ export class AgentVersionsService {
     }
 
     return response;
+  }
+
+  /**
+   * Opens a draft for evaluation (../docs/skill-evolution.md, Trial
+   * versions): Hephaestus's copy takes the whole version as a trial, which
+   * only Kriterion's evaluation tasks may run. An open trial is returned
+   * unchanged; a closed one opens again. Only drafts of active agents.
+   */
+  @Transactional()
+  async openTrial(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<AgentVersionResponse> {
+    await this.agents.lockForVersionChange(organizationId, agentId);
+    const version = await this.load(agentId, versionId, true);
+    if (version.status !== 'draft') {
+      throw new AgentVersionNotTrialableError(version.id, version.status);
+    }
+    if (version.trialOpenedAt && !version.trialClosedAt) {
+      return this.mapper.toResponse(version);
+    }
+    version.trialOpenedBy = this.access.principal().sub;
+    version.trialOpenedAt = new Date();
+    version.trialClosedAt = null;
+    await this.versions.save(version);
+
+    const response = this.mapper.toResponse(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-opened',
+      aggregateId: agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        agentId,
+      ),
+      organizationId,
+      payload: {
+        agentId,
+        agentVersionId: version.id,
+        policySetVersionId: version.policySetVersionId,
+        version: response,
+      },
+    });
+    return response;
+  }
+
+  /**
+   * Ends a draft's trial: Hephaestus refuses new tasks naming it. Idempotent,
+   * and a version that never had a trial (or was published) is returned as
+   * it is. An archived agent's trial needn't close: Hephaestus runs nothing
+   * of an archived agent.
+   */
+  @Transactional()
+  async closeTrial(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<AgentVersionResponse> {
+    // The agent's row first, as every change to its versions locks it.
+    await this.agents.lockForVersionChange(organizationId, agentId);
+    const version = await this.load(agentId, versionId, true);
+    if (!version.trialOpenedAt || version.trialClosedAt) {
+      return this.mapper.toResponse(version);
+    }
+    version.trialClosedAt = new Date();
+    await this.versions.save(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-closed',
+      aggregateId: agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        agentId,
+      ),
+      organizationId,
+      payload: { agentId, agentVersionId: version.id },
+    });
+    return this.mapper.toResponse(version);
   }
 
   /**

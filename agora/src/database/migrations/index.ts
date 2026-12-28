@@ -4,6 +4,7 @@ import { Councils1795600000000 } from './1795600000000-Councils.js';
 import { PolicyPins1796200000000 } from './1796200000000-PolicyPins.js';
 import { AccessChangesAndInbox1796500000000 } from './1796500000000-AccessChangesAndInbox.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
+import { AgentVersionTrials1802100000000 } from './1802100000000-AgentVersionTrials.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -13,4 +14,5 @@ export const migrations = [
   PolicyPins1796200000000,
   AccessChangesAndInbox1796500000000,
   RateLimitWindows1797000000000,
+  AgentVersionTrials1802100000000,
 ];

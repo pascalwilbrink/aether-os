@@ -171,6 +171,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Opens a draft for evaluation (`../docs/skill-evolution.md`, Trial
+         *     versions): Hephaestus's copy takes it as a trial version, which
+         *     only Kriterion's evaluation tasks may run; it's never the agent's
+         *     published version and nothing else pins it. Opening an open trial
+         *     returns the version unchanged; a closed one opens again. Only a
+         *     draft (409 `AGENT_VERSION_INVALID_TRANSITION`) of an active agent
+         *     (409 `AGENT_ARCHIVED`). Publishing the draft ends its trial.
+         */
+        post: operations["openAgentVersionTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Ends a draft's trial: Hephaestus refuses new tasks naming it (those
+         *     already running finish). Idempotent; a version that never had a
+         *     trial is returned unchanged.
+         */
+        post: operations["closeAgentVersionTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/skills": {
         parameters: {
             query?: never;
@@ -670,10 +724,23 @@ export interface components {
              * @description The agent-scoped policy set version (Themis) it pins; null for none.
              */
             policySetVersionId: string | null;
+            /** @description Its trial (a draft opened for evaluation, `POST …/trial`); null if it never had one. */
+            trial: components["schemas"]["AgentVersionTrial"] | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
             publishedAt: string | null;
+        };
+        AgentVersionTrial: {
+            /**
+             * @description `open`: Kriterion's evaluations may run it; `closed`: no new tasks (closed by hand, or the draft was published).
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            openedBy: string;
+            openedAt: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            closedAt: string | null;
         };
         AgentVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["AgentVersionResponse"][];
@@ -1311,6 +1378,65 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    openAgentVersionTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version, its trial open */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    closeAgentVersionTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version, its trial closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

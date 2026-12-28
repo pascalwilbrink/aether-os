@@ -71,6 +71,96 @@ export interface AgentVersionPublished {
      * The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.
      */
     policySetVersionId?: string | null;
+    /**
+     * Its trial, as `AgentVersionResponse.trial`; null if it never had one. Left out by versions published before trials existed.
+     */
+    trial?: {
+      status: 'open' | 'closed';
+      openedBy: string;
+      openedAt: string;
+      closedAt: string | null;
+    } | null;
+    createdBy: string;
+    createdAt: string;
+    publishedAt: string | null;
+  };
+}
+
+/**
+ * Payload of `agent-version.trial-closed`.
+ */
+export interface AgentVersionTrialClosed {
+  agentId: string;
+  agentVersionId: string;
+}
+
+/**
+ * Payload of `agent-version.trial-opened`.
+ */
+export interface AgentVersionTrialOpened {
+  agentId: string;
+  agentVersionId: string;
+  /**
+   * The agent-scoped policy set version (Themis) it pins, as `version.policySetVersionId`; null for none.
+   */
+  policySetVersionId: string | null;
+  /**
+   * The whole version, as `AgentVersionResponse` in `agora.openapi.yaml` (immutable once created).
+   */
+  version: {
+    id: string;
+    agentId: string;
+    organizationId: string;
+    version: number;
+    status: 'draft' | 'published' | 'deprecated';
+    instructions: string;
+    model: {
+      provider: string;
+      model: string;
+      temperature?: number;
+      maxTokens?: number;
+    };
+    capabilities: string[];
+    tools: {
+      name: string;
+      enabled: boolean;
+      tools?: string[];
+    }[];
+    skills: {
+      name: string;
+      version: string;
+      enabled: boolean;
+    }[];
+    runtime: {
+      provider: string;
+      executionMode: 'standard' | 'coding';
+      sandboxRequired: boolean;
+      networkAccess?: 'none' | 'restricted';
+      engine?: 'mastra' | 'routine';
+      routine?: {
+        routineId: string;
+        ownerUserId: string;
+      };
+      allowedHosts?: string[];
+      maxSteps?: number;
+      vocabulary?: 'none' | 'tools' | 'brief' | 'glossary';
+      sandboxImage?: string;
+      sandboxMemoryMb?: number;
+      sandboxWorkspaceMb?: number;
+    };
+    /**
+     * The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.
+     */
+    policySetVersionId?: string | null;
+    /**
+     * Its trial, as `AgentVersionResponse.trial`; null if it never had one. Left out by versions published before trials existed.
+     */
+    trial?: {
+      status: 'open' | 'closed';
+      openedBy: string;
+      openedAt: string;
+      closedAt: string | null;
+    } | null;
     createdBy: string;
     createdAt: string;
     publishedAt: string | null;
@@ -218,6 +308,8 @@ export interface SkillCreated {
 export interface AgoraEventPayloads {
   'agent-version.deprecated': AgentVersionDeprecated;
   'agent-version.published': AgentVersionPublished;
+  'agent-version.trial-closed': AgentVersionTrialClosed;
+  'agent-version.trial-opened': AgentVersionTrialOpened;
   'agent.archived': AgentArchived;
   'agent.created': AgentCreated;
   'council-version.deprecated': CouncilVersionDeprecated;
@@ -235,6 +327,8 @@ export type AgoraEventType = keyof AgoraEventPayloads;
 export const AGORA_EVENT_TYPES = [
   'agent-version.deprecated',
   'agent-version.published',
+  'agent-version.trial-closed',
+  'agent-version.trial-opened',
   'agent.archived',
   'agent.created',
   'council-version.deprecated',

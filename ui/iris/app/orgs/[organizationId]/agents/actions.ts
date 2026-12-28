@@ -6,8 +6,10 @@ import { redirect } from "next/navigation";
 import { versionFromForm } from "@/lib/agents";
 import {
   archiveAgent,
+  closeAgentVersionTrial,
   createAgent,
   createAgentVersion,
+  openAgentVersionTrial,
   publishAgentVersion,
 } from "@/lib/api/agora";
 import {
@@ -142,6 +144,29 @@ export async function publishVersionAction(
   const session = await requireOrganization(ref.organizationId, agentPath(ref));
   try {
     await publishAgentVersion(
+      session.accessToken,
+      ref.organizationId,
+      ref.agentId,
+      ref.versionId,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return {};
+}
+
+/**
+ * Opens a draft for evaluation (docs/skill-evolution.md, Trial versions),
+ * or closes its trial: only Kriterion's evaluations run a draft, and only
+ * while its trial is open.
+ */
+export async function setTrialAction(
+  ref: AgentRef & { versionId: string; open: boolean },
+): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, agentPath(ref));
+  try {
+    await (ref.open ? openAgentVersionTrial : closeAgentVersionTrial)(
       session.accessToken,
       ref.organizationId,
       ref.agentId,

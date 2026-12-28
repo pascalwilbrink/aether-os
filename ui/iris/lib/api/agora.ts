@@ -84,6 +84,32 @@ export const publishAgentVersion = (
     },
   );
 
+/** Opens a draft for evaluation (docs/skill-evolution.md, Trial versions): Kriterion may run it. */
+export const openAgentVersionTrial = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  versionId: string,
+) =>
+  agora<AgentVersion>(
+    `${agentsOf(organizationId)}/${agentId}/versions/${versionId}/trial`,
+    token,
+    { method: "POST" },
+  );
+
+/** Closes a draft's trial: no new evaluation runs it. */
+export const closeAgentVersionTrial = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  versionId: string,
+) =>
+  agora<AgentVersion>(
+    `${agentsOf(organizationId)}/${agentId}/versions/${versionId}/trial/close`,
+    token,
+    { method: "POST" },
+  );
+
 // --- Skills (Agent Skills folders) agent versions pin ---
 
 const skillsOf = (organizationId: string) =>
@@ -109,8 +135,7 @@ export const createSkill = (
   token: string,
   organizationId: string,
   body: AgoraSchema<"CreateSkillRequest">,
-) =>
-  agora<Skill>(skillsOf(organizationId), token, { method: "POST", body });
+) => agora<Skill>(skillsOf(organizationId), token, { method: "POST", body });
 
 export const archiveSkill = (
   token: string,

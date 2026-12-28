@@ -69,7 +69,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
   - `configurePylonApp`: Krepis's `configureHttpApp` plus the body limit, used in `server.ts` and the tests.
 - **`tenancy`:** `TenancyService` asks Polis, with Pylon's own token, before writes: setting keys and budgets. Model calls don't ask it.
 - **`agents`:** Pylon's copy of Agora's agents, from `agora.events`.
-  - It consumes `agent.created`, `agent.archived` and `agent-version.published` (`AGORA_SUBSCRIPTIONS` in `app.module.ts`; queue `pylon.agora-events`).
+  - It consumes `agent.created`, `agent.archived`, `agent-version.published` and `agent-version.trial-opened` (a draft opened for evaluation, its pin kept the same way, so model policy applies it to the evaluation's calls; `../docs/skill-evolution.md`, Trial versions) (`AGORA_SUBSCRIPTIONS` in `app.module.ts`; queue `pylon.agora-events`).
   - Versions keep only their pin (`agent_versions`: agent, organization, `policySetVersionId`; inserted once, migration `AgentVersionPins`); `AgentsService.pinOf` gives model policy the pin, and says when Pylon hasn't seen the version (one published before Pylon kept them: checked without its pin, until Agora's backfill, `POST /v1/agents/announce`, sends it again).
   - Changes are version-guarded like Hephaestus's copy. An event about an agent Pylon hasn't seen is retried.
   - `AgentsService.assertExists` scopes agents' keys and budgets.
