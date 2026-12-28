@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ArrayContains, In, IsNull, Not, type Repository } from 'typeorm';
 
@@ -257,11 +261,17 @@ export class TasksService {
       repositoryLinkId ??= parent.repositoryLinkId;
       repositoryBaseCommit = parent.repositoryBaseCommit;
     }
+    if (dto.onBehalfOf && this.access.principal().subType !== 'service') {
+      throw new ForbiddenException(
+        'Only platform services ask for a task on behalf of someone (onBehalfOf)',
+      );
+    }
     await this.assertRoutineOwner(
       organizationId,
       dto.agentId,
       agentVersionId,
       topLevelTaskId,
+      dto.onBehalfOf ?? null,
     );
     const criteria = [
       ...(template?.acceptanceCriteria ?? []),
@@ -520,22 +530,30 @@ export class TasksService {
     agentId: string,
     agentVersionId: string,
     topLevelTaskId: string | null,
+    onBehalfOf: string | null,
   ): Promise<void> {
     const routine = await this.agents.routineOf(
       organizationId,
       agentId,
       agentVersionId,
     );
-    if (!routine || this.access.principal().sub === routine.ownerUserId) {
+    const owner = routine?.ownerUserId;
+    // Its owner's work: asked for by them, by a platform service on their
+    // behalf (an automation they made), or under such a task.
+    if (
+      !routine ||
+      this.access.principal().sub === owner ||
+      onBehalfOf === owner
+    ) {
       return;
     }
     const top = topLevelTaskId
       ? await this.tasks.findOne({
           where: { organizationId, id: topLevelTaskId },
-          select: { id: true, requestedBy: true },
+          select: { id: true, requestedBy: true, onBehalfOf: true },
         })
       : null;
-    if (top?.requestedBy !== routine.ownerUserId) {
+    if (top?.requestedBy !== owner && top?.onBehalfOf !== owner) {
       throw new AgentRoutineNotOwnerError(agentId);
     }
   }

@@ -11,6 +11,11 @@ export type AgentVersionChoices = Pick<
   Partial<Pick<ApiTypes.CreateAgentVersionRequest, 'runtime'>> & {
     /** The agent the version is for (model policy sees it). */
     agentId?: string;
+    /**
+     * A routine version (../../docs/routines.md): its model isn't used, so
+     * only its pin and its checks' sandbox are asked about.
+     */
+    routine?: boolean;
   };
 
 /**

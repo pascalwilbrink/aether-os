@@ -110,6 +110,7 @@ export class TemplatedTasksService {
         ],
         untrustedInputs: request.untrustedInputs,
         evidence: request.evidence,
+        onBehalfOf: request.onBehalfOf,
         agentId: effective.agentId,
         serviceAccountId: request.serviceAccountId,
         parentTaskId: request.parentTaskId,

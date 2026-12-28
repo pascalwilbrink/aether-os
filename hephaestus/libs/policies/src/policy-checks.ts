@@ -29,6 +29,11 @@ export interface PolicyRun {
   executionId?: string;
   /** In a council session, who speaks: the facilitator or a member. */
   speaker?: 'agent' | 'facilitator' | 'member';
+  /**
+   * What runs the agent (the version's `runtime.engine`): Mastra, or its
+   * owner's Claude Code routine (../docs/routines.md). `mastra` when left out.
+   */
+  engine?: 'mastra' | 'routine';
 }
 
 /**

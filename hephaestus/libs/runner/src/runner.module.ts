@@ -180,6 +180,7 @@ import {
         RoutineApi,
         RepositoryTokens,
         GitHubBranches,
+        PolicyChecks,
       ],
       useFactory: (
         config: ConfigService<Env, true>,
@@ -188,6 +189,7 @@ import {
         api: RoutineApi,
         repositoryTokens: RepositoryTokens,
         branches: GitHubBranches,
+        policies: PolicyChecks,
       ) =>
         new RoutineAgentRuntime(
           runs,
@@ -195,6 +197,7 @@ import {
           api,
           repositoryTokens,
           branches,
+          policies,
           {
             callbackUrl:
               config.get('ROUTINES_CALLBACK_URL', { infer: true }) ?? null,

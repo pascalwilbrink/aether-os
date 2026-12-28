@@ -342,7 +342,66 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
       ...(run.topLevelTaskId ? { top_level_task_id: run.topLevelTaskId } : {}),
       ...(run.executionId ? { execution_id: run.executionId } : {}),
       ...(run.speaker ? { speaker: run.speaker } : {}),
+      runtime_engine: run.engine ?? 'mastra',
     };
+  }
+
+  /**
+   * A run that isn't Mastra's (a Claude Code routine, ../docs/routines.md):
+   * the text sent to it, checked at the **input** point as one `user`
+   * message. Returns the text to send, as `redact` and `transform` left it;
+   * any other change can't be carried over and denies.
+   */
+  async checkSent(text: string): Promise<string> {
+    const metadata = this.metadata(0);
+    const context: InputContext = {
+      messages: [{ role: 'user', content: text }],
+      metadata,
+    };
+    const checked = await this.engine.evaluateInput(context);
+    if (checked === context) return text;
+    const [message, ...rest] = checked.messages;
+    if (
+      rest.length > 0 ||
+      message?.role !== 'user' ||
+      typeof message.content !== 'string' ||
+      !isDeepStrictEqual(checked.metadata, metadata)
+    ) {
+      throw new PolicyDenialError({
+        interception_point: 'input',
+        reason:
+          "The policies would change the routine's payload in a way Hephaestus can't carry over (only its text can change).",
+        halt: true,
+      });
+    }
+    return message.content;
+  }
+
+  /**
+   * What a run that isn't Mastra's reported (its summary, then each
+   * artifact's content), each checked at the **output** point. It came back
+   * already, so it can't be changed: `redact` and `transform` deny.
+   */
+  async checkReceived(
+    texts: { content: string; artifact?: { title: string; kind: string } }[],
+  ): Promise<void> {
+    for (const { content, artifact } of texts) {
+      if (!content) continue;
+      const context = {
+        response: { role: 'assistant' as const, content },
+        metadata: this.metadata(0),
+        ...(artifact ? { artifact } : {}),
+      };
+      const checked = await this.engine.evaluateOutput(context);
+      if (checked !== context && !isDeepStrictEqual(checked, context)) {
+        throw new PolicyDenialError({
+          interception_point: 'output',
+          reason:
+            "The policies would change what the routine reported, which Hephaestus can't do (it's on the branch and in its artifacts already).",
+          halt: true,
+        });
+      }
+    }
   }
 }
 

@@ -44,6 +44,7 @@ APS's `agent_id`, `session_id` (a task's execution, or the session) and `timesta
 | `policy_set_version_id` | The policy set version the agent version pins (an agent-scoped set's, Agora's `policySetVersionId`); null for none |
 | `task_id`, `top_level_task_id`, `execution_id` | Tasks only |
 | `speaker` | Sessions only: `agent`, `facilitator` or `member` |
+| `runtime_engine` | `mastra`, or `routine` for a person's Claude Code routine (`docs/routines.md`): its **input** is the text Hephaestus sends the routine (one `user` message; a `redact` or `transform` of it is sent instead), its **output** the routine's report (its summary, then each artifact; any change denies). Tool calls inside the routine's session are Claude Code's and never seen. A policy can deny routine agents outright on `runtime_engine == "routine"`. |
 | `step` | The model call within the run (0-based) |
 
 ## Where the policies come from

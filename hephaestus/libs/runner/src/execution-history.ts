@@ -11,6 +11,7 @@ import type { ExecutionResponse } from './dto/execution.response.js';
 import type { ListExecutionsQuery } from './dto/list-executions.query.js';
 import { ExecutionEntity } from './execution.entity.js';
 import { ExecutionMapper } from './execution.mapper.js';
+import { RoutineRunsService } from './routine-runs.service.js';
 
 /**
  * A task's executions as people read them (`GET …/executions`): each with
@@ -26,6 +27,7 @@ export class ExecutionHistory {
     private readonly tasks: TasksService,
     private readonly pylon: Pylon,
     private readonly workspaces: WorkspacesService,
+    private readonly routineRuns: RoutineRunsService,
   ) {}
 
   /** An execution's status; 404 when it isn't one of this task's. */
@@ -60,15 +62,17 @@ export class ExecutionHistory {
       page,
     );
     const ids = entities.items.map((entity) => entity.id);
-    const [usage, sandboxes] = await Promise.all([
+    const [usage, sandboxes, routineRuns] = await Promise.all([
       this.pylon.usageOf(organizationId, ids),
       this.workspaces.sandboxesOf(organizationId, ids),
+      this.routineRuns.ofExecutions(ids),
     ]);
     return mapPage(entities, (entity) =>
       this.mapper.toResponse(
         entity,
         usage.get(entity.id),
         sandboxes.get(entity.id) ?? null,
+        routineRuns.get(entity.id) ?? [],
       ),
     );
   }

@@ -15,8 +15,10 @@ import { RUNNER_OPTIONS, type RunnerOptions } from './runner.options.js';
 import {
   SandboxProvisioner,
   type Sandbox,
+  type SandboxPurpose,
   type SandboxRelease,
 } from './sandbox-provisioner.js';
+import { RunnerFailure } from './runner.errors.js';
 import type { AgentInputFile, ArtifactSink } from './agent-runtime.js';
 import type { CurationTools } from './skill-curation.js';
 import { TaskInputs } from './task-inputs.js';
@@ -92,7 +94,7 @@ export class ExecutionPreparer {
     executionId: string,
     agentVersion: AgentVersion,
     signal: AbortSignal,
-    purpose?: 'review',
+    purpose?: SandboxPurpose,
   ): Promise<Sandbox | null> {
     return this.provisioner.provision({
       task,
@@ -204,5 +206,67 @@ export class ExecutionPreparer {
 
   cleanup(checkout: Checkout): Promise<void> {
     return this.repositories.cleanup(checkout);
+  }
+
+  /**
+   * Where a routine's `command` checks run (../docs/routines.md): a sandbox
+   * of the execution's own (`checks`), on the version's sandbox settings,
+   * with the task's repository checked out at the branch's head, which
+   * holds what the routine pushed. `releaseChecks` removes both.
+   */
+  async checksSandbox(
+    task: TaskResponse,
+    executionId: string,
+    agentVersion: AgentVersion,
+    token: string,
+    signal: AbortSignal,
+  ): Promise<{ sandbox: Sandbox; checkout: Checkout | null }> {
+    const sandbox = await this.sandbox(
+      task,
+      executionId,
+      {
+        ...agentVersion,
+        runtime: {
+          ...agentVersion.runtime,
+          engine: 'mastra',
+          sandboxRequired: true,
+        },
+      },
+      signal,
+      'checks',
+    );
+    if (!sandbox) {
+      throw new RunnerFailure(
+        "A routine's command checks run in a sandbox of Hephaestus's, and Hephaestus has none (SANDBOX_DRIVER)",
+        'infrastructure',
+        false,
+      );
+    }
+    try {
+      return {
+        sandbox,
+        checkout: await this.repositories.checkout(task, token, sandbox),
+      };
+    } catch (error) {
+      await this.releaseChecks(task, executionId, sandbox, null);
+      throw error;
+    }
+  }
+
+  async releaseChecks(
+    task: TaskResponse,
+    executionId: string,
+    sandbox: Sandbox,
+    checkout: Checkout | null,
+  ): Promise<void> {
+    if (checkout) {
+      await this.repositories.cleanup(checkout);
+    }
+    await this.provisioner.destroy({
+      organizationId: task.organizationId,
+      executionId,
+      reference: sandbox.reference,
+      purpose: 'checks',
+    });
   }
 }

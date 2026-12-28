@@ -374,6 +374,42 @@ describe('Agents (e2e)', () => {
       .expect(400);
   });
 
+  it('checks a routine version without its model: its pin and its checks sandbox', async () => {
+    const id = await createAgent();
+    const pin = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
+    hephaestus.pinnable.add(pin);
+    const routineBody = {
+      ...versionBody,
+      // Not in the fake's catalogue: a routine's model is its own.
+      model: { provider: 'anthropic', model: 'unlisted' },
+      policySetVersionId: pin,
+      runtime: {
+        ...versionBody.runtime,
+        engine: 'routine',
+        routine: { routineId: 'trig_abc', ownerUserId: 'user-1' },
+        sandboxImage: 'sandbox-php:1',
+      },
+    };
+
+    const refused = await owner
+      .post(`${base}/${id}/versions`)
+      .send(routineBody)
+      .expect(409);
+    expect(refused.body.code).toBe('AGENT_RUNTIME_INVALID');
+    expect(hephaestus.checked.at(-1)?.choices).toMatchObject({ routine: true });
+
+    hephaestus.sandboxImages.add('sandbox-php:1');
+    const created = await owner
+      .post(`${base}/${id}/versions`)
+      .send(routineBody)
+      .expect(201);
+    expect(created.body.policySetVersionId).toBe(pin);
+    expect(created.body.runtime).toMatchObject({
+      engine: 'routine',
+      sandboxImage: 'sandbox-php:1',
+    });
+  });
+
   it('pins a policy set version Themis allows, and publishes the pin', async () => {
     const id = await createAgent();
     const versions = `${base}/${id}/versions`;

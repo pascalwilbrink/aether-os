@@ -263,9 +263,11 @@ export class TaskRunner
         this.preparer.agentVersion(task),
         signal,
       );
+      // A routine's command checks get a sandbox of their own (runAndVerify).
       if (
         task.acceptanceCriteria.some(({ check }) => check.type === 'command') &&
-        !agentVersion.runtime.sandboxRequired
+        !agentVersion.runtime.sandboxRequired &&
+        agentVersion.runtime.engine !== 'routine'
       ) {
         throw new RunnerFailure(
           "Command checks run in the task's sandbox, and its agent version runs without one (runtime.sandboxRequired)",
@@ -453,27 +455,66 @@ export class TaskRunner
         this.executions.artifactsToVerify(task.id, executionId),
         signal,
       );
-      const results = await this.untilStopped(
-        this.verifier.verify({
-          criteria: task.acceptanceCriteria,
-          deliverables: task.deliverables,
-          artifacts,
-          sandbox,
-          repository: checkout && {
-            path: checkout.path,
-            baseSha: checkout.baseSha,
-          },
-          judging: {
-            token: input.token,
-            organizationId: task.organizationId,
-            projectId: task.projectId,
-            executionId,
-            round,
-            signal,
-          },
-        }),
-        signal,
-      );
+      // A routine works in Anthropic's cloud: its command checks run in a
+      // sandbox of ours, on what it pushed (docs/routines.md).
+      const checks =
+        input.agentVersion.runtime.engine === 'routine' &&
+        task.acceptanceCriteria.some(({ check }) => check.type === 'command')
+          ? await this.untilStopped(
+              this.preparer.checksSandbox(
+                task,
+                executionId,
+                input.agentVersion,
+                input.token,
+                signal,
+              ),
+              signal,
+            )
+          : null;
+      if (checks) {
+        activity.log(
+          checks.checkout
+            ? `Sandbox ready for the routine's checks, on ${checks.checkout.branch} at ${checks.checkout.baseSha.slice(0, 12)}`
+            : "Sandbox ready for the routine's checks",
+        );
+      }
+      const checkedIn = checks?.checkout ?? checkout;
+      let results: ApiTypes.CriterionResult[];
+      try {
+        results = await this.untilStopped(
+          this.verifier.verify({
+            criteria: task.acceptanceCriteria,
+            deliverables: task.deliverables,
+            artifacts,
+            sandbox: checks?.sandbox ?? sandbox,
+            repository: checkedIn && {
+              path: checkedIn.path,
+              baseSha: checkedIn.baseSha,
+            },
+            pushed: result.pushed ?? null,
+            judging: {
+              token: input.token,
+              organizationId: task.organizationId,
+              projectId: task.projectId,
+              executionId,
+              round,
+              signal,
+            },
+          }),
+          signal,
+        );
+      } finally {
+        if (checks) {
+          await this.preparer
+            .releaseChecks(task, executionId, checks.sandbox, checks.checkout)
+            .catch((error: unknown) =>
+              // The execution's own end destroys what's left.
+              this.logger.warn(
+                `Destroying the checks' sandbox failed: ${String(error)}`,
+              ),
+            );
+        }
+      }
       const failed = results.filter((r) => r.outcome === 'failed');
       activity.log(
         results.length === 0
@@ -678,7 +719,10 @@ export class TaskRunner
     if (checkout.replay) {
       // A replay's commits stay here: the diff is its outcome.
       if (collected.commits && collected.headSha) {
-        const changes = await this.preparer.changes(checkout, collected.headSha);
+        const changes = await this.preparer.changes(
+          checkout,
+          collected.headSha,
+        );
         input.activity?.log(
           `Kept ${collected.commits} commit${collected.commits === 1 ? '' : 's'} as Changes (a replay pushes nothing)`,
         );

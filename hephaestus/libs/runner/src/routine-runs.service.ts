@@ -50,6 +50,41 @@ export class RoutineRunsService {
     private readonly runs: Repository<RoutineRunEntity>,
   ) {}
 
+  /** The executions' runs, oldest first, for the executions list. */
+  async ofExecutions(
+    executionIds: string[],
+  ): Promise<Map<string, ApiTypes.ExecutionRoutineRun[]>> {
+    const runs = new Map<string, ApiTypes.ExecutionRoutineRun[]>();
+    if (executionIds.length === 0) {
+      return runs;
+    }
+    const rows = await this.runs.find({
+      where: { executionId: In(executionIds) },
+      select: {
+        id: true,
+        executionId: true,
+        round: true,
+        status: true,
+        sessionUrl: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      order: { executionId: 'ASC', round: 'ASC' },
+    });
+    for (const row of rows) {
+      const list = runs.get(row.executionId) ?? [];
+      list.push({
+        round: row.round,
+        status: row.status,
+        sessionUrl: row.sessionUrl,
+        startedAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      });
+      runs.set(row.executionId, list);
+    }
+    return runs;
+  }
+
   /** Records the execution's next run, before it's started. */
   @Transactional()
   async begin(run: {

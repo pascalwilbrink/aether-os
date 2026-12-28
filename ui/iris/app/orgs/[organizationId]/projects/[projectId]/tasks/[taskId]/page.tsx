@@ -38,6 +38,7 @@ import {
   decidedWith,
   toDecide,
   blockedHosts,
+  routineSession,
   failureLabel,
   formatCost,
   formatCount,
@@ -103,6 +104,7 @@ async function TaskView({
     : null;
   const actions = taskActions(task);
   const refused = blockedHosts(executions.items);
+  const routine = routineSession(executions.items);
   const viewers = config.traceViewers;
   const ref = { organizationId, projectId, taskId };
   const groups = artifactsByExecution(executions.items, artifacts.items);
@@ -152,6 +154,29 @@ async function TaskView({
         {task.failureReason ? (
           <p className="text-sm text-red-700 dark:text-red-300">
             {failureLabel(task.failureReason)}
+          </p>
+        ) : null}
+        {routine ? (
+          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+            Runs in Claude Code, on its owner&apos;s routine
+            {routine.sessionUrl ? (
+              <>
+                {": "}
+                <a
+                  href={routine.sessionUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  open the session
+                </a>{" "}
+                (execution {routine.executionNumber}, run {routine.round}; only
+                its owner can open it)
+              </>
+            ) : null}
+            . Its work counts against the owner&apos;s Claude subscription, not
+            Aether-os&apos;s budgets, so the cost below shows only the
+            checks&apos; and reviews&apos; model calls.
           </p>
         ) : null}
         {task.status === "paused" && task.pausedFor ? (

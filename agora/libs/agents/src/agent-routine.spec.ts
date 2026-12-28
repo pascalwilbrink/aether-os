@@ -75,6 +75,24 @@ describe('routineProblems', () => {
       },
       owner,
     );
-    expect(problems).toHaveLength(5);
+    // Its pin isn't one: APS checks what's sent and reported.
+    expect(problems).toHaveLength(4);
+  });
+
+  it('takes a policy pin and sandbox settings for its checks', () => {
+    expect(
+      routineProblems(
+        {
+          ...routineVersion,
+          policySetVersionId: '0190a000-0000-7000-8000-000000000001',
+          runtime: {
+            ...routineVersion.runtime,
+            sandboxImage: 'node:22-slim',
+            networkAccess: 'restricted',
+          },
+        },
+        owner,
+      ),
+    ).toEqual([]);
   });
 });
