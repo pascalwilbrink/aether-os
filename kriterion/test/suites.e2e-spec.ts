@@ -163,8 +163,18 @@ describe('Suites (e2e)', () => {
     const suiteId = (
       await admin.post(base).send({ name: 'From work' }).expect(201)
     ).body.id as string;
-    const [used, again, running, files, manualOnly, excluded, other] =
-      Array.from({ length: 7 }, () => uuidv7());
+    const [used, again, running, files, manualOnly, excluded, other, replayed] =
+      Array.from({ length: 8 }, () => uuidv7());
+    const replayProject = uuidv7();
+    const linkId = uuidv7();
+    const fileId = uuidv7();
+    briefs.finished(organizationId, replayed, {
+      projectId: replayProject,
+      replay: {
+        repository: { linkId, baseCommit: 'd'.repeat(40) },
+        inputFiles: [{ fileId }],
+      },
+    });
     briefs.finished(organizationId, used, {
       expectedOutcome: 'It works',
       requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
@@ -209,11 +219,14 @@ describe('Suites (e2e)', () => {
     const made = await admin
       .post(`${base}/${suiteId}/versions/from-tasks`)
       .send({
-        taskIds: [used, running, files, manualOnly, excluded, other],
+        taskIds: [used, running, files, manualOnly, excluded, other, replayed],
         exclude: [excluded],
       })
       .expect(201);
-    expect(made.body.used).toEqual([{ taskId: used, caseKey: `task-${used}` }]);
+    expect(made.body.used).toEqual([
+      { taskId: used, caseKey: `task-${used}` },
+      { taskId: replayed, caseKey: `task-${replayed}` },
+    ]);
     expect(made.body.skipped).toEqual([
       { taskId: running, reason: 'unfinished' },
       { taskId: files, reason: 'input_files' },
@@ -241,6 +254,14 @@ describe('Suites (e2e)', () => {
         ],
         sourceTaskId: used,
       },
+      expect.objectContaining({
+        key: `task-${replayed}`,
+        sourceTaskId: replayed,
+        // Its repository at the commit it started from, and its files.
+        projectId: replayProject,
+        repository: { linkId, baseCommit: 'd'.repeat(40) },
+        inputFiles: [{ fileId }],
+      }),
     ]);
 
     // Kept cases, one task's case made again, an excluded task's dropped.
@@ -250,14 +271,14 @@ describe('Suites (e2e)', () => {
       .expect(201);
     expect(
       next.body.version.cases.map((item: { key: string }) => item.key),
-    ).toEqual([`task-${used}`, `task-${again}`]);
+    ).toEqual([`task-${used}`, `task-${replayed}`, `task-${again}`]);
     const dropped = await admin
       .post(`${base}/${suiteId}/versions/from-tasks`)
       .send({ taskIds: [again], keepCases: true, exclude: [used] })
       .expect(201);
     expect(
       dropped.body.version.cases.map((item: { key: string }) => item.key),
-    ).toEqual([`task-${again}`]);
+    ).toEqual([`task-${replayed}`, `task-${again}`]);
 
     const none = await admin
       .post(`${base}/${suiteId}/versions/from-tasks`)

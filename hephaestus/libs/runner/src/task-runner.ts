@@ -675,6 +675,31 @@ export class TaskRunner
       ...collected,
       pushedSha: null as string | null,
     };
+    if (checkout.replay) {
+      // A replay's commits stay here: the diff is its outcome.
+      if (collected.commits && collected.headSha) {
+        const changes = await this.preparer.changes(
+          checkout,
+          collected.headSha,
+        );
+        input.activity?.log(
+          `Kept ${collected.commits} commit${collected.commits === 1 ? '' : 's'} as Changes (a replay pushes nothing)`,
+        );
+        await this.executions.recordPullRequest(source, {
+          kind: 'text',
+          format: 'plain',
+          title: 'Changes',
+          primary: true,
+          content: changes,
+          metadata: {
+            baseCommit: checkout.baseSha,
+            headSha: collected.headSha,
+          },
+        });
+      }
+      await this.executions.recordRepository(source.executionId, repository);
+      return;
+    }
     if (collected.commits && collected.headSha) {
       repository.pushedSha = await this.untilStopped(
         this.preparer.push(checkout, task, input.token, collected.headSha),

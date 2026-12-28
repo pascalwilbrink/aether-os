@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   ServiceUnavailableException,
   type INestApplication,
 } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+
+import { TasksService } from '@hephaestus/tasks';
 
 import { createApp, MISSING_ID } from './app.js';
 import { asMember, type Client } from './auth.js';
@@ -332,6 +336,7 @@ describe('Tasks (e2e)', () => {
           source: 'task',
         },
       ],
+      replay: { repository: null, inputFiles: [] },
       needs: ['untrusted_inputs'],
     });
     await owner.get(path).expect(403);
@@ -340,6 +345,61 @@ describe('Tasks (e2e)', () => {
       .get(`/v1/organizations/${other}/tasks/${created.body.id}/brief`)
       .set('authorization', `Bearer ${kriterion}`)
       .expect(404);
+  });
+
+  it('gives what a replay needs: the commit its first checkout started from and its input files', async () => {
+    const linkId = randomUUID();
+    const fileId = randomUUID();
+    const created = await create(owner, {
+      repository: { linkId },
+      inputFiles: [{ fileId }],
+    }).expect(201);
+    const path = `/v1/organizations/${orgId}/tasks/${created.body.id}/brief`;
+    const kriterion = await tokens.service('kriterion', ['platform:read']);
+    const read = () =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('authorization', `Bearer ${kriterion}`)
+        .expect(200);
+
+    // Before it ran, nothing says where it started.
+    expect((await read()).body).toMatchObject({
+      replay: { repository: null, inputFiles: [{ fileId }] },
+      needs: ['repository'],
+    });
+
+    const sha = 'a'.repeat(40);
+    await app.get(TasksService).recordStartCommit(created.body.id, sha);
+    await app
+      .get(TasksService)
+      .recordStartCommit(created.body.id, 'b'.repeat(40));
+    expect((await read()).body).toMatchObject({
+      replay: {
+        repository: { linkId, baseCommit: sha },
+        inputFiles: [{ fileId }],
+      },
+      needs: [],
+    });
+
+    // The replay: a task from that commit, its subtasks at it too.
+    const replay = await create(owner, {
+      repository: { linkId, baseCommit: sha },
+    }).expect(201);
+    expect(replay.body.repository).toEqual({ linkId, baseCommit: sha });
+    const subtask = await create(owner, {
+      parentTaskId: replay.body.id,
+    }).expect(201);
+    expect(subtask.body.repository).toEqual({ linkId, baseCommit: sha });
+    const own = await create(owner, {
+      parentTaskId: replay.body.id,
+      repository: { linkId, baseCommit: sha },
+    }).expect(409);
+    expect(own.body.code).toBe('TASK_FIELDS_INVALID');
+    const elsewhere = await create(owner, {
+      parentTaskId: replay.body.id,
+      repository: { linkId: randomUUID() },
+    }).expect(409);
+    expect(elsewhere.body.code).toBe('TASK_FIELDS_INVALID');
   });
 
   it("refuses a brief that doesn't hold together", async () => {

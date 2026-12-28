@@ -23,6 +23,8 @@ const BUNDLE_IN = '/tmp/aether-in.bundle';
 /** In Hephaestus's clone: the commit a reviewing agent looks at. */
 const REVIEW_REF = 'refs/aether/review';
 const BUNDLE_OUT = '/tmp/aether-out.bundle';
+/** A replay's `Changes` artifact: the diff, at most this much. */
+const CHANGES_MAX_BYTES = 200 * 1024;
 /** Pushes that lose a race to a sibling are tried this often. */
 const PUSH_ATTEMPTS = 3;
 
@@ -58,6 +60,11 @@ export interface Checkout {
   committer: { name: string; email: string };
   /** What the agent's commits build on; the branch's head after a conflict. */
   baseSha: string;
+  /**
+   * A replay (`TaskRepository.baseCommit`): started from that commit, and
+   * nothing is pushed.
+   */
+  replay: boolean;
   path: string;
   /** Hephaestus's own clone, where the commits come back to. */
   hostDirectory: string;
@@ -121,22 +128,42 @@ export class RepositoryCheckouts {
     const hostRoot = await mkdtemp(join(tmpdir(), 'aether-repo-'));
     const hostDirectory = join(hostRoot, 'repo');
     try {
-      const startedFrom = (await this.git.hasBranch(
-        credentials.cloneUrl,
-        branch,
-        auth,
-      ))
-        ? branch
-        : credentials.defaultBranch;
+      const replayOf = task.repository.baseCommit ?? null;
+      const startedFrom =
+        !replayOf &&
+        (await this.git.hasBranch(credentials.cloneUrl, branch, auth))
+          ? branch
+          : credentials.defaultBranch;
       await this.git.clone(
         credentials.cloneUrl,
         startedFrom,
         hostDirectory,
         auth,
       );
+      if (replayOf) {
+        try {
+          await this.git.checkoutCommit(
+            hostDirectory,
+            credentials.cloneUrl,
+            replayOf,
+            auth,
+          );
+        } catch (error) {
+          if (!(error instanceof GitError)) throw error;
+          throw new RunnerFailure(
+            `The replay's commit ${replayOf.slice(0, 12)} isn't in ${credentials.fullName}: ${error.message}`,
+            'infrastructure',
+            false,
+          );
+        }
+      }
       const baseSha = await this.git.revParse(hostDirectory, 'HEAD');
       const bundle = join(hostRoot, 'in.bundle');
-      await this.git.bundle(hostDirectory, bundle, ['HEAD', startedFrom]);
+      await this.git.bundle(
+        hostDirectory,
+        bundle,
+        replayOf ? ['HEAD'] : ['HEAD', startedFrom],
+      );
 
       await this.sandboxStep(
         exec,
@@ -184,10 +211,11 @@ export class RepositoryCheckouts {
         linkId: task.repository.linkId,
         fullName: credentials.fullName,
         branch,
-        startedFrom,
+        startedFrom: replayOf ?? startedFrom,
         baseBranch: credentials.defaultBranch,
         committer: credentials.committer,
         baseSha,
+        replay: replayOf !== null,
         path: REPOSITORY_PATH,
         hostDirectory,
       };
@@ -287,6 +315,23 @@ export class RepositoryCheckouts {
       );
     }
     return { headSha, commits, uncommittedChanges };
+  }
+
+  /**
+   * A replay's commits, which are never pushed, as its outcome: the diff
+   * from where it started (`--stat`, then the patch), cut at 200 KiB, under
+   * an artifact's 256 KiB.
+   */
+  async changes(checkout: Checkout, headSha: string): Promise<string> {
+    const { text, truncated } = await this.git.diff(
+      checkout.hostDirectory,
+      checkout.baseSha,
+      headSha,
+      CHANGES_MAX_BYTES,
+    );
+    return truncated
+      ? `${text}\n\n[The diff is cut here: it's over ${CHANGES_MAX_BYTES / 1024} KiB.]`
+      : text;
   }
 
   /**

@@ -159,7 +159,7 @@ describe('TaskScaffolds', () => {
     writeFileSync(join(root, 'repo', '.gitignore'), 'storage/\n');
     git('add', '.');
     git('commit', '-q', '-m', 'Initial');
-    return { path: '/workspace/repo' } as Checkout;
+    return { path: '/workspace/repo', replay: false } as Checkout;
   }
 
   it('writes files where they go without a repository', async () => {

@@ -11,7 +11,9 @@ export const caseKeyFor = (taskId: string) => `task-${taskId}`;
 /**
  * A suite case from a finished task's brief (../docs/skill-evolution.md,
  * Suite from tasks), or why it can't be one: still running, or it needed
- * what a case can't carry (the first of `needs`), or nothing is left to
+ * what a case can't carry (the first of `needs`; its repository at the
+ * commit it started from and its input files are carried, `replay`), or
+ * nothing is left to
  * check once `manual` checks (nobody reviews an evaluation's tasks) and the
  * criteria a deliverable implies (Hephaestus adds them again) are left out.
  */
@@ -45,6 +47,24 @@ export function caseFromBrief(
       deliverables: brief.deliverables as Record<string, unknown>[],
       acceptanceCriteria: criteria,
       sourceTaskId: brief.taskId,
+      // A replay of the task: its repository at the commit it started from,
+      // and its input files, in its project.
+      ...(brief.replay.repository || brief.replay.inputFiles.length > 0
+        ? {
+            projectId: brief.projectId,
+            ...(brief.replay.repository?.baseCommit
+              ? {
+                  repository: {
+                    linkId: brief.replay.repository.linkId,
+                    baseCommit: brief.replay.repository.baseCommit,
+                  },
+                }
+              : {}),
+            ...(brief.replay.inputFiles.length > 0
+              ? { inputFiles: brief.replay.inputFiles }
+              : {}),
+          }
+        : {}),
     },
   };
 }

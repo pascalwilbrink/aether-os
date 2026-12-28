@@ -223,6 +223,7 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
     options: {
       sandboxRequired?: boolean;
       repository?: boolean;
+      baseCommit?: string;
       parentTaskId?: string;
       review?: string[];
       reviewAgentId?: string;
@@ -260,7 +261,14 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
           },
           acceptanceCriteria: options.acceptanceCriteria,
           repository:
-            options.repository === false ? undefined : { linkId: LINK },
+            options.repository === false
+              ? undefined
+              : {
+                  linkId: LINK,
+                  ...(options.baseCommit
+                    ? { baseCommit: options.baseCommit }
+                    : {}),
+                },
         },
         `key-${++key}`,
       )
@@ -554,6 +562,80 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
     await expect(task(created.id)).resolves.toMatchObject({
       primaryArtifactId: pullRequest!.id,
     });
+  });
+
+  it('replays a task from its commit, keeps the diff, and pushes nothing', async () => {
+    // "GitHub" moved on since; the commit to replay is only on a feature branch.
+    const seed = join(root, 'seed');
+    git(seed, 'checkout', '--quiet', '-b', 'feature');
+    writeFileSync(join(seed, 'app.txt'), 'v1\n');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '--quiet', '-m', 'An app');
+    git(seed, 'push', '--quiet', 'origin', 'feature');
+    const replayOf = git(seed, 'rev-parse', 'HEAD');
+    git(seed, 'checkout', '--quiet', 'main');
+    writeFileSync(join(seed, 'later.txt'), 'later\n');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '--quiet', '-m', 'Later');
+    git(seed, 'push', '--quiet', 'origin', 'HEAD:main');
+    const branchesBefore = git(origin, 'branch', '--list');
+
+    let head = '';
+    runtime.behaviour = async (input) => {
+      head = await shell(input, 'cd /workspace/repo && git rev-parse HEAD');
+      await shell(
+        input,
+        'cd /workspace/repo && echo v2 > app.txt && git commit -q -am "Bump the app"',
+      );
+      return { outcome: 'completed', summary: 'Bumped it.' };
+    };
+    const created = await taskFor({ baseCommit: replayOf });
+    expect(created.repository).toEqual({ linkId: LINK, baseCommit: replayOf });
+
+    await runOnce();
+
+    // Nothing to deliver: it succeeds at once, with the diff as its outcome.
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'succeeded',
+    });
+    expect(head).toBe(replayOf);
+    const changes = (await artifacts(created.id)).find(
+      (a) => a.kind === 'text' && a.title === 'Changes',
+    );
+    expect(changes).toMatchObject({
+      status: 'final',
+      primary: true,
+      metadata: { baseCommit: replayOf },
+    });
+    const content = (changes as { content: string }).content;
+    expect(content).toContain('app.txt | 2 +-');
+    expect(content).toContain('-v1\n+v2');
+    // Only a read token; no branch on "GitHub", no pull request.
+    expect(repositoryTokens.issued.map((issued) => issued.access)).toEqual([
+      'read',
+    ]);
+    expect(git(origin, 'branch', '--list')).toBe(branchesBefore);
+    expect(pullRequests.opened).toEqual([]);
+    expect((await execution(created.id)).repository).toMatchObject({
+      baseSha: replayOf,
+      commits: 1,
+      pushedSha: null,
+    });
+  });
+
+  it("records the commit a task's first checkout started from", async () => {
+    runtime.behaviour = () =>
+      Promise.resolve({ outcome: 'completed', summary: 'Nothing to change.' });
+    const created = await taskFor();
+    await runOnce();
+    const brief = await moduleRef
+      .get(TasksService)
+      .briefOf(organizationId, created.id);
+    expect(brief.replay.repository).toEqual({
+      linkId: LINK,
+      baseCommit: mainSha,
+    });
+    expect(brief.needs).toEqual([]);
   });
 
   it('rebases onto a branch that moved meanwhile, never forcing', async () => {

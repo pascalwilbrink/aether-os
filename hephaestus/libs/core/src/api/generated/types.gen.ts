@@ -638,6 +638,19 @@ export type TaskRepository = {
      * A repository link of the task's project (Proxenos). Checked when the task runs.
      */
     linkId: string;
+    /**
+     * A replay (`../docs/skill-evolution.md`, Cases with repositories
+     * and input files): the task starts from this commit, not from the
+     * task tree's branch or the default branch, and its commits are
+     * never pushed. They're kept as a `text` artifact, `Changes`, the
+     * diff from this commit (primary unless the agent marked another),
+     * so verification and judges see the work and nothing reaches the
+     * repository. Only on a top-level task; its subtasks start from the
+     * same commit. Kriterion's cases made from tasks that worked in a
+     * repository send the commit those tasks started from.
+     *
+     */
+    baseCommit?: string;
 };
 
 export type AcceptanceCriterionRequest = {
@@ -1003,7 +1016,20 @@ export type TaskBriefResponse = {
      */
     acceptanceCriteria: Array<AcceptanceCriterion>;
     /**
-     * What the task had that a brief alone doesn't carry.
+     * What a case needs to do the task again in its project: the
+     * repository at the commit its first execution started from, and its
+     * input files (Loculus files of its project).
+     *
+     */
+    replay: {
+        repository: TaskRepository | null;
+        inputFiles: Array<TaskInputFile>;
+    };
+    /**
+     * What the task had that neither the brief nor `replay` carries:
+     * `repository` only when no execution recorded the commit it started
+     * from (it never ran in a sandbox, or a routine ran it).
+     *
      */
     needs: Array<'input_files' | 'repository' | 'scaffold' | 'context' | 'untrusted_inputs'>;
 };

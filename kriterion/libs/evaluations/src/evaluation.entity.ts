@@ -39,6 +39,10 @@ export class EvaluationEntity {
   @Column({ type: 'uuid', nullable: true })
   comparisonId: string | null;
 
+  /** The suite version's cases left out: they use another project's repository or files. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  leftOutCaseKeys: string[];
+
   @Column({ type: 'uuid' })
   suiteId: string;
 

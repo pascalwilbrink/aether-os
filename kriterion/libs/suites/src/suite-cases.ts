@@ -32,6 +32,14 @@ export function checkCases(cases: readonly SuiteCase[]): {
       problems.push(`Case key ${suiteCase.key} is used twice.`);
     }
     caseKeys.add(suiteCase.key);
+    if (
+      (suiteCase.repository || (suiteCase.inputFiles?.length ?? 0) > 0) &&
+      !suiteCase.projectId
+    ) {
+      problems.push(
+        `Case ${suiteCase.key}: a repository or input files belong to a project: name its projectId.`,
+      );
+    }
     const criterionKeys = new Set<string>();
     suiteCase.acceptanceCriteria.forEach((criterion, criterionIndex) => {
       const where = `Case ${suiteCase.key}, criterion ${criterion.key}`;

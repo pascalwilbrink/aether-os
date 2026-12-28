@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ArrayContains, In, Not, type Repository } from 'typeorm';
+import { ArrayContains, In, IsNull, Not, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -228,6 +228,7 @@ export class TasksService {
 
     let topLevelTaskId: string | null = null;
     let repositoryLinkId = dto.repository?.linkId ?? null;
+    let repositoryBaseCommit = dto.repository?.baseCommit ?? null;
     if (dto.parentTaskId) {
       const parent = await this.load(
         organizationId,
@@ -238,8 +239,23 @@ export class TasksService {
         throw new TaskParentFinishedError(parent.id);
       }
       topLevelTaskId = parent.topLevelTaskId;
+      if (repositoryBaseCommit) {
+        throw new TaskFieldsInvalidError(
+          "A repository's baseCommit is only for a top-level task: its subtasks start from the same commit",
+        );
+      }
+      if (
+        parent.repositoryBaseCommit &&
+        repositoryLinkId &&
+        repositoryLinkId !== parent.repositoryLinkId
+      ) {
+        throw new TaskFieldsInvalidError(
+          "A replay's subtasks work in its repository, at its commit",
+        );
+      }
       // The tree shares a branch (docs/git.md), so a repository too.
       repositoryLinkId ??= parent.repositoryLinkId;
+      repositoryBaseCommit = parent.repositoryBaseCommit;
     }
     await this.assertRoutineOwner(
       organizationId,
@@ -297,6 +313,7 @@ export class TasksService {
         idempotencyKey,
         status: plan?.waiting ? 'waiting' : ready ? 'queued' : 'blocked',
         repositoryLinkId,
+        repositoryBaseCommit,
         template,
         context,
         brief,
@@ -397,8 +414,9 @@ export class TasksService {
     const task = await this.tasks.findOneBy({ organizationId, id: taskId });
     if (!task) throw new NotFoundException('Task not found');
     const needs: ApiTypes.TaskBriefResponse['needs'] = [];
-    if (task.inputFileIds.length > 0) needs.push('input_files');
-    if (task.repositoryLinkId) needs.push('repository');
+    // A replay starts where the task's first checkout did.
+    const startCommit = task.repositoryBaseCommit ?? task.repositoryStartCommit;
+    if (task.repositoryLinkId && !startCommit) needs.push('repository');
     if (task.scaffold) needs.push('scaffold');
     if (task.context.length > 0) needs.push('context');
     if (task.untrustedInputs.length > 0) needs.push('untrusted_inputs');
@@ -417,8 +435,29 @@ export class TasksService {
       constraints: task.constraints,
       deliverables: task.deliverables,
       acceptanceCriteria: task.acceptanceCriteria,
+      replay: {
+        repository:
+          task.repositoryLinkId && startCommit
+            ? { linkId: task.repositoryLinkId, baseCommit: startCommit }
+            : null,
+        inputFiles: task.inputFileIds.map((fileId) => ({ fileId })),
+      },
       needs,
     };
+  }
+
+  /**
+   * The commit a task's first checkout started from (`briefOf`'s
+   * `replay`): kept once, so later executions (on a branch that moved)
+   * don't change it.
+   */
+  async recordStartCommit(taskId: string, sha: string): Promise<void> {
+    await this.tasks
+      .createQueryBuilder()
+      .update()
+      .set({ repositoryStartCommit: sha })
+      .where('id = :taskId AND repository_start_commit IS NULL', { taskId })
+      .execute();
   }
 
   /**
@@ -1092,8 +1131,9 @@ export class TasksService {
     organizationId: string,
     topLevelTaskId: string,
   ): Promise<void> {
+    // A replay never pushes, so it has no branch to delete.
     await this.tasks.update(
-      { id: topLevelTaskId, organizationId },
+      { id: topLevelTaskId, organizationId, repositoryBaseCommit: IsNull() },
       { branchCleanupAt: new Date() },
     );
   }

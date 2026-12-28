@@ -23,6 +23,7 @@ const BRIEF = {
   constraints: [],
   deliverables: [],
   acceptanceCriteria: [],
+  replay: { repository: null, inputFiles: [] },
   needs: [],
 };
 
