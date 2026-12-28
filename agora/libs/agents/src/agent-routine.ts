@@ -10,8 +10,9 @@ export interface VersionAuthor {
  * What's wrong with a version's routine settings (../../docs/routines.md),
  * every problem at once; empty when nothing is. A `routine` version runs on
  * its owner's Claude subscription, so its author must be that person, and it
- * has nothing Hephaestus's own runtime would use: no tools, skills, sandbox
- * or policy pin.
+ * has no tools or skills of Hephaestus's, nor a sandbox to run in. Its
+ * policy pin applies to what's sent and reported, and its sandbox settings
+ * (image, sizes, network) to the sandbox its `command` checks run in.
  */
 export function routineProblems(
   version: Pick<
@@ -45,11 +46,8 @@ export function routineProblems(
   }
   if (runtime.sandboxRequired) {
     problems.push(
-      "A routine version runs in Anthropic's cloud, not in a sandbox (runtime.sandboxRequired)",
+      "A routine version runs in Anthropic's cloud, not in a sandbox (runtime.sandboxRequired); its command checks get a sandbox of their own",
     );
-  }
-  if (version.policySetVersionId) {
-    problems.push('A routine version pins no policy set');
   }
   return problems;
 }

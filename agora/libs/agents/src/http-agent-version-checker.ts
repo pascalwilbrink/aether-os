@@ -86,7 +86,9 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
     organizationId: string,
     choices: AgentVersionChoices,
   ): Promise<void> {
-    await this.models.assertAvailable(choices.model);
+    if (!choices.routine) {
+      await this.models.assertAvailable(choices.model);
+    }
     if (choices.policySetVersionId) {
       await this.pins.assertPinnable(
         organizationId,
@@ -94,7 +96,9 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
       );
     }
     // With the pin checked first: the policy sees the set it names.
-    await this.models.assertAllowed(organizationId, choices);
+    if (!choices.routine) {
+      await this.models.assertAllowed(organizationId, choices);
+    }
     let refreshed = false;
     for (let attempt = 1; ; attempt++) {
       let response: Response | undefined;

@@ -1,6 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { zRoutineReport, type ApiTypes } from '@hephaestus/core';
+import {
+  PolicyChecks,
+  policyFailureOf,
+  type ApsPolicyProcessor,
+} from '@hephaestus/policies';
 
 import {
   AgentRuntime,
@@ -8,6 +13,7 @@ import {
   type AgentRunResult,
 } from './agent-runtime.js';
 import { GitHubBranches, type GitHubRepository } from './github-branches.js';
+import { policyActivity } from './mastra-agent-runtime.js';
 import { RepositoryTokens } from './repository-tokens.js';
 import {
   RoutineApi,
@@ -47,6 +53,7 @@ export class RoutineAgentRuntime extends AgentRuntime {
     private readonly api: RoutineApi,
     private readonly repositoryTokens: RepositoryTokens,
     private readonly branches: GitHubBranches,
+    private readonly policies: PolicyChecks,
     private readonly options: RoutineRuntimeOptions,
   ) {
     super();
@@ -76,6 +83,25 @@ export class RoutineAgentRuntime extends AgentRuntime {
         false,
       );
     }
+    // APS on what's sent and what comes back (docs/policies.md); the tool
+    // calls inside the session are Claude Code's, under the routine's own
+    // permissions.
+    const policy = this.policies.processorFor(
+      {
+        kind: 'task',
+        organizationId: task.organizationId,
+        projectId: task.projectId,
+        agentId: agentVersion.agentId,
+        agentVersionId: agentVersion.id,
+        policySetVersionId: agentVersion.policySetVersionId ?? null,
+        sessionId: input.executionId,
+        taskId: task.id,
+        topLevelTaskId: task.topLevelTaskId,
+        executionId: input.executionId,
+        engine: 'routine',
+      },
+      (record) => input.activity?.log(policyActivity(record), 'warn'),
+    );
     const token = await this.credentials.tokenFor(
       routine.ownerUserId,
       routine.routineId,
@@ -129,6 +155,14 @@ export class RoutineAgentRuntime extends AgentRuntime {
         false,
       );
     }
+    if (policy) {
+      try {
+        text = await policy.checkSent(text);
+      } catch (error) {
+        await this.runs.close(run.id, 'failed');
+        throw policyFailure(error);
+      }
+    }
 
     const session = await this.start(
       run.id,
@@ -142,6 +176,9 @@ export class RoutineAgentRuntime extends AgentRuntime {
     );
 
     const report = await this.awaitReport(run.id, repository, branch, input);
+    if (policy) {
+      await checkReport(policy, report);
+    }
     for (const artifact of report.artifacts ?? []) {
       await input.artifacts.submit(artifactOf(artifact));
     }
@@ -299,6 +336,33 @@ export class RoutineAgentRuntime extends AgentRuntime {
     );
     return report;
   }
+}
+
+/** The report through APS's output point: a denial fails the task. */
+async function checkReport(
+  policy: ApsPolicyProcessor,
+  report: ApiTypes.RoutineReport,
+): Promise<void> {
+  try {
+    await policy.checkReceived([
+      { content: report.summary },
+      ...(report.artifacts ?? []).map((artifact) => ({
+        content: artifact.content,
+        artifact: { title: artifact.title, kind: artifact.kind },
+      })),
+    ]);
+  } catch (error) {
+    throw policyFailure(error);
+  }
+}
+
+/** APS's errors as the runner's: a denial for good, a failed evaluation retried. */
+function policyFailure(error: unknown): unknown {
+  const failure = policyFailureOf(error);
+  if (!failure) return error;
+  return failure.kind === 'denied'
+    ? new RunnerFailure(failure.message, 'policy_denied', false)
+    : new RunnerFailure(failure.message, 'infrastructure');
 }
 
 function artifactOf(artifact: ApiTypes.RoutineReportArtifact) {

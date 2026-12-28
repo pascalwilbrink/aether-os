@@ -15,6 +15,12 @@ export interface VerificationInput {
   deliverables?: ApiTypes.TaskDeliverable[];
   /** The task's repository in the sandbox, for `pull_request` deliverables. */
   repository?: { path: string; baseSha: string } | null;
+  /**
+   * What a routine pushed to the task tree's branch (../docs/routines.md):
+   * its commits, counted for `pull_request` deliverables instead of the
+   * sandbox's.
+   */
+  pushed?: { headSha: string } | null;
   /** The run's artifacts and the task's final ones (`artifactsToVerify`). */
   artifacts: ApiTypes.ArtifactResponse[];
   sandbox: Sandbox | null;
@@ -60,6 +66,7 @@ export class Verifier {
       sandbox,
       deliverables = [],
       repository = null,
+      pushed = null,
       judging,
     }: VerificationInput,
   ): Promise<Omit<ApiTypes.CriterionResult, 'key'>> {
@@ -86,7 +93,13 @@ export class Verifier {
           ? deliverables.find((d) => d.key === check.deliverable)
           : undefined;
         if (deliverable?.kind === 'pull_request') {
-          return checkCommits(deliverable, sandbox, repository);
+          // The runtime reports a push only when the branch moved.
+          return pushed
+            ? {
+                outcome: 'passed',
+                output: `Pushed to the task's branch (${pushed.headSha.slice(0, 12)}) for the pull request.`,
+              }
+            : checkCommits(deliverable, sandbox, repository);
         }
         return checkArtifacts(check, artifacts);
       }

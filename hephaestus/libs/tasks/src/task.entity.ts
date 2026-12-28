@@ -266,6 +266,14 @@ export class TaskEntity {
   evidenceTaskIds: string[] | null;
 
   /**
+   * The person a platform service asked for it on behalf of (Kairos: the
+   * automation's creator), for a routine agent's ownership rule
+   * (../docs/routines.md).
+   */
+  @Column({ type: 'text', nullable: true })
+  onBehalfOf: string | null;
+
+  /**
    * Its scaffold (../docs/archeion.md, Scaffolds on tasks), pinned when it
    * was created: Archeion's exact version and parameters.
    */

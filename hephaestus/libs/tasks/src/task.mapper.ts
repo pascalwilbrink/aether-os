@@ -116,6 +116,7 @@ export class TaskMapper {
       evidenceTaskIds: task.dto.evidence
         ? [...new Set(task.dto.evidence.taskIds)]
         : null,
+      onBehalfOf: task.dto.onBehalfOf ?? null,
       attempt: 1,
       nextAttemptAt: null,
       deliveryAttempts: 0,
@@ -206,6 +207,7 @@ export class TaskMapper {
         ? { taskIds: entity.evidenceTaskIds }
         : null,
       scaffold: (entity.scaffold as ApiTypes.TaskScaffold | null) ?? null,
+      onBehalfOf: entity.onBehalfOf,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       finishedAt: entity.finishedAt?.toISOString() ?? null,

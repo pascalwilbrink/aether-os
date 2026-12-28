@@ -53,6 +53,7 @@ export class ExecutionMapper {
     entity: ExecutionEntity,
     usage: ApiTypes.ExecutionUsage = NO_USAGE,
     sandbox: ApiTypes.ExecutionSandbox | null = null,
+    routineRuns: ApiTypes.ExecutionRoutineRun[] = [],
   ): ExecutionResponse {
     return {
       id: entity.id,
@@ -68,6 +69,7 @@ export class ExecutionMapper {
       sandbox,
       agentReviews: entity.agentReviews,
       scaffold: entity.scaffold ?? null,
+      routineRuns,
       traceId: entity.traceId,
       startedAt: entity.startedAt.toISOString(),
       endedAt: entity.endedAt?.toISOString() ?? null,

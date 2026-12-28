@@ -219,7 +219,9 @@ export interface TaskCreate {
    * A `CreateTaskRequest` of `hephaestus.openapi.yaml` (title,
    * description (or `instructions`), agentId, serviceAccountId, and
    * the optional fields), validated against that schema. Not repeated here: the
-   * HTTP API's schema is the one definition.
+   * HTTP API's schema is the one definition. Its `onBehalfOf` (the person
+   * the sender asks on behalf of; Kairos: the automation's creator) is
+   * accepted here, the sender being a platform service.
    *
    */
   task?: {};

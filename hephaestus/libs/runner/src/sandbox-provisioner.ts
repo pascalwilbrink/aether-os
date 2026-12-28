@@ -21,12 +21,20 @@ export interface Sandbox {
   ) => Promise<SandboxExecResult>;
 }
 
+/** An execution's second sandboxes (one of each at a time). */
+export type SandboxPurpose = 'review' | 'checks';
+
+export const SANDBOX_PURPOSES: readonly SandboxPurpose[] = ['review', 'checks'];
+
 export interface SandboxRequest {
   task: TaskResponse;
   executionId: string;
   agentVersion: AgentVersion;
-  /** `review`: a second sandbox, for the execution's reviewing agent. */
-  purpose?: 'review';
+  /**
+   * A second sandbox of the execution: `review`, its reviewing agent's;
+   * `checks`, where a routine's `command` checks run (../docs/routines.md).
+   */
+  purpose?: SandboxPurpose;
   /** Aborted when the execution stops: give up, and leave nothing behind. */
   signal: AbortSignal;
 }
@@ -36,8 +44,8 @@ export interface SandboxRelease {
   organizationId: string;
   executionId: string;
   reference: Record<string, unknown> | null;
-  /** Only this review's sandbox; left out, everything the execution has. */
-  purpose?: 'review';
+  /** Only this second sandbox; left out, everything the execution has. */
+  purpose?: SandboxPurpose;
 }
 
 /**

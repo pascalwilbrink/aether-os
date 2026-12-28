@@ -187,6 +187,8 @@ export class AutomationRunsService {
         task: {
           ...workTaskOf(workItem, assignee.id),
           serviceAccountId: action.serviceAccountId,
+          // Its creator's: a routine agent runs only its owner's work.
+          onBehalfOf: automation.createdBy,
           ...(trigger.repositoryLinkId
             ? { repository: { linkId: trigger.repositoryLinkId } }
             : {}),
@@ -625,6 +627,9 @@ function taskCreate(
   const { action } = automation;
   const common = {
     serviceAccountId: action.serviceAccountId,
+    // Asked for on its creator's behalf: a Claude Code routine agent runs
+    // only its owner's work (docs/routines.md).
+    onBehalfOf: automation.createdBy,
     ...(linkId ? { repository: { linkId } } : {}),
     ...reviewOf(action, action.task?.agentId ?? null),
     ...(action.concurrency

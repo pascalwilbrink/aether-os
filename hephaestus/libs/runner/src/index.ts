@@ -30,3 +30,8 @@ export * from './knowledge-tools.js';
 export * from './vocabulary.js';
 export * from './skill-files-source.js';
 export * from './agent-tracing.js';
+export * from './routine-api.js';
+export * from './routine-credentials.js';
+export * from './routine-runs.service.js';
+export * from './routine-agent-runtime.js';
+export * from './github-branches.js';

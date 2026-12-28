@@ -20,6 +20,7 @@ import {
   taskActions,
   taskContextOf,
   knowledgeUsedByExecution,
+  routineSession,
 } from "./tasks";
 
 describe("task helpers", () => {
@@ -126,6 +127,37 @@ describe("task helpers", () => {
       { host: "example.com", executions: [1, 3] },
     ]);
     expect(blockedHosts([])).toEqual([]);
+  });
+});
+
+describe("routineSession", () => {
+  it("is the latest run of the latest execution that ran a routine", () => {
+    const run = (round: number, sessionUrl: string | null) => ({
+      round,
+      status: "reported" as const,
+      sessionUrl,
+      startedAt: "2026-12-28T10:00:00Z",
+      updatedAt: "2026-12-28T10:05:00Z",
+    });
+    const executions = [
+      { number: 3, routineRuns: [] },
+      {
+        number: 2,
+        routineRuns: [run(1, "https://claude.ai/code/a"), run(2, null)],
+      },
+      { number: 1, routineRuns: [run(1, "https://claude.ai/code/old")] },
+    ] as unknown as Execution[];
+    expect(routineSession(executions)).toEqual({
+      executionNumber: 2,
+      round: 2,
+      status: "reported",
+      sessionUrl: null,
+    });
+    expect(
+      routineSession([
+        { number: 1, routineRuns: [] },
+      ] as unknown as Execution[]),
+    ).toBeNull();
   });
 });
 
@@ -245,8 +277,20 @@ describe("the knowledge executions used", () => {
       ],
       [
         use({}),
-        use({ refId: "r2", use: "found", title: null, kind: null, version: null }),
-        use({ executionId: "e2", source: "episteme", refId: "c1", kind: "concept", title: "P1 incident" }),
+        use({
+          refId: "r2",
+          use: "found",
+          title: null,
+          kind: null,
+          version: null,
+        }),
+        use({
+          executionId: "e2",
+          source: "episteme",
+          refId: "c1",
+          kind: "concept",
+          title: "P1 incident",
+        }),
       ],
       { project: "/p", organization: "/o" },
     );
@@ -255,7 +299,14 @@ describe("the knowledge executions used", () => {
         executionId: "e2",
         number: 2,
         read: [
-          { key: "episteme:c1:2", label: "P1 incident", kind: "concept", version: 2, href: "/o/knowledge/c1", uses: 1 },
+          {
+            key: "episteme:c1:2",
+            label: "P1 incident",
+            kind: "concept",
+            version: 2,
+            href: "/o/knowledge/c1",
+            uses: 1,
+          },
         ],
         found: [],
       },
@@ -263,10 +314,24 @@ describe("the knowledge executions used", () => {
         executionId: "e1",
         number: 1,
         read: [
-          { key: "seshat:r1:2", label: "Use Postgres", kind: "decision", version: 2, href: "/p/knowledge/r1", uses: 1 },
+          {
+            key: "seshat:r1:2",
+            label: "Use Postgres",
+            kind: "decision",
+            version: 2,
+            href: "/p/knowledge/r1",
+            uses: 1,
+          },
         ],
         found: [
-          { key: "seshat:r2:0", label: "A knowledge item", kind: null, version: null, href: "/p/knowledge/r2", uses: 1 },
+          {
+            key: "seshat:r2:0",
+            label: "A knowledge item",
+            kind: null,
+            version: null,
+            href: "/p/knowledge/r2",
+            uses: 1,
+          },
         ],
       },
     ]);
