@@ -173,7 +173,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-**Dispatching** is asynchronous: creating a bot answers `202` with the bot `requested`; a dispatcher (outbox-like, `FOR UPDATE SKIP LOCKED`) asks the provider through its port, at the scheduled start minus a lead time (2 minutes) or at once. Providers' answers come back as Proxenos's events (Recall's webhooks) and move the bot; a bot whose status didn't move for its timeout is asked about once (the provider's own status), then failed. **No silent failover:** a failed bot stays failed, Kerykes tells the organizer, and anyone may send another.
+**Dispatching** is asynchronous: creating a bot answers `202` with the bot `requested`; a dispatcher (outbox-like, `FOR UPDATE SKIP LOCKED`) asks the provider through its port, at the scheduled start minus a lead time (15 minutes: Recall only promises a bot joins on time when it is scheduled at least 10 minutes ahead) or at once. Providers' answers come back as Proxenos's events (Recall's webhooks) and move the bot; a bot whose status didn't move for its timeout is asked about once (the provider's own status), then failed. **No silent failover:** a failed bot stays failed, Kerykes tells the organizer, and anyone may send another.
 
 ### Recordings
 

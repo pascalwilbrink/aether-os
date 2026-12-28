@@ -191,3 +191,149 @@ export const updateMeetingSettings = (
     body,
     headers: ifMatch(version),
   });
+
+// --- Notes bots, recordings, transcripts and attendance (step 2) ---
+
+export type Bot = SynaxisSchemas["Bot"];
+export type BotRequest = SynaxisSchemas["BotRequest"];
+export type Recording = SynaxisSchemas["Recording"];
+export type Transcript = SynaxisSchemas["Transcript"];
+export type SegmentPage = SynaxisSchemas["SegmentPage"];
+export type AttendancePage = SynaxisSchemas["AttendancePage"];
+export type DownloadLink = SynaxisSchemas["DownloadLink"];
+
+/** Sends a notes bot into one of the meeting's calls; the key makes a resubmission the same bot. */
+export const sendMeetingBot = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  body: BotRequest,
+  idempotencyKey: string,
+) =>
+  synaxis<Bot>(`${meetingOf(organizationId, meetingId)}/bots`, token, {
+    method: "POST",
+    body,
+    headers: { "idempotency-key": idempotencyKey },
+  });
+
+export const leaveMeetingBot = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  botId: string,
+) =>
+  synaxis<Bot>(
+    `${meetingOf(organizationId, meetingId)}/bots/${botId}/leave`,
+    token,
+    { method: "POST" },
+  );
+
+export const listMeetingRecordings = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+) =>
+  synaxis<{ items: Recording[] }>(
+    `${meetingOf(organizationId, meetingId)}/recordings`,
+    token,
+  );
+
+export const deleteMeetingRecording = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  recordingId: string,
+) =>
+  synaxis<Recording>(
+    `${meetingOf(organizationId, meetingId)}/recordings/${recordingId}`,
+    token,
+    { method: "DELETE" },
+  );
+
+/** A fresh signed link to an available recording (Loculus's), never stored. */
+export const meetingRecordingDownload = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  recordingId: string,
+) =>
+  synaxis<DownloadLink>(
+    `${meetingOf(organizationId, meetingId)}/recordings/${recordingId}/download`,
+    token,
+  );
+
+export const listMeetingTranscripts = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+) =>
+  synaxis<{ items: Transcript[] }>(
+    `${meetingOf(organizationId, meetingId)}/transcripts`,
+    token,
+  );
+
+export const getMeetingTranscript = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  transcriptId: string,
+) =>
+  synaxis<Transcript>(
+    `${meetingOf(organizationId, meetingId)}/transcripts/${transcriptId}`,
+    token,
+  );
+
+/** A transcript's segments in order, after an ordinal (from the start without one). */
+export const listTranscriptSegments = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  transcriptId: string,
+  after: number | null,
+  limit = 500,
+) => {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (after !== null) query.set("after", String(after));
+  return synaxis<SegmentPage>(
+    `${meetingOf(organizationId, meetingId)}/transcripts/${transcriptId}/segments?${query}`,
+    token,
+  );
+};
+
+/** Maps a transcript's speaker to one of the meeting's participants, or unmaps it. */
+export const mapTranscriptSpeaker = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  transcriptId: string,
+  speakerKey: string,
+  participantId: string | null,
+) =>
+  synaxis<Transcript>(
+    `${meetingOf(organizationId, meetingId)}/transcripts/${transcriptId}/speakers/${encodeURIComponent(speakerKey)}`,
+    token,
+    { method: "PUT", body: { participantId } },
+  );
+
+/** The whole transcript as a file, for Iris's download route to pass on. */
+export const meetingTranscriptDownloadUrl = (
+  organizationId: string,
+  meetingId: string,
+  transcriptId: string,
+  format: "markdown" | "json",
+) =>
+  new URL(
+    `${meetingOf(organizationId, meetingId)}/transcripts/${transcriptId}/download?format=${format}`,
+    config.synaxisUrl,
+  );
+
+/** Who joined and left the meeting's calls, oldest first (the first 100). */
+export const listMeetingAttendance = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+) =>
+  synaxis<AttendancePage>(
+    `${meetingOf(organizationId, meetingId)}/attendance?limit=100`,
+    token,
+  );

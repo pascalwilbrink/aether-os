@@ -22,6 +22,7 @@ import {
   scheduleLabel,
   type MeetingScope,
 } from "@/lib/meetings";
+import { isBotActive } from "@/lib/meeting-media";
 import { formatTime } from "@/lib/tasks";
 
 import {
@@ -38,6 +39,7 @@ import {
   MeetingEditForm,
   ParticipantForm,
 } from "./meeting-forms";
+import { MeetingMedia } from "./meeting-media";
 import { MeetingStatusChip } from "./status-chip";
 
 const CONTEXT_LABELS = {
@@ -103,7 +105,7 @@ export async function MeetingView({
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{meeting.title}</h1>
           <MeetingStatusChip status={meeting.status} />
-          {open ? (
+          {open || meeting.bots.some((bot) => isBotActive(bot.status)) ? (
             <LiveMeeting
               streamPath={`/orgs/${scope.organizationId}/meetings/${meeting.id}/stream`}
             />
@@ -244,6 +246,8 @@ export async function MeetingView({
         )}
         {open ? <AddChannelForm meeting={ref} /> : null}
       </section>
+
+      <MeetingMedia token={token} scope={scope} meeting={meeting} />
 
       <section className="space-y-3">
         <h2 className="font-medium">Agenda</h2>

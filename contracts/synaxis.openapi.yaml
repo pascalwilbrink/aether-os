@@ -59,7 +59,7 @@ paths:
       x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
       description: |
         Sends a notes bot into one of the meeting's calls (`202`: it's
-        `requested`, and a dispatcher asks the provider two minutes before
+        `requested`, and a dispatcher asks the provider 15 minutes before
         the scheduled start, or at once). It joins under the organization's
         bot name and says it's recording. What it's asked to do
         (`capabilities`, by default what the meeting's retention allows:
