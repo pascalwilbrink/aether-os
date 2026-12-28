@@ -479,8 +479,11 @@ test("opens an agent's outcomes from its page (Outcomes)", async () => {
   await expect(
     page.getByText('No version has finished tasks yet.'),
   ).toBeVisible();
-  await page.getByLabel('Project').selectOption({ label: project.name });
-  await page.getByRole('button', { name: 'Show' }).click();
+  // Exact: the sidebar and the copilot have their own "project" controls.
+  await page
+    .getByLabel('Project', { exact: true })
+    .selectOption({ label: project.name });
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(page).toHaveURL(
     iris(`/agents/${chairId}/outcomes?projectId=${projectId}`),
   );
