@@ -1,6 +1,6 @@
 # Skill evolution: agents propose, Kriterion evaluates, people publish
 
-**Status:** design (2026-12-28). Nothing built. It details phase 4 of `learning.md` and replaces the proposal in `skills.md` (Phase 4), which now points here. It builds on what's built: Agora's skills and agent versions (`skills.md`), Hephaestus's tasks, runner and copy of agents and skills, Kriterion's suites, evaluations and agent outcomes (`outcomes.md`, `../kriterion/CLAUDE.md`), Archeion's shared catalog (`archeion.md`), Kerykes's notifications.
+**Status:** design (2026-12-28); step 1 built (Kriterion's evaluation comparisons and Iris's comparison page). It details phase 4 of `learning.md` and replaces the proposal in `skills.md` (Phase 4), which now points here. It builds on what's built: Agora's skills and agent versions (`skills.md`), Hephaestus's tasks, runner and copy of agents and skills, Kriterion's suites, evaluations and agent outcomes (`outcomes.md`, `../kriterion/CLAUDE.md`), Archeion's shared catalog (`archeion.md`), Kerykes's notifications.
 
 Agents get better at their work through skills, and skills change only when a person writes a new version. This design lets the work itself propose the next version: a **curator** agent reads how tasks went, writes a **candidate** (a proposed new skill, or a new version of one), Kriterion **compares** an agent with the candidate against the agent without it on the same cases, and a person with `agent:publish` decides. Nothing reaches an agent that runs real work without that person, and without a new agent version someone published.
 
@@ -115,7 +115,10 @@ withdrawn (from any state before approved)
 
 ## Build order
 
-1. **Comparisons in Kriterion:** evaluation comparisons (API, the paired verdicts, events) and Iris's side-by-side page. Useful alone: comparing any two published versions of an agent.
+1. **Comparisons in Kriterion** (built): evaluation comparisons (API, the paired verdicts, events) and Iris's side-by-side page. Useful alone: comparing any two published versions of an agent. As built:
+   - `POST …/projects/{projectId}/evaluation-comparisons` (`task:create`, `Idempotency-Key`), `GET` the list and one (with both evaluations and the cases side by side, live), `POST …/cancel` (`task:cancel`, `COMPARISON_COMPLETED` once completed). Two ordinary evaluations with `comparisonId` set, their `task.create` commands interleaved case by case and repetition by repetition in one transaction; `maxCostUsd` split in half. Cancelling either evaluation (by hand or at its cost limit) cancels the comparison and the other side.
+   - Per case and side, only results that ran to an end count (succeeded, failed, awaiting review); rejected and cancelled ones say nothing about the agent. A rate's verdict is the exact two-sided sign test over the cases where the sides' shares differ, `too_few` under 6 cases (no split of fewer can reach 5%); a mean's (judge score, rounds) the paired differences' 95% Student's t interval. Cost is shown per side without a verdict: Kriterion has no per-case cost yet.
+   - The `evaluation-comparison.create` command (for Agora) waits for step 3, which needs it.
 2. **Trial versions:** Agora's trial agent versions (from any draft too: "evaluate this draft" in Iris), Hephaestus's copy keeping them apart, Kriterion evaluating them. Closes the known limit on evaluating drafts.
 3. **Candidates by hand:** Agora's candidates, checks, revisions, review, publishing with provenance, the drafted agent versions, skill version deprecation; Iris's candidate pages; Kerykes's `skill_candidate_ready`. A person writes the candidate; everything after it is real.
 4. **The curator:** the `skill_curation` tools and the `evidence` field in Hephaestus, the `skill-curator` kit in Archeion's shared catalog, Agora's extractions and settings, Atlas's Skill evolution page, "Turn into a skill" in Iris.

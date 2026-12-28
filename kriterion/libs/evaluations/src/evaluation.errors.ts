@@ -41,3 +41,13 @@ export class TaskNotSeenYetError extends Error {
     super(`Task ${taskId} isn't known to an evaluation yet`);
   }
 }
+
+/** A completed comparison can't be cancelled. */
+export class ComparisonCompletedError extends DomainError {
+  constructor(comparisonId: string) {
+    super(
+      `Comparison ${comparisonId} has completed: there's nothing to cancel.`,
+      'COMPARISON_COMPLETED',
+    );
+  }
+}

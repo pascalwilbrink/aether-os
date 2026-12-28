@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   cancellationText,
   dollars,
+  comparisonFromForm,
+  comparisonSentence,
   evaluationFromForm,
   evaluatorFieldsOf,
   evaluatorVersionFromForm,
@@ -191,5 +193,113 @@ describe("formatting", () => {
         cancellation: { reason: "requested" },
       } as never),
     ).toBe("Cancelled by a person.");
+  });
+});
+
+describe("comparisonFromForm", () => {
+  const base = {
+    suite: "s1",
+    baselineVersion: "a1@v1",
+    candidateVersion: "a1@v2",
+    serviceAccountId: "sa1",
+  };
+
+  it("makes a comparison of two versions of one agent", () => {
+    expect(
+      comparisonFromForm({ ...base, repetitions: "2", maxCostUsd: "4" }),
+    ).toEqual({
+      request: {
+        suiteId: "s1",
+        agentId: "a1",
+        baselineAgentVersionId: "v1",
+        candidateAgentVersionId: "v2",
+        serviceAccountId: "sa1",
+        repetitions: 2,
+        maxCostUsd: "4",
+      },
+    });
+  });
+
+  it("refuses the same version, two agents, or a version missing", () => {
+    expect(comparisonFromForm({ ...base, candidateVersion: "a1@v1" })).toEqual({
+      error: "Choose two different versions.",
+    });
+    expect(comparisonFromForm({ ...base, candidateVersion: "a2@v3" })).toEqual({
+      error: "Compare two versions of the same agent.",
+    });
+    expect(comparisonFromForm({ ...base, baselineVersion: "" })).toEqual({
+      error: "Choose the version to compare against.",
+    });
+    expect(comparisonFromForm({ ...base, serviceAccountId: "" })).toEqual({
+      error: "Choose the service account its tasks run as.",
+    });
+  });
+});
+
+describe("comparisonSentence", () => {
+  const rate = {
+    verdict: "better" as const,
+    cases: 6,
+    baseline: 0.5,
+    candidate: 1,
+    candidateWins: 3,
+    baselineWins: 0,
+    ties: 3,
+    pValue: 0.25,
+  };
+
+  it("says what the candidate did against the baseline", () => {
+    expect(comparisonSentence("passRate", rate, "Version 8", "version 7")).toBe(
+      "Version 8 passes more often than version 7: 100% against 50% (6 cases).",
+    );
+    expect(
+      comparisonSentence(
+        "meanRounds",
+        {
+          verdict: "worse",
+          cases: 7,
+          baseline: 1.2,
+          candidate: 2,
+          difference: 0.8,
+          low: 0.3,
+          high: 1.3,
+        },
+        "Version 8",
+        "version 7",
+      ),
+    ).toBe(
+      "Version 8 needs more rounds than version 7: 2.0 against 1.2 (7 cases).",
+    );
+  });
+
+  it("says when it can't tell", () => {
+    expect(
+      comparisonSentence(
+        "firstRoundPassRate",
+        { ...rate, verdict: "no_clear_difference" },
+        "Version 8",
+        "version 7",
+      ),
+    ).toBe(
+      "No clear difference in how often they pass on the first round: 100% against 50% (6 cases).",
+    );
+    expect(
+      comparisonSentence(
+        "meanJudgeScore",
+        {
+          verdict: "too_few",
+          cases: 1,
+          baseline: null,
+          candidate: 0.9,
+          difference: null,
+          low: null,
+          high: null,
+        },
+        "Version 8",
+        "version 7",
+      ),
+    ).toBe(
+      "Too few cases to tell the judges' scores: 90% against – (1 case); it takes at least 6.",
+    );
   });
 });

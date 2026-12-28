@@ -15,12 +15,18 @@ import type {
   ArchiveSuiteData,
   ArchiveSuiteErrors,
   ArchiveSuiteResponses,
+  CancelEvaluationComparisonData,
+  CancelEvaluationComparisonErrors,
+  CancelEvaluationComparisonResponses,
   CancelEvaluationData,
   CancelEvaluationErrors,
   CancelEvaluationResponses,
   CompareAgentVersionsData,
   CompareAgentVersionsErrors,
   CompareAgentVersionsResponses,
+  CreateEvaluationComparisonData,
+  CreateEvaluationComparisonErrors,
+  CreateEvaluationComparisonResponses,
   CreateEvaluationData,
   CreateEvaluationErrors,
   CreateEvaluationResponses,
@@ -42,6 +48,9 @@ import type {
   DeprecateEvaluatorVersionData,
   DeprecateEvaluatorVersionErrors,
   DeprecateEvaluatorVersionResponses,
+  GetEvaluationComparisonData,
+  GetEvaluationComparisonErrors,
+  GetEvaluationComparisonResponses,
   GetEvaluationData,
   GetEvaluationErrors,
   GetEvaluationResponses,
@@ -66,6 +75,9 @@ import type {
   ListAgentOutcomesData,
   ListAgentOutcomesErrors,
   ListAgentOutcomesResponses,
+  ListEvaluationComparisonsData,
+  ListEvaluationComparisonsErrors,
+  ListEvaluationComparisonsResponses,
   ListEvaluationResultsData,
   ListEvaluationResultsErrors,
   ListEvaluationResultsResponses,
@@ -700,6 +712,114 @@ export const listEvaluationResults = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results',
+    ...options,
+  });
+
+/**
+ * The project's comparisons, newest first.
+ */
+export const listEvaluationComparisons = <ThrowOnError extends boolean = false>(
+  options: Options<ListEvaluationComparisonsData, ThrowOnError>,
+): RequestResult<
+  ListEvaluationComparisonsResponses,
+  ListEvaluationComparisonsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListEvaluationComparisonsResponses,
+    ListEvaluationComparisonsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons',
+    ...options,
+  });
+
+/**
+ * Runs a version of an active suite against two versions of one agent
+ * at once (`../docs/skill-evolution.md`, A paired comparison): two
+ * evaluations with the same repetitions, their tasks sent case by
+ * case, the baseline's and the candidate's side by side, so both meet
+ * the same models, tool servers and time of day. Each evaluation is
+ * an ordinary one (`comparisonId` set), at most 100 tasks
+ * (`EVALUATION_TOO_LARGE`); `maxCostUsd` caps the comparison, half
+ * for each. When both complete, Kriterion judges the candidate per
+ * case against the baseline (`verdicts`) and publishes
+ * `evaluation-comparison.completed`. Cancelling either evaluation, or
+ * one reaching its cost limit, cancels the comparison and the other.
+ *
+ * Idempotent per `Idempotency-Key`: a repeated key in the organization
+ * returns the comparison it started (`200`).
+ *
+ */
+export const createEvaluationComparison = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CreateEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  CreateEvaluationComparisonResponses,
+  CreateEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateEvaluationComparisonResponses,
+    CreateEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The comparison with its cases side by side, as far as they've run
+ * (at most 100 per side, so not paginated). `verdicts` are null until
+ * both evaluations complete.
+ *
+ */
+export const getEvaluationComparison = <ThrowOnError extends boolean = false>(
+  options: Options<GetEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  GetEvaluationComparisonResponses,
+  GetEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetEvaluationComparisonResponses,
+    GetEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}',
+    ...options,
+  });
+
+/**
+ * Cancels a running comparison and both its evaluations (as
+ * cancelling an evaluation does). Idempotent for a cancelled one; a
+ * completed one can't be cancelled (`COMPARISON_COMPLETED`).
+ *
+ */
+export const cancelEvaluationComparison = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CancelEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  CancelEvaluationComparisonResponses,
+  CancelEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelEvaluationComparisonResponses,
+    CancelEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel',
     ...options,
   });
 

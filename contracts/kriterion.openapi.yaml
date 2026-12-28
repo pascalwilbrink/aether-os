@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -59,6 +59,7 @@ tags:
   - name: judgements
   - name: suites
   - name: evaluations
+  - name: evaluation-comparisons
   - name: outcomes
 
 paths:
@@ -837,6 +838,137 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [evaluation-comparisons]
+      operationId: createEvaluationComparison
+      x-permission: "`task:create` in the project"
+      description: |
+        Runs a version of an active suite against two versions of one agent
+        at once (`../docs/skill-evolution.md`, A paired comparison): two
+        evaluations with the same repetitions, their tasks sent case by
+        case, the baseline's and the candidate's side by side, so both meet
+        the same models, tool servers and time of day. Each evaluation is
+        an ordinary one (`comparisonId` set), at most 100 tasks
+        (`EVALUATION_TOO_LARGE`); `maxCostUsd` caps the comparison, half
+        for each. When both complete, Kriterion judges the candidate per
+        case against the baseline (`verdicts`) and publishes
+        `evaluation-comparison.completed`. Cancelling either evaluation, or
+        one reaching its cost limit, cancels the comparison and the other.
+
+        Idempotent per `Idempotency-Key`: a repeated key in the organization
+        returns the comparison it started (`200`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluationComparisonRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Started
+          headers:
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/EvaluationComparisonResponse" }
+        "200":
+          description: Already started with this `Idempotency-Key`
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/EvaluationComparisonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      tags: [evaluation-comparisons]
+      operationId: listEvaluationComparisons
+      x-permission: "`task:read` in the project"
+      description: The project's comparisons, newest first.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: suiteId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: agentId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvaluationComparisonPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ComparisonId"
+    get:
+      tags: [evaluation-comparisons]
+      operationId: getEvaluationComparison
+      x-permission: "`task:read` in the project"
+      description: |
+        The comparison with its cases side by side, as far as they've run
+        (at most 100 per side, so not paginated). `verdicts` are null until
+        both evaluations complete.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/EvaluationComparisonDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ComparisonId"
+    post:
+      tags: [evaluation-comparisons]
+      operationId: cancelEvaluationComparison
+      x-permission: "`task:cancel` in the project"
+      description: |
+        Cancels a running comparison and both its evaluations (as
+        cancelling an evaluation does). Idempotent for a cancelled one; a
+        completed one can't be cancelled (`COMPARISON_COMPLETED`).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/EvaluationComparisonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
   /v1/organizations/{organizationId}/agent-outcomes/summary:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1006,6 +1138,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ComparisonId:
+      name: comparisonId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
     Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
@@ -1060,6 +1197,7 @@ components:
         - EVALUATOR_VERSION_INVALID_TRANSITION
         - EVALUATOR_VERSION_NOT_DRAFT
         - EVALUATOR_VERSION_NOT_USABLE
+        - COMPARISON_COMPLETED
         - EVALUATION_COMPLETED
         - EVALUATION_TOO_LARGE
         - JUDGE_MODEL_REFUSED
@@ -1622,11 +1760,16 @@ components:
           costUsd,
           costCheckedAt,
           cancellation,
+          comparisonId,
         ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
+        comparisonId:
+          type: [string, "null"]
+          format: uuid
+          description: The comparison it's a side of, if any.
         suiteId: { type: string, format: uuid }
         suiteVersionId: { type: string, format: uuid }
         suiteVersion: { type: integer, minimum: 1 }
@@ -1782,6 +1925,235 @@ components:
               type: array
               items: { $ref: "#/components/schemas/EvaluationResultResponse" }
 
+    # ---------- evaluation comparisons ----------
+    EvaluationComparisonRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          suiteId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          serviceAccountId,
+        ]
+      properties:
+        suiteId: { type: string, format: uuid }
+        suiteVersion:
+          type: integer
+          minimum: 1
+          description: The suite's latest version if left out.
+        agentId: { type: string, format: uuid }
+        baselineAgentVersionId:
+          type: string
+          format: uuid
+          description: The version compared against, usually the published one.
+        candidateAgentVersionId:
+          type: string
+          format: uuid
+          description: The version judged; not the baseline.
+        serviceAccountId:
+          type: string
+          format: uuid
+          description: The Pistis service account both sides' tasks run as.
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+        maxCostUsd:
+          description: Caps the whole comparison, half for each side (see `EvaluationRequest`).
+          allOf:
+            - $ref: "#/components/schemas/Usd"
+    ComparisonVerdict:
+      type: string
+      enum: [better, worse, no_clear_difference, too_few]
+      description: |
+        The candidate against the baseline. `better` / `worse` only when the
+        test says so at 5% (see the measures); `too_few` when fewer than 6
+        cases count, too few for any test to tell.
+    PairedRate:
+      type: object
+      description: |
+        A rate compared case by case with an exact two-sided sign test:
+        each case the candidate did better on (a higher share of its
+        repetitions) is a win, worse a loss; ties don't count.
+      required:
+        [
+          verdict,
+          cases,
+          baseline,
+          candidate,
+          candidateWins,
+          baselineWins,
+          ties,
+          pValue,
+        ]
+      properties:
+        verdict: { $ref: "#/components/schemas/ComparisonVerdict" }
+        cases: { type: integer, minimum: 0, description: Cases counted. }
+        baseline: { type: [number, "null"], minimum: 0, maximum: 1 }
+        candidate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        candidateWins: { type: integer, minimum: 0 }
+        baselineWins: { type: integer, minimum: 0 }
+        ties: { type: integer, minimum: 0 }
+        pValue: { type: [number, "null"], minimum: 0, maximum: 1 }
+    PairedMean:
+      type: object
+      description: |
+        A mean compared case by case: the mean of the candidate's minus the
+        baseline's per case, with a 95% interval (Student's t). A verdict
+        only when the interval excludes 0 (for rounds, fewer is better).
+      required: [verdict, cases, baseline, candidate, difference, low, high]
+      properties:
+        verdict: { $ref: "#/components/schemas/ComparisonVerdict" }
+        cases: { type: integer, minimum: 0 }
+        baseline: { type: [number, "null"] }
+        candidate: { type: [number, "null"] }
+        difference: { type: [number, "null"] }
+        low: { type: [number, "null"] }
+        high: { type: [number, "null"] }
+    ComparisonVerdicts:
+      type: object
+      required:
+        [cases, passRate, firstRoundPassRate, meanJudgeScore, meanRounds]
+      properties:
+        cases:
+          type: integer
+          minimum: 0
+          description: Cases both sides ran (results neither rejected nor cancelled).
+        passRate: { $ref: "#/components/schemas/PairedRate" }
+        firstRoundPassRate: { $ref: "#/components/schemas/PairedRate" }
+        meanJudgeScore: { $ref: "#/components/schemas/PairedMean" }
+        meanRounds: { $ref: "#/components/schemas/PairedMean" }
+    EvaluationComparisonResponse:
+      type: object
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          suiteId,
+          suiteVersionId,
+          suiteVersion,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          baselineEvaluationId,
+          candidateEvaluationId,
+          serviceAccountId,
+          repetitions,
+          status,
+          verdicts,
+          maxCostUsd,
+          createdBy,
+          createdAt,
+          completedAt,
+          cancellation,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        suiteId: { type: string, format: uuid }
+        suiteVersionId: { type: string, format: uuid }
+        suiteVersion: { type: integer, minimum: 1 }
+        agentId: { type: string, format: uuid }
+        baselineAgentVersionId: { type: string, format: uuid }
+        candidateAgentVersionId: { type: string, format: uuid }
+        baselineEvaluationId: { type: string, format: uuid }
+        candidateEvaluationId: { type: string, format: uuid }
+        serviceAccountId: { type: string, format: uuid }
+        repetitions: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/EvaluationStatus" }
+        verdicts:
+          description: Null until both evaluations complete.
+          oneOf:
+            - $ref: "#/components/schemas/ComparisonVerdicts"
+            - type: "null"
+        maxCostUsd:
+          oneOf:
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
+        createdBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        completedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        cancellation:
+          oneOf:
+            - $ref: "#/components/schemas/EvaluationCancellation"
+            - type: "null"
+    ComparisonSide:
+      type: object
+      description: One side of a case, over its repetitions so far.
+      required:
+        [
+          results,
+          finished,
+          passed,
+          verified,
+          firstRoundPassed,
+          meanRounds,
+          meanJudgeScore,
+        ]
+      properties:
+        results: { type: integer, minimum: 0 }
+        finished:
+          type: integer
+          minimum: 0
+          description: Results that ran to an end (neither pending, running, rejected nor cancelled).
+        passed:
+          type: integer
+          minimum: 0
+          description: Succeeded or awaiting review.
+        verified: { type: integer, minimum: 0 }
+        firstRoundPassed: { type: integer, minimum: 0 }
+        meanRounds: { type: [number, "null"] }
+        meanJudgeScore: { type: [number, "null"], minimum: 0, maximum: 1 }
+    ComparisonCase:
+      type: object
+      required: [caseKey, baseline, candidate, passWinner]
+      properties:
+        caseKey: { type: string }
+        baseline: { $ref: "#/components/schemas/ComparisonSide" }
+        candidate: { $ref: "#/components/schemas/ComparisonSide" }
+        passWinner:
+          description: Which side passed a higher share of its finished repetitions; null until both have finished one.
+          oneOf:
+            - type: string
+              enum: [baseline, candidate, tie]
+            - type: "null"
+    EvaluationComparisonDetail:
+      allOf:
+        - $ref: "#/components/schemas/EvaluationComparisonResponse"
+        - type: object
+          required: [baseline, candidate, cases]
+          properties:
+            baseline:
+              description: The baseline's evaluation.
+              allOf:
+                - $ref: "#/components/schemas/EvaluationResponse"
+            candidate:
+              description: The candidate's evaluation.
+              allOf:
+                - $ref: "#/components/schemas/EvaluationResponse"
+            cases:
+              type: array
+              description: In the suite's order.
+              items: { $ref: "#/components/schemas/ComparisonCase" }
+    EvaluationComparisonPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                { $ref: "#/components/schemas/EvaluationComparisonResponse" }
+
     # ---------- outcomes ----------
     OutcomeGrouping:
       type: string
@@ -1812,9 +2184,12 @@ components:
       properties:
         hits: { type: integer, minimum: 0 }
         count: { type: integer, minimum: 0 }
-        value: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
-        low: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
-        high: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        value:
+          { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        low:
+          { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        high:
+          { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
     OutcomeMeasures:
       type: object
       required:
@@ -1920,7 +2295,8 @@ components:
           oneOf:
             - type: "null"
             - type: object
-              required: [evaluationId, projectId, suiteId, suiteVersionId, summary]
+              required:
+                [evaluationId, projectId, suiteId, suiteVersionId, summary]
               properties:
                 evaluationId: { type: string, format: uuid }
                 projectId: { type: string, format: uuid }
@@ -1929,7 +2305,16 @@ components:
                 summary: { $ref: "#/components/schemas/EvaluationSummary" }
     VersionComparisonResponse:
       type: object
-      required: [agentId, version, against, sameTemplates, taskTemplateIds, verdicts, regressions]
+      required:
+        [
+          agentId,
+          version,
+          against,
+          sameTemplates,
+          taskTemplateIds,
+          verdicts,
+          regressions,
+        ]
       properties:
         agentId: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/ComparedVersion" }
@@ -1944,7 +2329,8 @@ components:
           items: { $ref: "#/components/schemas/AgentVersionRegression" }
         against:
           description: Null when the agent has outcomes of one version only.
-          oneOf: [{ $ref: "#/components/schemas/ComparedVersion" }, { type: "null" }]
+          oneOf:
+            [{ $ref: "#/components/schemas/ComparedVersion" }, { type: "null" }]
         sameTemplates:
           type: boolean
           description: Whether only tasks from the templates both ran count.
@@ -1963,7 +2349,8 @@ components:
                 enum: [better, worse, no_clear_difference, too_few]
     AgentVersionRegression:
       type: object
-      required: [id, measure, previousAgentVersionId, version, previous, detectedAt]
+      required:
+        [id, measure, previousAgentVersionId, version, previous, detectedAt]
       properties:
         id: { type: string, format: uuid }
         measure: { type: string, enum: [successRate, firstRoundPassRate] }
@@ -2024,10 +2411,12 @@ components:
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         topLevelTaskId: { type: string, format: uuid }
-        parentTaskId: { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
+        parentTaskId:
+          { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
         agentId: { type: string, format: uuid }
         agentVersionId: { type: string, format: uuid }
-        taskTemplateId: { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
+        taskTemplateId:
+          { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
         taskTemplateVersion: { oneOf: [{ type: integer }, { type: "null" }] }
         origin: { $ref: "#/components/schemas/OutcomeOrigin" }
         status: { $ref: "#/components/schemas/OutcomeStatus" }
@@ -2048,7 +2437,8 @@ components:
         delivery:
           type: string
           enum: [none, pull_request_open, merged, closed_unmerged]
-        judgeScore: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        judgeScore:
+          { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
         costUsd:
           description: What the task's own model calls cost (Pylon, without its subtasks'), US dollars; null until it's read, or when a model has no price.
           oneOf: [{ type: string }, { type: "null" }]

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kriterion events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Kriterion publishes to the `kriterion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -15,7 +15,9 @@ info:
     Suite events have the **suite** as aggregate and its `version` as
     `aggregateVersion`, and no project; evaluation events the
     **evaluation** (version 1 when started, 2 when completed) and its
-    project. `agent-version.regression-detected` has the **regression** as
+    project. Evaluation comparison events have the **comparison** as
+    aggregate (version 1 when started, 2 when it ends) and its project.
+    `agent-version.regression-detected` has the **regression** as
     aggregate (version 1) and no project. Payloads carry IDs, numbers and names, never a rubric, a
     judge's reasoning, a case or what was judged (read them from
     Kriterion's API).
@@ -60,6 +62,12 @@ channels:
       evaluationCancelled: { $ref: "#/components/messages/evaluationCancelled" }
       agentVersionRegressionDetected:
         { $ref: "#/components/messages/agentVersionRegressionDetected" }
+      evaluationComparisonStarted:
+        { $ref: "#/components/messages/evaluationComparisonStarted" }
+      evaluationComparisonCompleted:
+        { $ref: "#/components/messages/evaluationComparisonCompleted" }
+      evaluationComparisonCancelled:
+        { $ref: "#/components/messages/evaluationComparisonCancelled" }
 
 operations:
   publishKriterionEvents:
@@ -81,6 +89,9 @@ operations:
       - $ref: "#/channels/kriterionEvents/messages/evaluationCompleted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationCancelled"
       - $ref: "#/channels/kriterionEvents/messages/agentVersionRegressionDetected"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonStarted"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCompleted"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCancelled"
 
 components:
   messages:
@@ -239,6 +250,39 @@ components:
               payload:
                 { $ref: "#/components/schemas/AgentVersionRegressionDetected" }
 
+    evaluationComparisonStarted:
+      name: evaluation-comparison.started
+      summary: "A comparison started its two evaluations, a baseline and a candidate version on one suite version (../docs/skill-evolution.md)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: evaluation-comparison.started }
+              payload:
+                { $ref: "#/components/schemas/EvaluationComparisonStarted" }
+    evaluationComparisonCompleted:
+      name: evaluation-comparison.completed
+      summary: "Both evaluations of a comparison completed; the payload has the paired verdicts."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: evaluation-comparison.completed }
+              payload:
+                { $ref: "#/components/schemas/EvaluationComparisonCompleted" }
+    evaluationComparisonCancelled:
+      name: evaluation-comparison.cancelled
+      summary: "A comparison was cancelled (someone asked, or a side reached its cost limit); both evaluations are cancelled."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: evaluation-comparison.cancelled }
+              payload:
+                { $ref: "#/components/schemas/EvaluationComparisonCancelled" }
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
@@ -438,6 +482,82 @@ components:
           description: Its cost at the last check (US dollars, a decimal string).
         maxCostUsd:
           type: [string, "null"]
+    EvaluationComparisonStarted:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          comparisonId,
+          suiteId,
+          suiteVersionId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          baselineEvaluationId,
+          candidateEvaluationId,
+        ]
+      properties:
+        comparisonId: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        baselineAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        candidateAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        baselineEvaluationId: { $ref: "#/components/schemas/Uuid" }
+        candidateEvaluationId: { $ref: "#/components/schemas/Uuid" }
+    ComparisonVerdict:
+      type: string
+      enum: [better, worse, no_clear_difference, too_few]
+      description: The candidate against the baseline.
+    EvaluationComparisonCompleted:
+      type: object
+      additionalProperties: false
+      description: The verdicts only; the figures behind them are in Kriterion's API.
+      required:
+        [
+          comparisonId,
+          suiteId,
+          suiteVersionId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          cases,
+          passRate,
+          firstRoundPassRate,
+          meanJudgeScore,
+          meanRounds,
+        ]
+      properties:
+        comparisonId: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        baselineAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        candidateAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        cases: { type: integer, minimum: 0, description: Cases both sides ran. }
+        passRate: { $ref: "#/components/schemas/ComparisonVerdict" }
+        firstRoundPassRate: { $ref: "#/components/schemas/ComparisonVerdict" }
+        meanJudgeScore: { $ref: "#/components/schemas/ComparisonVerdict" }
+        meanRounds: { $ref: "#/components/schemas/ComparisonVerdict" }
+    EvaluationComparisonCancelled:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          comparisonId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          reason,
+          cancelledBy,
+        ]
+      properties:
+        comparisonId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        baselineAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        candidateAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        reason: { type: string, enum: [requested, cost_limit] }
+        cancelledBy: { type: string }
     RegressionRate:
       type: object
       additionalProperties: false

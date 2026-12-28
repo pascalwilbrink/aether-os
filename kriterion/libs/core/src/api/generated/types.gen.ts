@@ -12,6 +12,7 @@ export type DomainErrorCode =
   | 'EVALUATOR_VERSION_INVALID_TRANSITION'
   | 'EVALUATOR_VERSION_NOT_DRAFT'
   | 'EVALUATOR_VERSION_NOT_USABLE'
+  | 'COMPARISON_COMPLETED'
   | 'EVALUATION_COMPLETED'
   | 'EVALUATION_TOO_LARGE'
   | 'JUDGE_MODEL_REFUSED'
@@ -386,6 +387,10 @@ export type EvaluationResponse = {
   id: string;
   organizationId: string;
   projectId: string;
+  /**
+   * The comparison it's a side of, if any.
+   */
+  comparisonId: string | null;
   suiteId: string;
   suiteVersionId: string;
   suiteVersion: number;
@@ -488,6 +493,162 @@ export type EvaluationResultResponse = {
 
 export type EvaluationResultPage = PageMeta & {
   items: Array<EvaluationResultResponse>;
+};
+
+export type EvaluationComparisonRequest = {
+  suiteId: string;
+  /**
+   * The suite's latest version if left out.
+   */
+  suiteVersion?: number;
+  agentId: string;
+  /**
+   * The version compared against, usually the published one.
+   */
+  baselineAgentVersionId: string;
+  /**
+   * The version judged; not the baseline.
+   */
+  candidateAgentVersionId: string;
+  /**
+   * The Pistis service account both sides' tasks run as.
+   */
+  serviceAccountId: string;
+  repetitions?: number;
+  /**
+   * Caps the whole comparison, half for each side (see `EvaluationRequest`).
+   */
+  maxCostUsd?: Usd;
+};
+
+/**
+ * The candidate against the baseline. `better` / `worse` only when the
+ * test says so at 5% (see the measures); `too_few` when fewer than 6
+ * cases count, too few for any test to tell.
+ *
+ */
+export type ComparisonVerdict =
+  'better' | 'worse' | 'no_clear_difference' | 'too_few';
+
+/**
+ * A rate compared case by case with an exact two-sided sign test:
+ * each case the candidate did better on (a higher share of its
+ * repetitions) is a win, worse a loss; ties don't count.
+ *
+ */
+export type PairedRate = {
+  verdict: ComparisonVerdict;
+  /**
+   * Cases counted.
+   */
+  cases: number;
+  baseline: number | null;
+  candidate: number | null;
+  candidateWins: number;
+  baselineWins: number;
+  ties: number;
+  pValue: number | null;
+};
+
+/**
+ * A mean compared case by case: the mean of the candidate's minus the
+ * baseline's per case, with a 95% interval (Student's t). A verdict
+ * only when the interval excludes 0 (for rounds, fewer is better).
+ *
+ */
+export type PairedMean = {
+  verdict: ComparisonVerdict;
+  cases: number;
+  baseline: number | null;
+  candidate: number | null;
+  difference: number | null;
+  low: number | null;
+  high: number | null;
+};
+
+export type ComparisonVerdicts = {
+  /**
+   * Cases both sides ran (results neither rejected nor cancelled).
+   */
+  cases: number;
+  passRate: PairedRate;
+  firstRoundPassRate: PairedRate;
+  meanJudgeScore: PairedMean;
+  meanRounds: PairedMean;
+};
+
+export type EvaluationComparisonResponse = {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  suiteVersion: number;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  baselineEvaluationId: string;
+  candidateEvaluationId: string;
+  serviceAccountId: string;
+  repetitions: number;
+  status: EvaluationStatus;
+  /**
+   * Null until both evaluations complete.
+   */
+  verdicts: ComparisonVerdicts | null;
+  maxCostUsd: Usd | null;
+  createdBy: string;
+  createdAt: Timestamp;
+  completedAt: Timestamp | null;
+  cancellation: EvaluationCancellation | null;
+};
+
+/**
+ * One side of a case, over its repetitions so far.
+ */
+export type ComparisonSide = {
+  results: number;
+  /**
+   * Results that ran to an end (neither pending, running, rejected nor cancelled).
+   */
+  finished: number;
+  /**
+   * Succeeded or awaiting review.
+   */
+  passed: number;
+  verified: number;
+  firstRoundPassed: number;
+  meanRounds: number | null;
+  meanJudgeScore: number | null;
+};
+
+export type ComparisonCase = {
+  caseKey: string;
+  baseline: ComparisonSide;
+  candidate: ComparisonSide;
+  /**
+   * Which side passed a higher share of its finished repetitions; null until both have finished one.
+   */
+  passWinner: 'baseline' | 'candidate' | 'tie' | null;
+};
+
+export type EvaluationComparisonDetail = EvaluationComparisonResponse & {
+  /**
+   * The baseline's evaluation.
+   */
+  baseline: EvaluationResponse;
+  /**
+   * The candidate's evaluation.
+   */
+  candidate: EvaluationResponse;
+  /**
+   * In the suite's order.
+   */
+  cases: Array<ComparisonCase>;
+};
+
+export type EvaluationComparisonPage = PageMeta & {
+  items: Array<EvaluationComparisonResponse>;
 };
 
 export type OutcomeGrouping =
@@ -776,6 +937,8 @@ export type VersionId = string;
 export type SuiteId = string;
 
 export type EvaluationId = string;
+
+export type ComparisonId = string;
 
 /**
  * Page size.
@@ -2554,6 +2717,247 @@ export type ListEvaluationResultsResponses = {
 
 export type ListEvaluationResultsResponse =
   ListEvaluationResultsResponses[keyof ListEvaluationResultsResponses];
+
+export type ListEvaluationComparisonsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    suiteId?: string;
+    agentId?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons';
+};
+
+export type ListEvaluationComparisonsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListEvaluationComparisonsError =
+  ListEvaluationComparisonsErrors[keyof ListEvaluationComparisonsErrors];
+
+export type ListEvaluationComparisonsResponses = {
+  /**
+   * Newest first
+   */
+  200: EvaluationComparisonPage;
+};
+
+export type ListEvaluationComparisonsResponse =
+  ListEvaluationComparisonsResponses[keyof ListEvaluationComparisonsResponses];
+
+export type CreateEvaluationComparisonData = {
+  body: EvaluationComparisonRequest;
+  headers: {
+    'Idempotency-Key': string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons';
+};
+
+export type CreateEvaluationComparisonErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateEvaluationComparisonError =
+  CreateEvaluationComparisonErrors[keyof CreateEvaluationComparisonErrors];
+
+export type CreateEvaluationComparisonResponses = {
+  /**
+   * Already started with this `Idempotency-Key`
+   */
+  200: EvaluationComparisonResponse;
+  /**
+   * Started
+   */
+  201: EvaluationComparisonResponse;
+};
+
+export type CreateEvaluationComparisonResponse =
+  CreateEvaluationComparisonResponses[keyof CreateEvaluationComparisonResponses];
+
+export type GetEvaluationComparisonData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    comparisonId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}';
+};
+
+export type GetEvaluationComparisonErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetEvaluationComparisonError =
+  GetEvaluationComparisonErrors[keyof GetEvaluationComparisonErrors];
+
+export type GetEvaluationComparisonResponses = {
+  /**
+   * OK
+   */
+  200: EvaluationComparisonDetail;
+};
+
+export type GetEvaluationComparisonResponse =
+  GetEvaluationComparisonResponses[keyof GetEvaluationComparisonResponses];
+
+export type CancelEvaluationComparisonData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    comparisonId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel';
+};
+
+export type CancelEvaluationComparisonErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type CancelEvaluationComparisonError =
+  CancelEvaluationComparisonErrors[keyof CancelEvaluationComparisonErrors];
+
+export type CancelEvaluationComparisonResponses = {
+  /**
+   * Cancelled
+   */
+  200: EvaluationComparisonResponse;
+};
+
+export type CancelEvaluationComparisonResponse =
+  CancelEvaluationComparisonResponses[keyof CancelEvaluationComparisonResponses];
 
 export type SummarizeAgentOutcomesData = {
   body?: never;

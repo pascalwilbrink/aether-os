@@ -463,6 +463,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The project's comparisons, newest first. */
+        get: operations["listEvaluationComparisons"];
+        put?: never;
+        /**
+         * @description Runs a version of an active suite against two versions of one agent
+         *     at once (`../docs/skill-evolution.md`, A paired comparison): two
+         *     evaluations with the same repetitions, their tasks sent case by
+         *     case, the baseline's and the candidate's side by side, so both meet
+         *     the same models, tool servers and time of day. Each evaluation is
+         *     an ordinary one (`comparisonId` set), at most 100 tasks
+         *     (`EVALUATION_TOO_LARGE`); `maxCostUsd` caps the comparison, half
+         *     for each. When both complete, Kriterion judges the candidate per
+         *     case against the baseline (`verdicts`) and publishes
+         *     `evaluation-comparison.completed`. Cancelling either evaluation, or
+         *     one reaching its cost limit, cancels the comparison and the other.
+         *
+         *     Idempotent per `Idempotency-Key`: a repeated key in the organization
+         *     returns the comparison it started (`200`).
+         */
+        post: operations["createEvaluationComparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The comparison with its cases side by side, as far as they've run
+         *     (at most 100 per side, so not paginated). `verdicts` are null until
+         *     both evaluations complete.
+         */
+        get: operations["getEvaluationComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancels a running comparison and both its evaluations (as
+         *     cancelling an evaluation does). Idempotent for a cancelled one; a
+         *     completed one can't be cancelled (`COMPARISON_COMPLETED`).
+         */
+        post: operations["cancelEvaluationComparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/agent-outcomes/summary": {
         parameters: {
             query?: never;
@@ -578,7 +664,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "EVALUATOR_ARCHIVED" | "EVALUATOR_VERSION_CONFLICT" | "EVALUATOR_VERSION_INVALID_TRANSITION" | "EVALUATOR_VERSION_NOT_DRAFT" | "EVALUATOR_VERSION_NOT_USABLE" | "EVALUATION_COMPLETED" | "EVALUATION_TOO_LARGE" | "JUDGE_MODEL_REFUSED" | "ORGANIZATION_SUSPENDED" | "SUITE_ARCHIVED" | "SUITE_VERSION_INVALID";
+        DomainErrorCode: "EVALUATOR_ARCHIVED" | "EVALUATOR_VERSION_CONFLICT" | "EVALUATOR_VERSION_INVALID_TRANSITION" | "EVALUATOR_VERSION_NOT_DRAFT" | "EVALUATOR_VERSION_NOT_USABLE" | "COMPARISON_COMPLETED" | "EVALUATION_COMPLETED" | "EVALUATION_TOO_LARGE" | "JUDGE_MODEL_REFUSED" | "ORGANIZATION_SUSPENDED" | "SUITE_ARCHIVED" | "SUITE_VERSION_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -893,6 +979,11 @@ export interface components {
             organizationId: string;
             /** Format: uuid */
             projectId: string;
+            /**
+             * Format: uuid
+             * @description The comparison it's a side of, if any.
+             */
+            comparisonId: string | null;
             /** Format: uuid */
             suiteId: string;
             /** Format: uuid */
@@ -978,6 +1069,142 @@ export interface components {
         };
         EvaluationResultPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["EvaluationResultResponse"][];
+        };
+        EvaluationComparisonRequest: {
+            /** Format: uuid */
+            suiteId: string;
+            /** @description The suite's latest version if left out. */
+            suiteVersion?: number;
+            /** Format: uuid */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description The version compared against, usually the published one.
+             */
+            baselineAgentVersionId: string;
+            /**
+             * Format: uuid
+             * @description The version judged; not the baseline.
+             */
+            candidateAgentVersionId: string;
+            /**
+             * Format: uuid
+             * @description The Pistis service account both sides' tasks run as.
+             */
+            serviceAccountId: string;
+            /** @default 1 */
+            repetitions: number;
+            /** @description Caps the whole comparison, half for each side (see `EvaluationRequest`). */
+            maxCostUsd?: components["schemas"]["Usd"];
+        };
+        /**
+         * @description The candidate against the baseline. `better` / `worse` only when the
+         *     test says so at 5% (see the measures); `too_few` when fewer than 6
+         *     cases count, too few for any test to tell.
+         * @enum {string}
+         */
+        ComparisonVerdict: "better" | "worse" | "no_clear_difference" | "too_few";
+        /**
+         * @description A rate compared case by case with an exact two-sided sign test:
+         *     each case the candidate did better on (a higher share of its
+         *     repetitions) is a win, worse a loss; ties don't count.
+         */
+        PairedRate: {
+            verdict: components["schemas"]["ComparisonVerdict"];
+            /** @description Cases counted. */
+            cases: number;
+            baseline: number | null;
+            candidate: number | null;
+            candidateWins: number;
+            baselineWins: number;
+            ties: number;
+            pValue: number | null;
+        };
+        /**
+         * @description A mean compared case by case: the mean of the candidate's minus the
+         *     baseline's per case, with a 95% interval (Student's t). A verdict
+         *     only when the interval excludes 0 (for rounds, fewer is better).
+         */
+        PairedMean: {
+            verdict: components["schemas"]["ComparisonVerdict"];
+            cases: number;
+            baseline: number | null;
+            candidate: number | null;
+            difference: number | null;
+            low: number | null;
+            high: number | null;
+        };
+        ComparisonVerdicts: {
+            /** @description Cases both sides ran (results neither rejected nor cancelled). */
+            cases: number;
+            passRate: components["schemas"]["PairedRate"];
+            firstRoundPassRate: components["schemas"]["PairedRate"];
+            meanJudgeScore: components["schemas"]["PairedMean"];
+            meanRounds: components["schemas"]["PairedMean"];
+        };
+        EvaluationComparisonResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            suiteId: string;
+            /** Format: uuid */
+            suiteVersionId: string;
+            suiteVersion: number;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            baselineAgentVersionId: string;
+            /** Format: uuid */
+            candidateAgentVersionId: string;
+            /** Format: uuid */
+            baselineEvaluationId: string;
+            /** Format: uuid */
+            candidateEvaluationId: string;
+            /** Format: uuid */
+            serviceAccountId: string;
+            repetitions: number;
+            status: components["schemas"]["EvaluationStatus"];
+            /** @description Null until both evaluations complete. */
+            verdicts: components["schemas"]["ComparisonVerdicts"] | null;
+            maxCostUsd: components["schemas"]["Usd"] | null;
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            completedAt: components["schemas"]["Timestamp"] | null;
+            cancellation: components["schemas"]["EvaluationCancellation"] | null;
+        };
+        /** @description One side of a case, over its repetitions so far. */
+        ComparisonSide: {
+            results: number;
+            /** @description Results that ran to an end (neither pending, running, rejected nor cancelled). */
+            finished: number;
+            /** @description Succeeded or awaiting review. */
+            passed: number;
+            verified: number;
+            firstRoundPassed: number;
+            meanRounds: number | null;
+            meanJudgeScore: number | null;
+        };
+        ComparisonCase: {
+            caseKey: string;
+            baseline: components["schemas"]["ComparisonSide"];
+            candidate: components["schemas"]["ComparisonSide"];
+            /** @description Which side passed a higher share of its finished repetitions; null until both have finished one. */
+            passWinner: ("baseline" | "candidate" | "tie") | null;
+        };
+        EvaluationComparisonDetail: components["schemas"]["EvaluationComparisonResponse"] & {
+            /** @description The baseline's evaluation. */
+            baseline: components["schemas"]["EvaluationResponse"];
+            /** @description The candidate's evaluation. */
+            candidate: components["schemas"]["EvaluationResponse"];
+            /** @description In the suite's order. */
+            cases: components["schemas"]["ComparisonCase"][];
+        };
+        EvaluationComparisonPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["EvaluationComparisonResponse"][];
         };
         /**
          * @default none
@@ -1298,6 +1525,7 @@ export interface components {
         VersionId: string;
         SuiteId: string;
         EvaluationId: string;
+        ComparisonId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -2305,6 +2533,146 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listEvaluationComparisons: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                suiteId?: string;
+                agentId?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Already started with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            /** @description Started */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
         };
     };
     summarizeAgentOutcomes: {

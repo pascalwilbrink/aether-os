@@ -4,6 +4,8 @@ import { config } from "../config";
 import type {
   AgentOutcome,
   Evaluation,
+  EvaluationComparison,
+  EvaluationComparisonDetail,
   EvaluationResult,
   EvaluationUsage,
   Evaluator,
@@ -247,6 +249,63 @@ export async function listEvaluationResults(
   } while (cursor && results.length < 1000);
   return results;
 }
+
+// --- Evaluation comparisons (../docs/skill-evolution.md) ---
+
+const comparisonsOf = (organizationId: string, projectId: string) =>
+  `/v1/organizations/${organizationId}/projects/${projectId}/evaluation-comparisons`;
+
+export const listEvaluationComparisons = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+) =>
+  kriterion<Page<EvaluationComparison>>(
+    `${comparisonsOf(organizationId, projectId)}?limit=50`,
+    token,
+  );
+
+/** The comparison with both evaluations and its cases side by side. */
+export const getEvaluationComparison = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  comparisonId: string,
+) =>
+  kriterion<EvaluationComparisonDetail>(
+    `${comparisonsOf(organizationId, projectId)}/${comparisonId}`,
+    token,
+  );
+
+/** Starts one (`Idempotency-Key`: a resubmitted form never starts two). */
+export const createEvaluationComparison = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  body: KriterionSchema<"EvaluationComparisonRequest">,
+  idempotencyKey: string,
+) =>
+  kriterion<EvaluationComparison>(
+    comparisonsOf(organizationId, projectId),
+    token,
+    {
+      method: "POST",
+      body,
+      headers: { "idempotency-key": idempotencyKey },
+    },
+  );
+
+export const cancelEvaluationComparison = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  comparisonId: string,
+) =>
+  kriterion<EvaluationComparison>(
+    `${comparisonsOf(organizationId, projectId)}/${comparisonId}/cancel`,
+    token,
+    { method: "POST" },
+  );
 
 // --- Agent outcomes (../docs/outcomes.md) ---
 

@@ -22,6 +22,64 @@ export interface AgentVersionRegressionDetected {
 }
 
 /**
+ * Payload of `evaluation-comparison.cancelled`.
+ */
+export interface EvaluationComparisonCancelled {
+  comparisonId: string;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  reason: 'requested' | 'cost_limit';
+  cancelledBy: string;
+}
+
+/**
+ * Payload of `evaluation-comparison.completed`.
+ */
+export interface EvaluationComparisonCompleted {
+  comparisonId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  /**
+   * Cases both sides ran.
+   */
+  cases: number;
+  /**
+   * The candidate against the baseline.
+   */
+  passRate: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+  /**
+   * The candidate against the baseline.
+   */
+  firstRoundPassRate: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+  /**
+   * The candidate against the baseline.
+   */
+  meanJudgeScore: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+  /**
+   * The candidate against the baseline.
+   */
+  meanRounds: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+}
+
+/**
+ * Payload of `evaluation-comparison.started`.
+ */
+export interface EvaluationComparisonStarted {
+  comparisonId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  baselineEvaluationId: string;
+  candidateEvaluationId: string;
+}
+
+/**
  * Payload of `evaluation.cancelled`.
  */
 export interface EvaluationCancelled {
@@ -192,6 +250,9 @@ export interface SuiteUpdated {
 /** Every Kriterion event type, mapped to its payload. */
 export interface KriterionEventPayloads {
   'agent-version.regression-detected': AgentVersionRegressionDetected;
+  'evaluation-comparison.cancelled': EvaluationComparisonCancelled;
+  'evaluation-comparison.completed': EvaluationComparisonCompleted;
+  'evaluation-comparison.started': EvaluationComparisonStarted;
   'evaluation.cancelled': EvaluationCancelled;
   'evaluation.completed': EvaluationCompleted;
   'evaluation.started': EvaluationStarted;
@@ -213,6 +274,9 @@ export type KriterionEventType = keyof KriterionEventPayloads;
 /** Every Kriterion event type in the spec. */
 export const KRITERION_EVENT_TYPES = [
   'agent-version.regression-detected',
+  'evaluation-comparison.cancelled',
+  'evaluation-comparison.completed',
+  'evaluation-comparison.started',
   'evaluation.cancelled',
   'evaluation.completed',
   'evaluation.started',

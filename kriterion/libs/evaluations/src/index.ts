@@ -8,3 +8,5 @@ export * from './summary.js';
 export * from './evaluation-usage.js';
 export * from './evaluation-cost-monitor.js';
 export * from './cost.js';
+export * from './evaluation-comparison.entity.js';
+export * from './paired.js';

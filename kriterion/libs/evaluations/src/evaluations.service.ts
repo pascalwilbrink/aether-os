@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -186,72 +186,136 @@ export class EvaluationsService {
     dto: EvaluationRequest,
     idempotencyKey: string,
   ): Promise<ApiTypes.EvaluationResponse> {
+    const [evaluation] = await this.insertSides(organizationId, projectId, [
+      { dto, idempotencyKey, comparisonId: null },
+    ]);
+    return this.mapper.toResponse(evaluation);
+  }
+
+  /**
+   * Starts evaluations of one suite version side by side, in the caller's
+   * transaction: their commands interleaved case by case and repetition
+   * by repetition, so the sides' tasks start together (a comparison's
+   * baseline and candidate). Every side's request names the same suite
+   * version and repetitions.
+   */
+  @Transactional()
+  async insertSides(
+    organizationId: string,
+    projectId: string,
+    sides: readonly {
+      dto: EvaluationRequest;
+      idempotencyKey: string;
+      comparisonId: string | null;
+    }[],
+  ): Promise<EvaluationEntity[]> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    const { dto: first } = sides[0];
     const run = await this.suiteVersions.forEvaluation(
       organizationId,
-      dto.suiteId,
-      dto.suiteVersion,
+      first.suiteId,
+      first.suiteVersion,
     );
-    const tasks = run.cases.length * dto.repetitions;
+    const tasks = run.cases.length * first.repetitions;
     if (tasks > MAX_EVALUATION_TASKS) {
       throw new EvaluationTooLargeError(tasks, MAX_EVALUATION_TASKS);
     }
-    const evaluation = this.mapper.toEntity(
-      dto,
-      {
-        organizationId,
-        projectId,
-        suiteVersionId: run.suiteVersionId,
-        suiteVersion: run.version,
-        results: tasks,
-      },
-      idempotencyKey,
-      this.access.principal().sub,
-      new Date(),
+    const now = new Date();
+    const evaluations = sides.map(({ dto, idempotencyKey, comparisonId }) =>
+      Object.assign(
+        this.mapper.toEntity(
+          dto,
+          {
+            organizationId,
+            projectId,
+            suiteVersionId: run.suiteVersionId,
+            suiteVersion: run.version,
+            results: tasks,
+          },
+          idempotencyKey,
+          this.access.principal().sub,
+          now,
+        ),
+        { comparisonId },
+      ),
     );
-    // TypeORM's insert types don't take jsonb columns typed as interfaces.
-    await this.evaluations.insert(
-      evaluation as Parameters<Repository<EvaluationEntity>['insert']>[0],
-    );
+    for (const evaluation of evaluations) {
+      // TypeORM's insert types don't take jsonb columns typed as interfaces.
+      await this.evaluations.insert(
+        evaluation as Parameters<Repository<EvaluationEntity>['insert']>[0],
+      );
+    }
     let ordinal = 0;
     for (const suiteCase of run.cases) {
-      for (let repetition = 1; repetition <= dto.repetitions; repetition++) {
-        const result = this.mapper.toResultEntity(
-          evaluation,
-          suiteCase.key,
-          repetition,
-          ++ordinal,
-        );
-        await this.results.insert(
-          result as Parameters<Repository<EvaluationResultEntity>['insert']>[0],
-        );
-        await this.events.send<HephaestusEvents.TaskCreate>('hephaestus', {
-          eventId: result.id,
-          eventType: 'task.create',
-          aggregateId: result.id,
-          aggregateVersion: 1,
-          organizationId,
-          projectId,
-          payload: { task: taskFor(suiteCase, dto) },
-        });
+      for (let repetition = 1; repetition <= first.repetitions; repetition++) {
+        ordinal++;
+        for (const [index, evaluation] of evaluations.entries()) {
+          const result = this.mapper.toResultEntity(
+            evaluation,
+            suiteCase.key,
+            repetition,
+            ordinal,
+          );
+          await this.results.insert(
+            result as Parameters<
+              Repository<EvaluationResultEntity>['insert']
+            >[0],
+          );
+          await this.events.send<HephaestusEvents.TaskCreate>('hephaestus', {
+            eventId: result.id,
+            eventType: 'task.create',
+            aggregateId: result.id,
+            aggregateVersion: 1,
+            organizationId,
+            projectId,
+            payload: { task: taskFor(suiteCase, sides[index].dto) },
+          });
+        }
       }
     }
-    await this.events.emit({
-      eventType: 'evaluation.started',
-      aggregateId: evaluation.id,
-      aggregateVersion: 1,
+    for (const evaluation of evaluations) {
+      await this.events.emit({
+        eventType: 'evaluation.started',
+        aggregateId: evaluation.id,
+        aggregateVersion: 1,
+        organizationId,
+        projectId,
+        payload: {
+          evaluationId: evaluation.id,
+          suiteId: evaluation.suiteId,
+          suiteVersionId: evaluation.suiteVersionId,
+          agentId: evaluation.agentId,
+          agentVersionId: evaluation.agentVersionId,
+          tasks,
+        },
+      });
+    }
+    return evaluations;
+  }
+
+  /** Evaluations by ID in the project, as they are (for comparisons). */
+  async entities(
+    organizationId: string,
+    projectId: string,
+    evaluationIds: readonly string[],
+  ): Promise<EvaluationEntity[]> {
+    return this.evaluations.findBy({
       organizationId,
       projectId,
-      payload: {
-        evaluationId: evaluation.id,
-        suiteId: evaluation.suiteId,
-        suiteVersionId: evaluation.suiteVersionId,
-        agentId: evaluation.agentId,
-        agentVersionId: evaluation.agentVersionId,
-        tasks,
-      },
+      id: In([...evaluationIds]),
     });
-    return this.mapper.toResponse(evaluation);
+  }
+
+  /** Every result of an evaluation, in the suite's order (at most 100). */
+  async allResults(evaluationId: string): Promise<EvaluationResultEntity[]> {
+    return this.results.find({
+      where: { evaluationId },
+      order: { ordinal: 'ASC', id: 'ASC' },
+    });
+  }
+
+  toResponse(entity: EvaluationEntity): ApiTypes.EvaluationResponse {
+    return this.mapper.toResponse(entity);
   }
 
   private async byIdempotencyKey(

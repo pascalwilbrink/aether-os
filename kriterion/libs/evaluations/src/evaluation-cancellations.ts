@@ -11,6 +11,7 @@ import {
   type HephaestusEvents,
 } from '@kriterion/core';
 
+import { ComparisonProgress } from './comparison-progress.js';
 import { EvaluationResultEntity } from './evaluation-result.entity.js';
 import { EvaluationEntity } from './evaluation.entity.js';
 import { EvaluationCompletedError } from './evaluation.errors.js';
@@ -24,7 +25,8 @@ type Reason = ApiTypes.EvaluationCancellation['reason'];
  * (through the outbox, in the same transaction) for each of its tasks that
  * hasn't finished. Tasks Hephaestus announces later are cancelled as they
  * come in (`EvaluationProgress`). Its results keep following their tasks,
- * so the summary stays true.
+ * so the summary stays true. Cancelling one side of a comparison cancels
+ * the comparison and its other side.
  */
 @Injectable()
 export class EvaluationCancellations {
@@ -36,6 +38,7 @@ export class EvaluationCancellations {
     private readonly mapper: EvaluationMapper,
     private readonly access: AccessControl,
     private readonly events: KriterionEvents,
+    private readonly comparisons: ComparisonProgress,
   ) {}
 
   /** Someone cancels it: idempotent; a completed one is `EVALUATION_COMPLETED`. */
@@ -63,6 +66,22 @@ export class EvaluationCancellations {
       );
     }
     return this.mapper.toResponse(evaluation);
+  }
+
+  /**
+   * Cancels a comparison's running evaluations (`requested`), which cancels
+   * the comparison, in the caller's transaction.
+   */
+  async cancelComparison(
+    comparisonId: string,
+    cancelledBy: string,
+  ): Promise<void> {
+    const [first] = await this.evaluations.find({
+      where: { comparisonId, status: 'running' },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (first) await this.cancelLocked(first, 'requested', cancelledBy);
   }
 
   /**
@@ -109,6 +128,22 @@ export class EvaluationCancellations {
         maxCostUsd,
       },
     });
+    if (evaluation.comparisonId) {
+      // A comparison's sides stop together. The other side is locked before
+      // the comparison, as a side completing locks them (no deadlock).
+      const others = await this.evaluations.find({
+        where: {
+          comparisonId: evaluation.comparisonId,
+          status: 'running',
+          id: Not(evaluation.id),
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+      await this.comparisons.sideCancelled(evaluation, reason, cancelledBy);
+      for (const other of others) {
+        await this.cancelLocked(other, reason, cancelledBy);
+      }
+    }
   }
 
   /** Asks Hephaestus to cancel one of the evaluation's tasks. */

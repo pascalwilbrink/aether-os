@@ -11,6 +11,7 @@ import {
 } from '@kriterion/core';
 import { JudgementsService } from '@kriterion/judgements';
 
+import { ComparisonProgress } from './comparison-progress.js';
 import { EvaluationCancellations } from './evaluation-cancellations.js';
 import { EvaluationResultEntity } from './evaluation-result.entity.js';
 import { EvaluationEntity } from './evaluation.entity.js';
@@ -44,7 +45,8 @@ type Final = Extract<
  * handler's transaction). Events about tasks no evaluation asked for are
  * ignored. A result's first final status stays; every change refreshes
  * the evaluation's summary, and the last result to finish completes it
- * (`evaluation.completed`).
+ * (`evaluation.completed`), and a comparison's second side to complete
+ * completes it (`ComparisonProgress`).
  */
 @Injectable()
 export class EvaluationProgress {
@@ -56,6 +58,7 @@ export class EvaluationProgress {
     private readonly judgements: JudgementsService,
     private readonly events: KriterionEvents,
     private readonly cancellations: EvaluationCancellations,
+    private readonly comparisons: ComparisonProgress,
   ) {}
 
   @OnDomainEvent('hephaestus.task.created')
@@ -227,6 +230,7 @@ export class EvaluationProgress {
           summary: evaluation.summary,
         },
       });
+      await this.comparisons.sideCompleted(evaluation);
     }
     return evaluation;
   }

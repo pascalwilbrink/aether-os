@@ -34,6 +34,11 @@ export class EvaluationEntity {
   @Column({ type: 'uuid' })
   projectId: string;
 
+  /** The comparison it's a side of (`EvaluationComparisonEntity`), if any. */
+  @Index('ix_evaluations_comparison_id')
+  @Column({ type: 'uuid', nullable: true })
+  comparisonId: string | null;
+
   @Column({ type: 'uuid' })
   suiteId: string;
 

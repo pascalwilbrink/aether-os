@@ -7,6 +7,11 @@ import { JudgementsModule } from '@kriterion/judgements';
 import { SuitesModule } from '@kriterion/suites';
 import { TenancyModule } from '@kriterion/tenancy';
 
+import { ComparisonProgress } from './comparison-progress.js';
+import { EvaluationComparisonEntity } from './evaluation-comparison.entity.js';
+import { EvaluationComparisonMapper } from './evaluation-comparison.mapper.js';
+import { EvaluationComparisonsController } from './evaluation-comparisons.controller.js';
+import { EvaluationComparisonsService } from './evaluation-comparisons.service.js';
 import { EvaluationCancellations } from './evaluation-cancellations.js';
 import {
   COST_MONITOR_OPTIONS,
@@ -27,15 +32,19 @@ import {
   type PylonUsageOptions,
 } from './pylon-evaluation-usage.js';
 
-/** Offline evaluations: suite versions run against agent versions through Hephaestus, their cost from Pylon. */
+/** Offline evaluations: suite versions run against agent versions through Hephaestus, their cost from Pylon, and paired comparisons of two versions. */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([EvaluationEntity, EvaluationResultEntity]),
+    TypeOrmModule.forFeature([
+      EvaluationEntity,
+      EvaluationResultEntity,
+      EvaluationComparisonEntity,
+    ]),
     SuitesModule,
     JudgementsModule,
     TenancyModule,
   ],
-  controllers: [EvaluationsController],
+  controllers: [EvaluationsController, EvaluationComparisonsController],
   providers: [
     EvaluationsService,
     EvaluationMapper,
@@ -43,6 +52,9 @@ import {
     EvaluationCancellations,
     EvaluationCosts,
     EvaluationCostMonitor,
+    ComparisonProgress,
+    EvaluationComparisonsService,
+    EvaluationComparisonMapper,
     {
       provide: PYLON_USAGE_OPTIONS,
       inject: [ConfigService],
