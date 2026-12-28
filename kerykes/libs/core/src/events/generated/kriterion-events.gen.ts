@@ -263,6 +263,45 @@ export interface JudgementRecorded {
 }
 
 /**
+ * Payload of `skill-opportunity.detected`.
+ */
+export interface SkillOpportunityDetected {
+  opportunityId: string;
+  agentId: string;
+  taskTemplateId: string;
+  windowStart: string;
+  outcomes: number;
+  withoutSkill: number;
+  projectId: string;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  taskIds: string[];
+}
+
+/**
+ * Payload of `skill-version.struggling`.
+ */
+export interface SkillVersionStruggling {
+  strugglingId: string;
+  skillName: string;
+  skillVersion: string;
+  windowStart: string;
+  firstRoundPassRate: {
+    hits: number;
+    count: number;
+  };
+  agentId: string;
+  projectId: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  taskIds: string[];
+}
+
+/**
  * Payload of `suite-version.created`.
  */
 export interface SuiteVersionCreated {
@@ -317,6 +356,8 @@ export interface KriterionEventPayloads {
   'evaluator.created': EvaluatorCreated;
   'evaluator.updated': EvaluatorUpdated;
   'judgement.recorded': JudgementRecorded;
+  'skill-opportunity.detected': SkillOpportunityDetected;
+  'skill-version.struggling': SkillVersionStruggling;
   'suite-version.created': SuiteVersionCreated;
   'suite.archived': SuiteArchived;
   'suite.created': SuiteCreated;
@@ -342,6 +383,8 @@ export const KRITERION_EVENT_TYPES = [
   'evaluator.created',
   'evaluator.updated',
   'judgement.recorded',
+  'skill-opportunity.detected',
+  'skill-version.struggling',
   'suite-version.created',
   'suite.archived',
   'suite.created',

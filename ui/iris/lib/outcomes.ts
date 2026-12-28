@@ -187,3 +187,38 @@ export function regressionSentence(
     `${count ? Math.round((hits / count) * 100) : 0}% (n = ${count})`;
   return `Found on ${regression.detectedAt.slice(0, 10)}: version ${version} ${MEASURES[regression.measure].worse} than version ${previous}, ${share(regression.version)} against ${share(regression.previous)}. The organization's owners and admins were told; publishing an earlier version again is up to you.`;
 }
+
+/** One row of a skill's quality per version: its versions newest first, then the outcomes of the same agent versions that didn't read it. */
+export type SkillVersionRow = {
+  key: string;
+  label: string;
+  measures: OutcomeMeasures;
+};
+
+/**
+ * Kriterion's `groupBy=skill_version&skill=<name>` groups as rows: keys
+ * `name@version` (newest version first), the null group last, "Without
+ * it" (its agent versions' outcomes that read no version of it).
+ */
+export function skillVersionRows(
+  groups: readonly OutcomeGroup[],
+  skillName: string,
+): SkillVersionRow[] {
+  const prefix = `${skillName}@`;
+  const versionOf = (key: string) => Number(key.slice(prefix.length));
+  const versions = groups
+    .filter((group) => group.key?.startsWith(prefix))
+    .map((group) => ({
+      key: group.key!,
+      label: `Version ${group.key!.slice(prefix.length)}`,
+      measures: group.measures,
+    }))
+    .sort((a, b) => versionOf(b.key) - versionOf(a.key));
+  const without = groups.find((group) => group.key === null);
+  return without && without.measures.outcomes > 0
+    ? [
+        ...versions,
+        { key: "without", label: "Without it", measures: without.measures },
+      ]
+    : versions;
+}

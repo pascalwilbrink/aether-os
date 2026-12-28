@@ -461,6 +461,26 @@ export type SkillEvolutionSettingsRequest = {
    */
   maxRevisions?: number;
   /**
+   * Kriterion's signals that start an extraction by themselves
+   * (../docs/skill-evolution.md, Signals): `opportunities` (an agent
+   * and template whose work goes well without a skill),
+   * `struggling` (a skill version read in work that goes badly).
+   * None unless set; a person's request is never limited.
+   *
+   */
+  extractFrom?: Array<SkillExtractionSignal>;
+  /**
+   * Extractions signals may start in any seven days (3 unless set).
+   */
+  maxExtractionsPerWeek?: number;
+  /**
+   * A struggling skill version starts an improvement when its
+   * first-round pass rate is under this (0.5 unless set). Kriterion
+   * announces a version under 0.5, so it can't be higher.
+   *
+   */
+  strugglingBelow?: number;
+  /**
    * The task template (Hephaestus's, in the learning project or the
    * organization's) extraction tasks are made from: its agent is the
    * curator, which needs the `skill_curation` capability. The
@@ -473,6 +493,9 @@ export type SkillEvolutionSettingsRequest = {
 
 export type SkillEvolutionSettings = {
   curatorTemplateId: string | null;
+  extractFrom: Array<SkillExtractionSignal>;
+  maxExtractionsPerWeek: number;
+  strugglingBelow: number;
   enabled: boolean;
   projectId: string | null;
   serviceAccountId: string | null;
@@ -710,9 +733,12 @@ export type SkillExtractionStatus =
   'requested' | 'running' | 'succeeded' | 'failed';
 
 /**
- * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+ * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`).
  */
-export type SkillExtractionReason = 'person' | 'revision';
+export type SkillExtractionReason =
+  'person' | 'revision' | 'opportunity' | 'struggling';
+
+export type SkillExtractionSignal = 'opportunities' | 'struggling';
 
 export type SkillExtractionRequest = {
   /**

@@ -48,6 +48,18 @@ export class SkillEvolutionSettingsEntity {
   @Column({ type: 'uuid', nullable: true })
   curatorTemplateId: string | null;
 
+  /** Kriterion's signals that start an extraction by themselves. */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  extractFrom: ApiTypes.SkillExtractionSignal[];
+
+  /** Extractions signals may start in any seven days. */
+  @Column({ type: 'integer', default: 3 })
+  maxExtractionsPerWeek: number;
+
+  /** A struggling skill version under this first-round pass rate is improved. */
+  @Column({ type: 'double precision', default: 0.5 })
+  strugglingBelow: number;
+
   @Column({ type: 'text' })
   updatedBy: string;
 

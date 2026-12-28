@@ -9,6 +9,11 @@ export interface OutcomeFilter {
   projectId?: string;
   taskTemplateId?: string;
   taskTemplateIds?: readonly string[];
+  /**
+   * A skill's name: the outcomes that read a version of it (grouped by
+   * skill version, see `sourceOf`).
+   */
+  skill?: string;
   /** Production (all but evaluations) when left out. */
   origin?: ApiTypes.OutcomeOrigin;
   from?: Date;
@@ -46,6 +51,13 @@ export function whereOf(filter: OutcomeFilter): {
   if (filter.taskTemplateIds) {
     add((i) => `task_template_id = ANY(${i}::uuid[])`, filter.taskTemplateIds);
   }
+  if (filter.skill) {
+    add(
+      (i) =>
+        `skills @> jsonb_build_array(jsonb_build_object('name', ${i}::text))`,
+      filter.skill,
+    );
+  }
   if (filter.from) add((i) => `finished_at >= ${i}`, filter.from);
   if (filter.to) add((i) => `finished_at < ${i}`, filter.to);
   return { sql: clauses.join(' AND '), params };
@@ -57,7 +69,49 @@ export const GROUP_KEYS: Record<ApiTypes.OutcomeGrouping, string> = {
   week: `to_char(date_trunc('week', finished_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD')`,
   template: 'task_template_id::text',
   project: 'project_id::text',
+  skill_version: `CASE WHEN sk.skill_name IS NULL THEN NULL ELSE sk.skill_name || '@' || sk.skill_version END`,
 };
+
+/**
+ * The rows a grouping reads, its condition and parameters. For
+ * `skill_version`: a row per skill version an outcome read (one with
+ * nulls for none), only the named skill's versions when there is one;
+ * then the null group holds the outcomes of the same agent versions that
+ * didn't read it (what was observed beside it, not what it caused).
+ */
+export function sourceOf(
+  filter: OutcomeFilter,
+  groupBy: ApiTypes.OutcomeGrouping,
+): { from: string; sql: string; params: unknown[] } {
+  if (groupBy !== 'skill_version') {
+    return { from: 'task_outcomes', ...whereOf(filter) };
+  }
+  const { sql, params } = whereOf({ ...filter, skill: undefined });
+  if (!filter.skill) {
+    return {
+      from: `task_outcomes LEFT JOIN LATERAL (
+          SELECT e->>'name' AS skill_name, e->>'version' AS skill_version
+            FROM jsonb_array_elements(task_outcomes.skills) e
+        ) sk ON true`,
+      sql,
+      params,
+    };
+  }
+  params.push(filter.skill);
+  const i = `$${params.length}`;
+  return {
+    from: `task_outcomes LEFT JOIN LATERAL (
+        SELECT e->>'name' AS skill_name, e->>'version' AS skill_version
+          FROM jsonb_array_elements(task_outcomes.skills) e
+         WHERE e->>'name' = ${i}::text
+      ) sk ON true`,
+    sql: `${sql} AND (sk.skill_name IS NOT NULL OR agent_version_id IN (
+        SELECT o.agent_version_id FROM task_outcomes o
+         WHERE o.organization_id = $1
+           AND o.skills @> jsonb_build_array(jsonb_build_object('name', ${i}::text))))`,
+    params,
+  };
+}
 
 /**
  * The aggregates every group's measures come from (docs/outcomes.md,

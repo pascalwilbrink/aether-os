@@ -1255,6 +1255,22 @@ export interface components {
             /** @description Revisions a candidate may have (3 unless set). */
             maxRevisions?: number;
             /**
+             * @description Kriterion's signals that start an extraction by themselves
+             *     (../docs/skill-evolution.md, Signals): `opportunities` (an agent
+             *     and template whose work goes well without a skill),
+             *     `struggling` (a skill version read in work that goes badly).
+             *     None unless set; a person's request is never limited.
+             */
+            extractFrom?: components["schemas"]["SkillExtractionSignal"][];
+            /** @description Extractions signals may start in any seven days (3 unless set). */
+            maxExtractionsPerWeek?: number;
+            /**
+             * @description A struggling skill version starts an improvement when its
+             *     first-round pass rate is under this (0.5 unless set). Kriterion
+             *     announces a version under 0.5, so it can't be higher.
+             */
+            strugglingBelow?: number;
+            /**
              * Format: uuid
              * @description The task template (Hephaestus's, in the learning project or the
              *     organization's) extraction tasks are made from: its agent is the
@@ -1267,6 +1283,9 @@ export interface components {
         SkillEvolutionSettings: {
             /** Format: uuid */
             curatorTemplateId: string | null;
+            extractFrom: components["schemas"]["SkillExtractionSignal"][];
+            maxExtractionsPerWeek: number;
+            strugglingBelow: number;
             enabled: boolean;
             /** Format: uuid */
             projectId: string | null;
@@ -1461,10 +1480,12 @@ export interface components {
          */
         SkillExtractionStatus: "requested" | "running" | "succeeded" | "failed";
         /**
-         * @description `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+         * @description `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`).
          * @enum {string}
          */
-        SkillExtractionReason: "person" | "revision";
+        SkillExtractionReason: "person" | "revision" | "opportunity" | "struggling";
+        /** @enum {string} */
+        SkillExtractionSignal: "opportunities" | "struggling";
         SkillExtractionRequest: {
             /**
              * Format: uuid

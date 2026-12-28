@@ -258,30 +258,6 @@ export const zSkillEvolutionBar = z.enum(['no_regression', 'improvement']);
  */
 export const zUsd = z.string().regex(/^\d{1,9}(\.\d{1,6})?$/);
 
-export const zSkillEvolutionSettingsRequest = z.object({
-  enabled: z.boolean(),
-  projectId: z.uuid().nullish(),
-  serviceAccountId: z.uuid().nullish(),
-  bar: zSkillEvolutionBar.optional(),
-  repetitions: z.int().gte(1).lte(5).optional(),
-  maxEvaluationCostUsd: zUsd.nullish(),
-  maxRevisions: z.int().gte(1).lte(10).optional(),
-  curatorTemplateId: z.uuid().nullish(),
-});
-
-export const zSkillEvolutionSettings = z.object({
-  curatorTemplateId: z.uuid().nullable(),
-  enabled: z.boolean(),
-  projectId: z.uuid().nullable(),
-  serviceAccountId: z.uuid().nullable(),
-  bar: zSkillEvolutionBar,
-  repetitions: z.int().gte(1).lte(5),
-  maxEvaluationCostUsd: zUsd.nullable(),
-  maxRevisions: z.int().gte(1).lte(10),
-  updatedBy: z.string().nullable(),
-  updatedAt: z.iso.datetime().nullable(),
-});
-
 export const zSkillCandidateStatus = z.enum([
   'check_failed',
   'evaluating',
@@ -496,9 +472,46 @@ export const zSkillExtractionStatus = z.enum([
 ]);
 
 /**
- * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it.
+ * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`).
  */
-export const zSkillExtractionReason = z.enum(['person', 'revision']);
+export const zSkillExtractionReason = z.enum([
+  'person',
+  'revision',
+  'opportunity',
+  'struggling',
+]);
+
+export const zSkillExtractionSignal = z.enum(['opportunities', 'struggling']);
+
+export const zSkillEvolutionSettingsRequest = z.object({
+  enabled: z.boolean(),
+  projectId: z.uuid().nullish(),
+  serviceAccountId: z.uuid().nullish(),
+  bar: zSkillEvolutionBar.optional(),
+  repetitions: z.int().gte(1).lte(5).optional(),
+  maxEvaluationCostUsd: zUsd.nullish(),
+  maxRevisions: z.int().gte(1).lte(10).optional(),
+  extractFrom: z.array(zSkillExtractionSignal).max(2).optional(),
+  maxExtractionsPerWeek: z.int().gte(0).lte(50).optional(),
+  strugglingBelow: z.number().gte(0.05).lte(0.5).optional(),
+  curatorTemplateId: z.uuid().nullish(),
+});
+
+export const zSkillEvolutionSettings = z.object({
+  curatorTemplateId: z.uuid().nullable(),
+  extractFrom: z.array(zSkillExtractionSignal),
+  maxExtractionsPerWeek: z.int().gte(0).lte(50),
+  strugglingBelow: z.number().gte(0.05).lte(0.5),
+  enabled: z.boolean(),
+  projectId: z.uuid().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  bar: zSkillEvolutionBar,
+  repetitions: z.int().gte(1).lte(5),
+  maxEvaluationCostUsd: zUsd.nullable(),
+  maxRevisions: z.int().gte(1).lte(10),
+  updatedBy: z.string().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+});
 
 export const zSkillExtractionRequest = z.object({
   projectId: z.uuid(),

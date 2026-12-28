@@ -19,6 +19,7 @@ export type * as SeshatEvents from './generated/seshat-events.gen.js';
 
 /** Kriterion's events, as Kairos consumes them (../contracts/kriterion.asyncapi.yaml). */
 export type * as KriterionEvents from './generated/kriterion-events.gen.js';
+export type * as AgoraEvents from './generated/agora-events.gen.js';
 
 /** Polis's events, as Kairos consumes them (../contracts/polis.asyncapi.yaml). */
 export type * as PolisEvents from './generated/polis-events.gen.js';

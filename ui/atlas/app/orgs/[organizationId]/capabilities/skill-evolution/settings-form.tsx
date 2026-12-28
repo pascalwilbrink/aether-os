@@ -39,6 +39,17 @@ export function SettingsForm({
     maxRevisions: text?.maxRevisions ?? String(settings.maxRevisions),
     maxEvaluationCostUsd:
       text?.maxEvaluationCostUsd ?? settings.maxEvaluationCostUsd ?? "",
+    extractOpportunities: text
+      ? text.extractOpportunities === "on"
+      : settings.extractFrom.includes("opportunities"),
+    extractStruggling: text
+      ? text.extractStruggling === "on"
+      : settings.extractFrom.includes("struggling"),
+    maxExtractionsPerWeek:
+      text?.maxExtractionsPerWeek ?? String(settings.maxExtractionsPerWeek),
+    strugglingBelowPercent:
+      text?.strugglingBelowPercent ??
+      String(Math.round(settings.strugglingBelow * 100)),
   };
   return (
     <form action={run} className="space-y-4 px-6 pb-6">
@@ -158,6 +169,56 @@ export function SettingsForm({
           />
         </label>
       </div>
+      <fieldset className="space-y-2 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
+        <legend className="font-medium">Signals from outcomes</legend>
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Kriterion watches how agents&apos; work goes. Each signal it finds can
+          start the curator by itself, within the weekly limit; a person&apos;s
+          request never counts against it.
+        </p>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="extractOpportunities"
+            defaultChecked={start.extractOpportunities}
+          />
+          Opportunities: an agent&apos;s work from one template goes well, mostly
+          without a skill
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="extractStruggling"
+            defaultChecked={start.extractStruggling}
+          />
+          Struggling skills: the work a skill version is read in mostly fails
+          its first round
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            Extractions a week at most
+            <input
+              name="maxExtractionsPerWeek"
+              type="number"
+              min={0}
+              max={50}
+              defaultValue={start.maxExtractionsPerWeek}
+              className={inputClass}
+            />
+          </label>
+          <label className="block">
+            Struggling below (first-round pass rate, %)
+            <input
+              name="strugglingBelowPercent"
+              type="number"
+              min={5}
+              max={50}
+              defaultValue={start.strugglingBelowPercent}
+              className={inputClass}
+            />
+          </label>
+        </div>
+      </fieldset>
       {state.error ? <FormError error={state.error} /> : null}
       {state.saved ? (
         <p

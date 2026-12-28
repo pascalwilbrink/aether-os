@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agora API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Agent management for Aether-os: agents and their immutable versions
     (instructions, model, tools, skills, capabilities, runtime), the
@@ -1942,6 +1942,30 @@ components:
           minimum: 1
           maximum: 10
           description: Revisions a candidate may have (3 unless set).
+        extractFrom:
+          description: |
+            Kriterion's signals that start an extraction by themselves
+            (../docs/skill-evolution.md, Signals): `opportunities` (an agent
+            and template whose work goes well without a skill),
+            `struggling` (a skill version read in work that goes badly).
+            None unless set; a person's request is never limited.
+          type: array
+          uniqueItems: true
+          maxItems: 2
+          items: { $ref: "#/components/schemas/SkillExtractionSignal" }
+        maxExtractionsPerWeek:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: Extractions signals may start in any seven days (3 unless set).
+        strugglingBelow:
+          type: number
+          minimum: 0.05
+          maximum: 0.5
+          description: |
+            A struggling skill version starts an improvement when its
+            first-round pass rate is under this (0.5 unless set). Kriterion
+            announces a version under 0.5, so it can't be higher.
         curatorTemplateId:
           description: |
             The task template (Hephaestus's, in the learning project or the
@@ -1964,11 +1988,19 @@ components:
           maxEvaluationCostUsd,
           maxRevisions,
           curatorTemplateId,
+          extractFrom,
+          maxExtractionsPerWeek,
+          strugglingBelow,
           updatedBy,
           updatedAt,
         ]
       properties:
         curatorTemplateId: { type: [string, "null"], format: uuid }
+        extractFrom:
+          type: array
+          items: { $ref: "#/components/schemas/SkillExtractionSignal" }
+        maxExtractionsPerWeek: { type: integer, minimum: 0, maximum: 50 }
+        strugglingBelow: { type: number, minimum: 0.05, maximum: 0.5 }
         enabled: { type: boolean }
         projectId: { type: [string, "null"], format: uuid }
         serviceAccountId: { type: [string, "null"], format: uuid }
@@ -2291,8 +2323,11 @@ components:
         candidate it proposed (`failure`).
     SkillExtractionReason:
       type: string
-      enum: [person, revision]
-      description: "`person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it."
+      enum: [person, revision, opportunity, struggling]
+      description: "`person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`)."
+    SkillExtractionSignal:
+      type: string
+      enum: [opportunities, struggling]
     SkillExtractionRequest:
       type: object
       additionalProperties: false

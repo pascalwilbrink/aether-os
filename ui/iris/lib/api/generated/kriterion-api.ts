@@ -1283,10 +1283,15 @@ export interface components {
             items: components["schemas"]["EvaluationComparisonResponse"][];
         };
         /**
+         * @description `skill_version`: a group per skill version read (`name@version`), an
+         *     outcome reading several in each of theirs, and `null` for outcomes
+         *     reading none; with `skill`, only that skill's versions, and `null`
+         *     holds the outcomes of the same agent versions that didn't read it
+         *     (what was observed beside it, not what the skill caused).
          * @default none
          * @enum {string}
          */
-        OutcomeGrouping: "none" | "agent_version" | "week" | "template" | "project";
+        OutcomeGrouping: "none" | "agent_version" | "week" | "template" | "project" | "skill_version";
         /**
          * @description How the task came to be; `evaluation` for Kriterion's own.
          * @enum {string}
@@ -1340,7 +1345,7 @@ export interface components {
             }[];
         };
         OutcomeGroup: {
-            /** @description The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template). */
+            /** @description The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), a skill version (`name@version`), or null (`none`, tasks not from a template, or reading no skill). */
             key: string | null;
             measures: components["schemas"]["OutcomeMeasures"];
         };
@@ -2802,6 +2807,8 @@ export interface operations {
                 projectId?: string;
                 taskTemplateId?: string;
                 origin?: components["schemas"]["OutcomeOrigin"];
+                /** @description A skill's name; the outcomes that read a version of it (with `groupBy=skill_version`, see there). */
+                skill?: string;
                 /** @description Finished at or after; 12 weeks ago by default. */
                 from?: components["schemas"]["Timestamp"];
                 /** @description Finished before; now by default. */

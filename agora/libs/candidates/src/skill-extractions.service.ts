@@ -25,6 +25,20 @@ import type { SkillCandidateRevisionEntity } from './skill-candidate-revision.en
 import { SkillEvolutionSettingsService } from './skill-evolution-settings.service.js';
 import { SkillExtractionEntity } from './skill-extraction.entity.js';
 
+const WEEK_MS = 7 * 86_400_000;
+
+/** Who asked for an extraction a signal started. */
+export const SIGNALS_REQUESTED_BY = 'kriterion';
+
+/** What became of a signal. */
+export type SignalOutcome =
+  | 'started'
+  | 'not_configured'
+  | 'not_taken'
+  | 'weekly_limit'
+  | 'under_way'
+  | 'agent_unavailable';
+
 /** What a revision's brief carries of the candidate's current SKILL.md. */
 const MAX_SKILL_MD_IN_NOTES = 16 * 1024;
 
@@ -131,6 +145,80 @@ export class SkillExtractionsService {
       skill: candidate.name,
       notes: revisionNotes(candidate, revision, comments, skillMd),
     });
+  }
+
+  /**
+   * Kriterion's signal (../../../../docs/skill-evolution.md, Signals),
+   * started when the settings take it: `extractFrom` names its kind, fewer
+   * than `maxExtractionsPerWeek` were started by signals in the seven days
+   * before (counted under the settings' row lock), the agent is active and
+   * published, the skill (to improve) not archived, and no extraction from
+   * a signal for the same agent and skill is still under way. Why it
+   * wasn't is returned, never thrown: a signal is a suggestion.
+   */
+  async fromSignal(
+    organizationId: string,
+    signal: {
+      reason: 'opportunity' | 'struggling';
+      agentId: string;
+      skillId: string | null;
+      skillName: string | null;
+      projectId: string;
+      taskIds: string[];
+      note: string;
+    },
+  ): Promise<SignalOutcome> {
+    const settings = await this.settings.lockOf(organizationId);
+    if (!configured(settings)) return 'not_configured';
+    const kind =
+      signal.reason === 'opportunity' ? 'opportunities' : 'struggling';
+    if (!settings.extractFrom.includes(kind)) return 'not_taken';
+    const since = new Date(Date.now() - WEEK_MS);
+    const recent = await this.extractions
+      .createQueryBuilder('extraction')
+      .where('extraction.organization_id = :organizationId', { organizationId })
+      .andWhere(`extraction.reason IN ('opportunity', 'struggling')`)
+      .andWhere('extraction.created_at >= :since', { since })
+      .getCount();
+    if (recent >= settings.maxExtractionsPerWeek) return 'weekly_limit';
+    const underWay = await this.extractions
+      .createQueryBuilder('extraction')
+      .where('extraction.organization_id = :organizationId', { organizationId })
+      .andWhere(`extraction.reason IN ('opportunity', 'struggling')`)
+      .andWhere(`extraction.status IN ('requested', 'running')`)
+      .andWhere('extraction.agent_id = :agentId', { agentId: signal.agentId })
+      .andWhere(
+        signal.skillId
+          ? 'extraction.skill_id = :skillId'
+          : 'extraction.skill_id IS NULL',
+        { skillId: signal.skillId },
+      )
+      .getCount();
+    if (underWay > 0) return 'under_way';
+    const agent = await this.agentsOf(organizationId, signal.agentId)
+      .then(([state]) => state)
+      .catch(() => null);
+    if (!agent) return 'agent_unavailable';
+    const extraction = this.entity(organizationId, {
+      reason: signal.reason,
+      agentId: signal.agentId,
+      skillId: signal.skillId,
+      candidateId: null,
+      evidenceProjectId: signal.projectId,
+      evidenceTaskIds: [...new Set(signal.taskIds)].slice(0, 20),
+      note: signal.note,
+      requestedBy: SIGNALS_REQUESTED_BY,
+    });
+    await this.start(extraction, {
+      agentName: agent.name,
+      skill: signal.skillName ?? 'a new skill',
+      notes: signal.note,
+    });
+    return 'started';
+  }
+
+  settingsOf(organizationId: string) {
+    return this.settings.of(organizationId);
   }
 
   async list(

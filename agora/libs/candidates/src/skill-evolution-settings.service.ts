@@ -23,6 +23,9 @@ const DEFAULTS = {
   maxEvaluationCostUsd: null,
   maxRevisions: 3,
   curatorTemplateId: null,
+  extractFrom: [] as ApiTypes.SkillExtractionSignal[],
+  maxExtractionsPerWeek: 3,
+  strugglingBelow: 0.5,
   updatedBy: null,
   updatedAt: null,
 };
@@ -44,6 +47,15 @@ export class SkillEvolutionSettingsService {
 
   async get(organizationId: string): Promise<ApiTypes.SkillEvolutionSettings> {
     return toResponse(await this.of(organizationId));
+  }
+
+  /** The settings, the organization's row locked while there is one (signals' weekly limit). */
+  async lockOf(organizationId: string): Promise<ResolvedSettings> {
+    const entity = await this.settings.findOne({
+      where: { organizationId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return entity ?? { organizationId, ...DEFAULTS };
   }
 
   async of(organizationId: string): Promise<ResolvedSettings> {
@@ -74,6 +86,10 @@ export class SkillEvolutionSettingsService {
       maxEvaluationCostUsd: dto.maxEvaluationCostUsd ?? null,
       maxRevisions: dto.maxRevisions ?? DEFAULTS.maxRevisions,
       curatorTemplateId: dto.curatorTemplateId ?? null,
+      extractFrom: [...new Set(dto.extractFrom ?? [])],
+      maxExtractionsPerWeek:
+        dto.maxExtractionsPerWeek ?? DEFAULTS.maxExtractionsPerWeek,
+      strugglingBelow: dto.strugglingBelow ?? DEFAULTS.strugglingBelow,
       updatedBy: this.access.principal().sub,
       updatedAt: new Date(),
     } satisfies SkillEvolutionSettingsEntity);
@@ -94,6 +110,9 @@ function toResponse(
     maxEvaluationCostUsd: settings.maxEvaluationCostUsd,
     maxRevisions: settings.maxRevisions,
     curatorTemplateId: settings.curatorTemplateId,
+    extractFrom: settings.extractFrom,
+    maxExtractionsPerWeek: settings.maxExtractionsPerWeek,
+    strugglingBelow: settings.strugglingBelow,
     updatedBy: settings.updatedBy,
     updatedAt: settings.updatedAt?.toISOString() ?? null,
   };

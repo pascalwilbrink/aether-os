@@ -16,6 +16,7 @@ import { config } from "@/lib/config";
 import { orgPath, orNull } from "@/lib/pages";
 import {
   curatorProblems,
+  EXTRACTION_REASON_LABEL,
   EXTRACTION_STATUS_LABEL,
   extractionsThisWeek,
 } from "@/lib/skill-evolution";
@@ -203,9 +204,7 @@ async function Content({ params }: Pick<Props, "params">) {
             {extractions.slice(0, 25).map((extraction) => (
               <tr key={extraction.id}>
                 <Cell>{agentName(extraction.agentId)}</Cell>
-                <Cell muted>
-                  {extraction.reason === "revision" ? "Revision" : "Asked for"}
-                </Cell>
+                <Cell muted>{EXTRACTION_REASON_LABEL[extraction.reason]}</Cell>
                 <Cell>
                   <ToneChip
                     tone={

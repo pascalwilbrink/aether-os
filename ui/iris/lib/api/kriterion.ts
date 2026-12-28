@@ -333,6 +333,8 @@ export function summarizeAgentOutcomes(
     agentId?: string;
     agentVersionId?: string;
     projectId?: string;
+    /** Only outcomes reading this skill, and its agent versions' outcomes without it. */
+    skill?: string;
     from?: string;
     to?: string;
   },

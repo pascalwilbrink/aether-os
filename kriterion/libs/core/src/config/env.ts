@@ -59,6 +59,9 @@ export const zEnv = z.object({
   OUTCOME_COST_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
   OUTCOME_COST_SETTLE_MS: z.coerce.number().int().min(0).default(60_000),
   REGRESSION_CHECK_INTERVAL_MS: z.coerce.number().int().min(0).default(900_000),
+  // How often outcomes are searched for skill signals: opportunities and
+  // struggling skill versions (docs/skill-evolution.md; 0: never, as in tests).
+  SIGNAL_CHECK_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
 });
 
 export type Env = z.infer<typeof zEnv>;

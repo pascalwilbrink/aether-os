@@ -12,7 +12,10 @@ import type { ApiTypes } from '@agora/core';
   'ck_skill_extractions_status',
   `status IN ('requested', 'running', 'succeeded', 'failed')`,
 )
-@Check('ck_skill_extractions_reason', `reason IN ('person', 'revision')`)
+@Check(
+  'ck_skill_extractions_reason',
+  `reason IN ('person', 'revision', 'opportunity', 'struggling')`,
+)
 @Index('ix_skill_extractions_organization_id_created_at', [
   'organizationId',
   'createdAt',

@@ -24,6 +24,16 @@ export const EXTRACTION_STATUS_LABEL: Record<
   failed: "Failed",
 };
 
+export const EXTRACTION_REASON_LABEL: Record<
+  SkillExtraction["reason"],
+  string
+> = {
+  person: "Asked for",
+  revision: "Revision",
+  opportunity: "Opportunity",
+  struggling: "Struggling skill",
+};
+
 /** The settings' request from the form, or what's wrong with it. */
 export function settingsFromForm(
   read: (name: string) => string,
@@ -48,9 +58,29 @@ export function settingsFromForm(
   };
   const repetitions = whole("repetitions", 1, 5, "Repetitions");
   const maxRevisions = whole("maxRevisions", 1, 10, "Revisions");
-  for (const value of [repetitions, maxRevisions]) {
+  const maxExtractionsPerWeek = whole(
+    "maxExtractionsPerWeek",
+    0,
+    50,
+    "Extractions a week",
+  );
+  const strugglingPercent = whole(
+    "strugglingBelowPercent",
+    5,
+    50,
+    "The struggling threshold",
+  );
+  for (const value of [
+    repetitions,
+    maxRevisions,
+    maxExtractionsPerWeek,
+    strugglingPercent,
+  ]) {
     if (typeof value === "string") return { error: value };
   }
+  const extractFrom: SkillEvolutionSettings["extractFrom"] = [];
+  if (read("extractOpportunities") === "on") extractFrom.push("opportunities");
+  if (read("extractStruggling") === "on") extractFrom.push("struggling");
   const cost = read("maxEvaluationCostUsd");
   if (cost && !/^\d+(\.\d{1,2})?$/.test(cost)) {
     return { error: "The evaluation cost limit is dollars, like 5 or 2.50." };
@@ -66,6 +96,13 @@ export function settingsFromForm(
       ...(typeof repetitions === "number" ? { repetitions } : {}),
       ...(typeof maxRevisions === "number" ? { maxRevisions } : {}),
       maxEvaluationCostUsd: cost || null,
+      extractFrom,
+      ...(typeof maxExtractionsPerWeek === "number"
+        ? { maxExtractionsPerWeek }
+        : {}),
+      ...(typeof strugglingPercent === "number"
+        ? { strugglingBelow: strugglingPercent / 100 }
+        : {}),
     },
   };
 }

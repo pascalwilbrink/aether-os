@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -1045,6 +1045,10 @@ paths:
         - name: origin
           in: query
           schema: { $ref: "#/components/schemas/OutcomeOrigin" }
+        - name: skill
+          in: query
+          description: A skill's name; the outcomes that read a version of it (with `groupBy=skill_version`, see there).
+          schema: { type: string, minLength: 1, maxLength: 64 }
         - name: from
           in: query
           description: Finished at or after; 12 weeks ago by default.
@@ -2281,8 +2285,14 @@ components:
     # ---------- outcomes ----------
     OutcomeGrouping:
       type: string
-      enum: [none, agent_version, week, template, project]
+      enum: [none, agent_version, week, template, project, skill_version]
       default: none
+      description: |
+        `skill_version`: a group per skill version read (`name@version`), an
+        outcome reading several in each of theirs, and `null` for outcomes
+        reading none; with `skill`, only that skill's versions, and `null`
+        holds the outcomes of the same agent versions that didn't read it
+        (what was observed beside it, not what the skill caused).
     OutcomeOrigin:
       type: string
       description: How the task came to be; `evaluation` for Kriterion's own.
@@ -2394,7 +2404,7 @@ components:
       required: [key, measures]
       properties:
         key:
-          description: The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template).
+          description: The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), a skill version (`name@version`), or null (`none`, tasks not from a template, or reading no skill).
           oneOf: [{ type: string }, { type: "null" }]
         measures: { $ref: "#/components/schemas/OutcomeMeasures" }
     OutcomeSummaryResponse:

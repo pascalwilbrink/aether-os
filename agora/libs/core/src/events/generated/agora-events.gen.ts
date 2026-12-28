@@ -415,7 +415,7 @@ export interface SkillExtractionEnded {
  */
 export interface SkillExtractionRequested {
   extractionId: string;
-  reason: 'person' | 'revision';
+  reason: 'person' | 'revision' | 'opportunity' | 'struggling';
   agentId: string;
   skillId: string | null;
   candidateId: string | null;

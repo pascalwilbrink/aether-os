@@ -121,6 +121,9 @@ describe('Skill candidates (e2e)', () => {
       maxEvaluationCostUsd: null,
       maxRevisions: 3,
       curatorTemplateId: null,
+      extractFrom: [],
+      maxExtractionsPerWeek: 3,
+      strugglingBelow: 0.5,
       updatedBy: null,
       updatedAt: null,
     });

@@ -712,8 +712,16 @@ export type EvaluationComparisonPage = PageMeta & {
   items: Array<EvaluationComparisonResponse>;
 };
 
+/**
+ * `skill_version`: a group per skill version read (`name@version`), an
+ * outcome reading several in each of theirs, and `null` for outcomes
+ * reading none; with `skill`, only that skill's versions, and `null`
+ * holds the outcomes of the same agent versions that didn't read it
+ * (what was observed beside it, not what the skill caused).
+ *
+ */
 export type OutcomeGrouping =
-  'none' | 'agent_version' | 'week' | 'template' | 'project';
+  'none' | 'agent_version' | 'week' | 'template' | 'project' | 'skill_version';
 
 /**
  * How the task came to be; `evaluation` for Kriterion's own.
@@ -801,7 +809,7 @@ export type OutcomeMeasures = {
 
 export type OutcomeGroup = {
   /**
-   * The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template).
+   * The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), a skill version (`name@version`), or null (`none`, tasks not from a template, or reading no skill).
    */
   key: string | null;
   measures: OutcomeMeasures;
@@ -3110,6 +3118,10 @@ export type SummarizeAgentOutcomesData = {
     projectId?: string;
     taskTemplateId?: string;
     origin?: OutcomeOrigin;
+    /**
+     * A skill's name; the outcomes that read a version of it (with `groupBy=skill_version`, see there).
+     */
+    skill?: string;
     /**
      * Finished at or after; 12 weeks ago by default.
      */

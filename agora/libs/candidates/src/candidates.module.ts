@@ -22,6 +22,7 @@ import { SkillCandidatesService } from './skill-candidates.service.js';
 import { SkillEvolutionSettingsEntity } from './skill-evolution-settings.entity.js';
 import { SkillEvolutionSettingsService } from './skill-evolution-settings.service.js';
 import { ExtractionProgress } from './extraction-progress.js';
+import { SignalProgress } from './signal-progress.js';
 import { SkillExtractionEntity } from './skill-extraction.entity.js';
 import { SkillExtractionsService } from './skill-extractions.service.js';
 
@@ -54,6 +55,7 @@ import { SkillExtractionsService } from './skill-extractions.service.js';
     CandidateProgress,
     SkillExtractionsService,
     ExtractionProgress,
+    SignalProgress,
   ],
   exports: [SkillCandidatesService, SkillEvolutionSettingsService],
 })

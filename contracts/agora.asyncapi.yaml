@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Agora events
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Events Agora publishes to the `agora.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -866,7 +866,7 @@ components:
       required: [extractionId, reason, agentId, skillId, candidateId, evidenceTaskIds, requestedBy]
       properties:
         extractionId: { $ref: "#/components/schemas/Uuid" }
-        reason: { type: string, enum: [person, revision] }
+        reason: { type: string, enum: [person, revision, opportunity, struggling] }
         agentId: { $ref: "#/components/schemas/Uuid" }
         skillId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
         candidateId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }

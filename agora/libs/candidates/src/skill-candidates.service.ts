@@ -331,11 +331,16 @@ export class SkillCandidatesService {
     payload: AgoraEventPayloads[T],
   ): Promise<void> {
     candidate.version += 1;
+    // In the learning project, where Kairos's automations on it can fire.
+    const { projectId } = await this.trials.settingsOf(
+      candidate.organizationId,
+    );
     await this.events.emit({
       eventType,
       aggregateId: candidate.id,
       aggregateVersion: candidate.version,
       organizationId: candidate.organizationId,
+      projectId,
       payload,
     });
   }

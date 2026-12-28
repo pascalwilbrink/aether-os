@@ -306,6 +306,7 @@ export type {
   SkillExtractionPage,
   SkillExtractionReason,
   SkillExtractionRequest,
+  SkillExtractionSignal,
   SkillExtractionStatus,
   SkillFile,
   SkillFiles,

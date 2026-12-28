@@ -13,6 +13,7 @@ import { EvaluatorEntity, EvaluatorVersionEntity } from '@kriterion/evaluators';
 import { JudgementEntity } from '@kriterion/judgements';
 import {
   AgentVersionRegressionEntity,
+  SkillSignalEntity,
   TaskOutcomeEntity,
 } from '@kriterion/outcomes';
 import { SuiteEntity, SuiteVersionEntity } from '@kriterion/suites';
@@ -30,6 +31,7 @@ export const entities = [
   EvaluationResultEntity,
   TaskOutcomeEntity,
   AgentVersionRegressionEntity,
+  SkillSignalEntity,
   AccessChangeEntity,
   RateLimitWindowEntity,
 ];

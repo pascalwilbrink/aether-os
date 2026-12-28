@@ -31,6 +31,9 @@ describe("settingsFromForm", () => {
           repetitions: "2",
           maxRevisions: "3",
           maxEvaluationCostUsd: "2.50",
+          extractStruggling: "on",
+          maxExtractionsPerWeek: "5",
+          strugglingBelowPercent: "40",
         }),
       ),
     ).toEqual({
@@ -43,6 +46,9 @@ describe("settingsFromForm", () => {
         repetitions: 2,
         maxRevisions: 3,
         maxEvaluationCostUsd: "2.50",
+        extractFrom: ["struggling"],
+        maxExtractionsPerWeek: 5,
+        strugglingBelow: 0.4,
       },
     });
     expect(settingsFromForm(reader({}))).toEqual({
@@ -53,6 +59,7 @@ describe("settingsFromForm", () => {
         curatorTemplateId: null,
         bar: "no_regression",
         maxEvaluationCostUsd: null,
+        extractFrom: [],
       },
     });
   });
@@ -98,5 +105,13 @@ describe("curatorProblems", () => {
     expect(curatorProblems(settings({ curatorTemplateId: null }))[0]).toContain(
       "curator template",
     );
+  });
+});
+
+describe("signals in the settings", () => {
+  it("refuses a struggling threshold over half", () => {
+    expect(settingsFromForm(reader({ strugglingBelowPercent: "60" }))).toEqual({
+      error: expect.stringContaining("from 5 to 50"),
+    });
   });
 });

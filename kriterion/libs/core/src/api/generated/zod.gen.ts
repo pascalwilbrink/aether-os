@@ -479,8 +479,23 @@ export const zEvaluationComparisonDetail = zEvaluationComparisonResponse.and(
   }),
 );
 
+/**
+ * `skill_version`: a group per skill version read (`name@version`), an
+ * outcome reading several in each of theirs, and `null` for outcomes
+ * reading none; with `skill`, only that skill's versions, and `null`
+ * holds the outcomes of the same agent versions that didn't read it
+ * (what was observed beside it, not what the skill caused).
+ *
+ */
 export const zOutcomeGrouping = z
-  .enum(['none', 'agent_version', 'week', 'template', 'project'])
+  .enum([
+    'none',
+    'agent_version',
+    'week',
+    'template',
+    'project',
+    'skill_version',
+  ])
   .default('none');
 
 /**
@@ -1244,6 +1259,7 @@ export const zSummarizeAgentOutcomesQuery = z.object({
   projectId: z.uuid().optional(),
   taskTemplateId: z.uuid().optional(),
   origin: zOutcomeOrigin.optional(),
+  skill: z.string().min(1).max(64).optional(),
   from: zTimestamp.optional(),
   to: zTimestamp.optional(),
 });

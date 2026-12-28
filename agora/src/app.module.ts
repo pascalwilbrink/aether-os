@@ -23,6 +23,7 @@ import {
   CandidatesModule,
   HEPHAESTUS_SUBSCRIPTIONS,
   KRITERION_SUBSCRIPTIONS,
+  SIGNAL_SUBSCRIPTIONS,
 } from '@agora/candidates';
 import { CouncilsModule } from '@agora/councils';
 import { SkillsModule } from '@agora/skills';
@@ -55,7 +56,7 @@ import { SkillsModule } from '@agora/skills';
       // Polis's access changes, through the inbox (AccessChangesModule).
       subscribe: {
         polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
-        kriterion: KRITERION_SUBSCRIPTIONS,
+        kriterion: [...KRITERION_SUBSCRIPTIONS, ...SIGNAL_SUBSCRIPTIONS],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
       send: {
