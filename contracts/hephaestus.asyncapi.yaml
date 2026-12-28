@@ -1040,6 +1040,9 @@ components:
             - $ref: "#/components/schemas/Uuid"
             - type: "null"
         startedBy: { type: string }
+        meetingId:
+          description: A meeting's session's Synaxis meeting (docs/synaxis.md); absent for a person's own.
+          $ref: "#/components/schemas/Uuid"
     SessionEnded:
       type: object
       additionalProperties: false
@@ -1050,6 +1053,10 @@ components:
         agentVersionId: { $ref: "#/components/schemas/Uuid" }
         startedBy: { type: string }
         reason: { enum: [closed, idle] }
+        meetingId:
+          description: A meeting's session's Synaxis meeting (docs/synaxis.md); absent for a person's own.
+          $ref: "#/components/schemas/Uuid"
+
     CouncilPlanProposed:
       type: object
       additionalProperties: false

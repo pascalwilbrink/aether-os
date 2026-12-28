@@ -31,6 +31,9 @@ import type {
   CheckAgentVersionData,
   CheckAgentVersionErrors,
   CheckAgentVersionResponses,
+  CreateMeetingSessionData,
+  CreateMeetingSessionErrors,
+  CreateMeetingSessionResponses,
   CreateSessionData,
   CreateSessionErrors,
   CreateSessionResponses,
@@ -67,6 +70,9 @@ import type {
   DestroyWorkspaceData,
   DestroyWorkspaceErrors,
   DestroyWorkspaceResponses,
+  EndMeetingSessionData,
+  EndMeetingSessionErrors,
+  EndMeetingSessionResponses,
   EndSessionData,
   EndSessionErrors,
   EndSessionResponses,
@@ -112,6 +118,9 @@ import type {
   ListExecutionEventsData,
   ListExecutionEventsErrors,
   ListExecutionEventsResponses,
+  ListMeetingSessionMessagesData,
+  ListMeetingSessionMessagesErrors,
+  ListMeetingSessionMessagesResponses,
   ListSessionMessagesData,
   ListSessionMessagesErrors,
   ListSessionMessagesResponses,
@@ -182,6 +191,9 @@ import type {
   RunSessionErrors,
   RunSessionResponse,
   RunSessionResponses,
+  SetMeetingSessionPeopleData,
+  SetMeetingSessionPeopleErrors,
+  SetMeetingSessionPeopleResponses,
   SetRoutineCredentialData,
   SetRoutineCredentialErrors,
   SetRoutineCredentialResponses,
@@ -1309,7 +1321,109 @@ export const reportRoutineRun = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The caller's own sessions in the project, newest first.
+ * Opens the session of a meeting's conversation with agents
+ * (../docs/synaxis.md, Agent meetings on Hephaestus): an agent session,
+ * or a council session with `councilId`, pinned as `createSession`
+ * pins them, started by `startedBy` (the person who started the
+ * meeting) and used by `people` too. The meeting's `brief` goes to the
+ * agent (a council's facilitator) with its instructions. One session
+ * per meeting: asking again for the same `meetingId` returns the first
+ * (`200`), whatever the rest of the request says.
+ *
+ */
+export const createMeetingSession = <ThrowOnError extends boolean = false>(
+  options: Options<CreateMeetingSessionData, ThrowOnError>,
+): RequestResult<
+  CreateMeetingSessionResponses,
+  CreateMeetingSessionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateMeetingSessionResponses,
+    CreateMeetingSessionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-sessions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Who takes part in a meeting's session besides the person who
+ * started it: they see it, read its messages and run it (each with
+ * `session:use` in its project). Replaces the list. Only a meeting's
+ * session (else a 404); an ended one changes no more (`SESSION_ENDED`).
+ *
+ */
+export const setMeetingSessionPeople = <ThrowOnError extends boolean = false>(
+  options: Options<SetMeetingSessionPeopleData, ThrowOnError>,
+): RequestResult<
+  SetMeetingSessionPeopleResponses,
+  SetMeetingSessionPeopleErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetMeetingSessionPeopleResponses,
+    SetMeetingSessionPeopleErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/people',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A meeting's session's conversation, oldest first, for its final transcript. Only a meeting's session (else a 404).
+ */
+export const listMeetingSessionMessages = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ListMeetingSessionMessagesData, ThrowOnError>,
+): RequestResult<
+  ListMeetingSessionMessagesResponses,
+  ListMeetingSessionMessagesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListMeetingSessionMessagesResponses,
+    ListMeetingSessionMessagesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/messages',
+    ...options,
+  });
+
+/**
+ * Ends a meeting's session when its meeting ends (`closed`); an ended one is returned unchanged. Only a meeting's session (else a 404).
+ */
+export const endMeetingSession = <ThrowOnError extends boolean = false>(
+  options: Options<EndMeetingSessionData, ThrowOnError>,
+): RequestResult<
+  EndMeetingSessionResponses,
+  EndMeetingSessionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    EndMeetingSessionResponses,
+    EndMeetingSessionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/end',
+    ...options,
+  });
+
+/**
+ * The caller's own sessions in the project (those they started; meetings' sessions are reached from their meeting), newest first.
  */
 export const listSessions = <ThrowOnError extends boolean = false>(
   options: Options<ListSessionsData, ThrowOnError>,
@@ -1332,7 +1446,8 @@ export const listSessions = <ThrowOnError extends boolean = false>(
  * like a task's: the agent's (`AGENT_NOT_PUBLISHED`, `AGENT_ARCHIVED`),
  * or the council's (`COUNCIL_UNAVAILABLE`) with its facilitator's and
  * each member's published agent version. The session acts for the
- * caller, read-only. Only the person who started it can see and use it.
+ * caller, read-only. Only the person who started it can see and use it
+ * (and, in a meeting's session, its `people`).
  *
  */
 export const createSession = <ThrowOnError extends boolean = false>(

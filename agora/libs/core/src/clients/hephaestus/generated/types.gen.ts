@@ -1987,6 +1987,41 @@ export type CreateSessionRequest = {
   title?: string;
 };
 
+/**
+ * Exactly one of `agentId` and `councilId`.
+ */
+export type MeetingSessionRequest = {
+  projectId: string;
+  meetingId: string;
+  agentId?: string;
+  councilId?: string;
+  /**
+   * The `sub` of the person who started the meeting.
+   */
+  startedBy: string;
+  /**
+   * The people taking part (the one who started it among them, for their name); the agents see their messages under these names.
+   */
+  people: Array<SessionPerson>;
+  title?: string;
+  /**
+   * What the meeting is about (its purpose, agenda and context), given to the agent with its instructions.
+   */
+  brief: string;
+};
+
+export type SessionPeopleRequest = {
+  people: Array<SessionPerson>;
+};
+
+export type SessionPerson = {
+  /**
+   * Their `sub`.
+   */
+  userId: string;
+  name: string;
+};
+
 export type SessionMember = {
   agentId: string;
   /**
@@ -2013,6 +2048,10 @@ export type SessionMessageAuthor = {
   kind: 'user' | 'agent' | 'facilitator' | 'member';
   agentId: string | null;
   agentVersionId: string | null;
+  /**
+   * A person's message's writer (their `sub`), kept since several people may write in a meeting's session; null for older messages and agents'.
+   */
+  userId: string | null;
 };
 
 export type SessionResponse = {
@@ -2044,6 +2083,14 @@ export type SessionResponse = {
    * The person's `sub`.
    */
   startedBy: string;
+  /**
+   * The Synaxis meeting whose conversation this is (docs/synaxis.md); null for a person's own session.
+   */
+  meetingId: string | null;
+  /**
+   * A meeting's session's people, who use it as the person who started it does; empty otherwise.
+   */
+  people: Array<SessionPerson>;
   title: string | null;
   status: SessionStatus;
   /**
@@ -5567,6 +5614,227 @@ export type ReportRoutineRunResponses = {
 
 export type ReportRoutineRunResponse =
   ReportRoutineRunResponses[keyof ReportRoutineRunResponses];
+
+export type CreateMeetingSessionData = {
+  body: MeetingSessionRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meeting-sessions';
+};
+
+export type CreateMeetingSessionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type CreateMeetingSessionError =
+  CreateMeetingSessionErrors[keyof CreateMeetingSessionErrors];
+
+export type CreateMeetingSessionResponses = {
+  /**
+   * The meeting's session, opened before
+   */
+  200: SessionResponse;
+  /**
+   * Opened
+   */
+  201: SessionResponse;
+};
+
+export type CreateMeetingSessionResponse =
+  CreateMeetingSessionResponses[keyof CreateMeetingSessionResponses];
+
+export type SetMeetingSessionPeopleData = {
+  body: SessionPeopleRequest;
+  path: {
+    organizationId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/people';
+};
+
+export type SetMeetingSessionPeopleErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type SetMeetingSessionPeopleError =
+  SetMeetingSessionPeopleErrors[keyof SetMeetingSessionPeopleErrors];
+
+export type SetMeetingSessionPeopleResponses = {
+  /**
+   * OK
+   */
+  200: SessionResponse;
+};
+
+export type SetMeetingSessionPeopleResponse =
+  SetMeetingSessionPeopleResponses[keyof SetMeetingSessionPeopleResponses];
+
+export type ListMeetingSessionMessagesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    sessionId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/messages';
+};
+
+export type ListMeetingSessionMessagesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListMeetingSessionMessagesError =
+  ListMeetingSessionMessagesErrors[keyof ListMeetingSessionMessagesErrors];
+
+export type ListMeetingSessionMessagesResponses = {
+  /**
+   * Oldest first
+   */
+  200: SessionMessagePage;
+};
+
+export type ListMeetingSessionMessagesResponse =
+  ListMeetingSessionMessagesResponses[keyof ListMeetingSessionMessagesResponses];
+
+export type EndMeetingSessionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/end';
+};
+
+export type EndMeetingSessionErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type EndMeetingSessionError =
+  EndMeetingSessionErrors[keyof EndMeetingSessionErrors];
+
+export type EndMeetingSessionResponses = {
+  /**
+   * Ended
+   */
+  200: SessionResponse;
+};
+
+export type EndMeetingSessionResponse =
+  EndMeetingSessionResponses[keyof EndMeetingSessionResponses];
 
 export type ListSessionsData = {
   body?: never;

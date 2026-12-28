@@ -75,6 +75,7 @@ export function roundSection(
 export function transcript(
   history: readonly SessionHistoryMessage[],
   members: readonly SessionMemberState[],
+  people: ReadonlyMap<string, string> = new Map(),
 ): string {
   const names = new Map(members.map((member) => [member.agentId, member.name]));
   const lines: string[] = [];
@@ -84,7 +85,7 @@ export function transcript(
     }
     const who =
       message.author.kind === 'user'
-        ? 'Person'
+        ? (people.get(message.author.userId ?? '') ?? 'Person')
         : message.author.kind === 'member'
           ? `${names.get(message.author.agentId ?? '') ?? 'A member'} (member)`
           : 'Facilitator';

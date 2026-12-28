@@ -24,6 +24,12 @@ export interface SessionMemberState {
   invited: boolean;
 }
 
+/** One of a meeting's session's people: their `sub` and name. */
+export interface SessionPersonState {
+  userId: string;
+  name: string;
+}
+
 /**
  * A conversation between a person and an agent in a project
  * (../../../../docs/interaction.md): the agent version is pinned when it
@@ -46,6 +52,11 @@ export interface SessionMemberState {
   'createdAt',
   'id',
 ])
+// One session per Synaxis meeting.
+@Index('uq_sessions_meeting_id', ['meetingId'], {
+  unique: true,
+  where: 'meeting_id IS NOT NULL',
+})
 // The reaper: active sessions by their last activity.
 @Index('ix_sessions_status_last_activity_at', ['status', 'lastActivityAt'])
 export class SessionEntity {
@@ -81,6 +92,18 @@ export class SessionEntity {
   /** The person's `sub`. */
   @Column({ type: 'text' })
   startedBy: string;
+
+  /** The Synaxis meeting whose conversation it is (../../../../docs/synaxis.md); null for a person's own. */
+  @Column({ type: 'uuid', nullable: true })
+  meetingId: string | null;
+
+  /** A meeting's session's people, who use it as `startedBy` does. */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  people: SessionPersonState[];
+
+  /** What the meeting is about, given to the agents with their instructions. */
+  @Column({ type: 'text', nullable: true })
+  brief: string | null;
 
   @Column({ type: 'text', nullable: true })
   title: string | null;

@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, type Repository } from 'typeorm';
+import { Brackets, IsNull, Not, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -99,12 +99,17 @@ export class SessionsService {
         now: new Date(),
       }),
     );
+    await this.announceStarted(entity);
+    return this.mapper.toResponse(entity);
+  }
+
+  private async announceStarted(entity: SessionEntity): Promise<void> {
     await this.events.emit({
       eventType: 'session.started',
       aggregateId: entity.id,
       aggregateVersion: entity.version,
-      organizationId,
-      projectId,
+      organizationId: entity.organizationId,
+      projectId: entity.projectId,
       payload: {
         sessionId: entity.id,
         agentId: entity.agentId,
@@ -112,9 +117,9 @@ export class SessionsService {
         councilId: entity.councilId,
         councilVersionId: entity.councilVersionId,
         startedBy: entity.startedBy,
+        ...(entity.meetingId ? { meetingId: entity.meetingId } : {}),
       },
     });
-    return this.mapper.toResponse(entity);
   }
 
   async list(
@@ -232,6 +237,81 @@ export class SessionsService {
   }
 
   /**
+   * Opens a meeting's session for Synaxis (../../../../docs/synaxis.md,
+   * Agent meetings on Hephaestus), or returns the one the meeting has.
+   */
+  @Transactional()
+  async openForMeeting(
+    organizationId: string,
+    body: ApiTypes.MeetingSessionRequest,
+  ): Promise<{ session: ApiTypes.SessionResponse; created: boolean }> {
+    const earlier = await this.sessions.findOne({
+      where: { organizationId, meetingId: body.meetingId },
+    });
+    if (earlier) {
+      return { session: this.mapper.toResponse(earlier), created: false };
+    }
+    await this.projects.assertAcceptsWrites(organizationId, body.projectId);
+    const subject = await this.subjects.pin(organizationId, body);
+    const entity = await this.sessions.save(
+      this.mapper.toEntity({
+        organizationId,
+        projectId: body.projectId,
+        ...subject,
+        startedBy: body.startedBy,
+        title: body.title ?? null,
+        meeting: {
+          meetingId: body.meetingId,
+          people: uniquePeople(body.people),
+          brief: body.brief,
+        },
+        now: new Date(),
+      }),
+    );
+    await this.announceStarted(entity);
+    return { session: this.mapper.toResponse(entity), created: true };
+  }
+
+  /** Replaces a meeting's session's people; an ended one changes no more. */
+  @Transactional()
+  async setPeople(
+    organizationId: string,
+    sessionId: string,
+    people: readonly ApiTypes.SessionPerson[],
+  ): Promise<ApiTypes.SessionResponse> {
+    const session = await this.loadMeeting(organizationId, sessionId, true);
+    if (session.status === 'ended') {
+      throw new SessionEndedError(sessionId);
+    }
+    session.people = uniquePeople(people);
+    return this.mapper.toResponse(await this.sessions.save(session));
+  }
+
+  /** A meeting's session's messages, for its final transcript. */
+  async meetingMessages(
+    organizationId: string,
+    sessionId: string,
+    page: PageRequest,
+  ): Promise<Page<ApiTypes.SessionMessage>> {
+    await this.loadMeeting(organizationId, sessionId);
+    return this.messages.page(sessionId, page);
+  }
+
+  /** Ends a meeting's session when its meeting ends (`closed`). */
+  @Transactional()
+  async endMeeting(
+    organizationId: string,
+    sessionId: string,
+  ): Promise<ApiTypes.SessionResponse> {
+    const session = await this.loadMeeting(organizationId, sessionId, true);
+    if (session.status === 'active') {
+      session.runningSince = null;
+      await this.markEnded(session, 'closed');
+    }
+    return this.mapper.toResponse(session);
+  }
+
+  /**
    * Starts a run: checks the input against the session (`threadId`, its
    * person, not ended, not running), adds the new `user` messages and the
    * frontend's `tool` answers, and takes the run lock.
@@ -262,7 +342,11 @@ export class SessionsService {
       throw new SessionBusyError(sessionId);
     }
     const history = await this.messages.history(sessionId);
-    const added = newMessages(history, input.messages);
+    const added = newMessages(
+      history,
+      input.messages,
+      this.access.principal().sub,
+    );
     if (added.length === 0) {
       throw new ValidationProblemException([
         {
@@ -453,6 +537,7 @@ export class SessionsService {
         agentVersionId: session.agentVersionId,
         startedBy: session.startedBy,
         reason,
+        ...(session.meetingId ? { meetingId: session.meetingId } : {}),
       },
     });
   }
@@ -464,13 +549,41 @@ export class SessionsService {
     sessionId: string,
     lock = false,
   ): Promise<SessionEntity> {
-    const session = await this.sessions.findOne({
-      where: {
-        id: sessionId,
+    const sub = this.access.principal().sub;
+    const query = this.sessions
+      .createQueryBuilder('session')
+      .where('session.id = :sessionId', { sessionId })
+      .andWhere('session.organization_id = :organizationId', {
         organizationId,
-        projectId,
-        startedBy: this.access.principal().sub,
-      },
+      })
+      .andWhere('session.project_id = :projectId', { projectId })
+      .andWhere(
+        new Brackets((who) =>
+          who
+            .where('session.started_by = :sub', { sub })
+            .orWhere('session.people @> :person::jsonb', {
+              person: JSON.stringify([{ userId: sub }]),
+            }),
+        ),
+      );
+    if (lock) {
+      query.setLock('pessimistic_write');
+    }
+    const session = await query.getOne();
+    if (!session) {
+      throw new NotFoundException(`Session ${sessionId} not found`);
+    }
+    return session;
+  }
+
+  /** A meeting's session of the organization, for Synaxis; 404 for any other. */
+  private async loadMeeting(
+    organizationId: string,
+    sessionId: string,
+    lock = false,
+  ): Promise<SessionEntity> {
+    const session = await this.sessions.findOne({
+      where: { id: sessionId, organizationId, meetingId: Not(IsNull()) },
       ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
     });
     if (!session) {
@@ -500,6 +613,7 @@ export class SessionsService {
 export function newMessages(
   history: readonly SessionHistoryMessage[],
   input: readonly ApiTypes.AguiMessage[],
+  userId: string | null = null,
 ): SessionHistoryMessage[] {
   const known = new Set(history.map((message) => message.messageId));
   const calls = new Map<string, string>();
@@ -527,7 +641,7 @@ export function newMessages(
         toolCalls: [],
         toolCallId: null,
         toolName: null,
-        author: { kind: 'user', agentId: null, agentVersionId: null },
+        author: { kind: 'user', agentId: null, agentVersionId: null, userId },
       });
     } else if (
       message.role === 'tool' &&
@@ -545,9 +659,23 @@ export function newMessages(
         toolCallId: message.toolCallId,
         toolName: calls.get(message.toolCallId) ?? null,
         // The frontend's answer, for the person.
-        author: { kind: 'user', agentId: null, agentVersionId: null },
+        author: { kind: 'user', agentId: null, agentVersionId: null, userId },
       });
     }
   }
   return added;
+}
+
+/** Each person once, by `sub` (the last name given wins). */
+function uniquePeople(
+  people: readonly ApiTypes.SessionPerson[],
+): ApiTypes.SessionPerson[] {
+  return [
+    ...new Map(
+      people.map((person) => [
+        person.userId,
+        { userId: person.userId, name: person.name },
+      ]),
+    ).values(),
+  ];
 }

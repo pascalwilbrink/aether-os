@@ -1197,6 +1197,29 @@ export const zCreateSessionRequest = z.object({
   title: z.string().min(1).max(200).optional(),
 });
 
+export const zSessionPerson = z.object({
+  userId: z.string().min(1).max(255),
+  name: z.string().min(1).max(200),
+});
+
+/**
+ * Exactly one of `agentId` and `councilId`.
+ */
+export const zMeetingSessionRequest = z.object({
+  projectId: z.uuid(),
+  meetingId: z.uuid(),
+  agentId: z.uuid().optional(),
+  councilId: z.uuid().optional(),
+  startedBy: z.string().min(1).max(255),
+  people: z.array(zSessionPerson).max(200),
+  title: z.string().min(1).max(200).optional(),
+  brief: z.string().min(1).max(20000),
+});
+
+export const zSessionPeopleRequest = z.object({
+  people: z.array(zSessionPerson).max(200),
+});
+
 export const zSessionMember = z.object({
   agentId: z.uuid(),
   agentVersionId: z.uuid(),
@@ -1211,6 +1234,7 @@ export const zSessionMessageAuthor = z.object({
   kind: z.enum(['user', 'agent', 'facilitator', 'member']),
   agentId: z.uuid().nullable(),
   agentVersionId: z.uuid().nullable(),
+  userId: z.string().nullable(),
 });
 
 export const zSessionResponse = z.object({
@@ -1224,6 +1248,8 @@ export const zSessionResponse = z.object({
   members: z.array(zSessionMember),
   mode: zSessionMode.nullable(),
   startedBy: z.string(),
+  meetingId: z.uuid().nullable(),
+  people: z.array(zSessionPerson),
   title: z.string().nullable(),
   status: zSessionStatus,
   endedReason: z.enum(['closed', 'idle']).nullable(),
@@ -2326,6 +2352,54 @@ export const zReportRoutineRunPath = z.object({
  * Recorded
  */
 export const zReportRoutineRunResponse = z.void();
+
+export const zCreateMeetingSessionBody = zMeetingSessionRequest;
+
+export const zCreateMeetingSessionPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The meeting's session, opened before
+ */
+export const zCreateMeetingSessionResponse = zSessionResponse;
+
+export const zSetMeetingSessionPeopleBody = zSessionPeopleRequest;
+
+export const zSetMeetingSessionPeoplePath = z.object({
+  organizationId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zSetMeetingSessionPeopleResponse = zSessionResponse;
+
+export const zListMeetingSessionMessagesPath = z.object({
+  organizationId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const zListMeetingSessionMessagesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Oldest first
+ */
+export const zListMeetingSessionMessagesResponse = zSessionMessagePage;
+
+export const zEndMeetingSessionPath = z.object({
+  organizationId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+/**
+ * Ended
+ */
+export const zEndMeetingSessionResponse = zSessionResponse;
 
 export const zListSessionsPath = z.object({
   organizationId: z.uuid(),

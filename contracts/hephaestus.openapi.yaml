@@ -1392,6 +1392,119 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/DomainError" }
 
+  /v1/organizations/{organizationId}/meeting-sessions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [sessions]
+      operationId: createMeetingSession
+      x-permission: "`platform:manage` (platform services only: Synaxis)"
+      description: |
+        Opens the session of a meeting's conversation with agents
+        (../docs/synaxis.md, Agent meetings on Hephaestus): an agent session,
+        or a council session with `councilId`, pinned as `createSession`
+        pins them, started by `startedBy` (the person who started the
+        meeting) and used by `people` too. The meeting's `brief` goes to the
+        agent (a council's facilitator) with its instructions. One session
+        per meeting: asking again for the same `meetingId` returns the first
+        (`200`), whatever the rest of the request says.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingSessionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The meeting's session, opened before
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "201":
+          description: Opened
+          headers:
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/meeting-sessions/{sessionId}/people:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SessionId"
+    put:
+      tags: [sessions]
+      operationId: setMeetingSessionPeople
+      x-permission: "`platform:manage` (platform services only: Synaxis)"
+      description: |
+        Who takes part in a meeting's session besides the person who
+        started it: they see it, read its messages and run it (each with
+        `session:use` in its project). Replaces the list. Only a meeting's
+        session (else a 404); an ended one changes no more (`SESSION_ENDED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionPeopleRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/meeting-sessions/{sessionId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SessionId"
+    get:
+      tags: [sessions]
+      operationId: listMeetingSessionMessages
+      x-permission: "`platform:read` (platform services only: Synaxis)"
+      description: A meeting's session's conversation, oldest first, for its final transcript. Only a meeting's session (else a 404).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionMessagePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/meeting-sessions/{sessionId}/end:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SessionId"
+    post:
+      tags: [sessions]
+      operationId: endMeetingSession
+      x-permission: "`platform:manage` (platform services only: Synaxis)"
+      description: Ends a meeting's session when its meeting ends (`closed`); an ended one is returned unchanged. Only a meeting's session (else a 404).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Ended
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/organizations/{organizationId}/projects/{projectId}/sessions:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1408,7 +1521,8 @@ paths:
         like a task's: the agent's (`AGENT_NOT_PUBLISHED`, `AGENT_ARCHIVED`),
         or the council's (`COUNCIL_UNAVAILABLE`) with its facilitator's and
         each member's published agent version. The session acts for the
-        caller, read-only. Only the person who started it can see and use it.
+        caller, read-only. Only the person who started it can see and use it
+        (and, in a meeting's session, its `people`).
       requestBody:
         required: true
         content:
@@ -1433,7 +1547,7 @@ paths:
       tags: [sessions]
       operationId: listSessions
       x-permission: "`session:use` in the project"
-      description: The caller's own sessions in the project, newest first.
+      description: The caller's own sessions in the project (those they started; meetings' sessions are reached from their meeting), newest first.
       parameters:
         - name: status
           in: query
@@ -1460,7 +1574,7 @@ paths:
     get:
       tags: [sessions]
       operationId: getSession
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1480,7 +1594,7 @@ paths:
     get:
       tags: [sessions]
       operationId: listSessionMessages
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: The conversation, oldest first.
       parameters:
         - $ref: "#/components/parameters/Limit"
@@ -1504,7 +1618,7 @@ paths:
     get:
       tags: [sessions]
       operationId: listCouncilPlans
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: A council session's plans (docs/councils.md, Planning and delegation), oldest first.
       parameters:
         - $ref: "#/components/parameters/Limit"
@@ -1616,7 +1730,7 @@ paths:
     get:
       tags: [sessions]
       operationId: listDeliberationRounds
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: A council session's deliberation rounds (docs/councils.md), oldest first; none in an agent session.
       parameters:
         - $ref: "#/components/parameters/Limit"
@@ -1640,7 +1754,7 @@ paths:
     get:
       tags: [sessions]
       operationId: listSessionSyntheses
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: |
         A council session's syntheses (docs/councils.md, Synthesis): what
         the facilitator wrote after a discussion (what was asked, concluded,
@@ -1668,7 +1782,7 @@ paths:
     post:
       tags: [sessions]
       operationId: setSessionMode
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: >-
         Switches a council session's mode, among those its council allows (`direct` with
         `allowDirectInteraction`, `facilitated` always, `discussion` with `allowDiscussion`;
@@ -1700,7 +1814,7 @@ paths:
     post:
       tags: [sessions]
       operationId: endSession
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: Ends the session (its messages stay); ending an ended session returns it unchanged.
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1721,7 +1835,7 @@ paths:
     post:
       tags: [sessions]
       operationId: runSession
-      x-permission: "`session:use` in the project; only the person who started it"
+      x-permission: "`session:use` in the project; only the person who started it, or one of a meeting's session's `people`"
       description: |
         The session's AG-UI endpoint (`../docs/interaction.md`; the AG-UI
         protocol, docs.ag-ui.com): takes a `RunAgentInput` and streams AG-UI
@@ -4429,6 +4543,49 @@ components:
         agentId: { type: string, format: uuid }
         councilId: { type: string, format: uuid }
         title: { type: string, minLength: 1, maxLength: 200 }
+    MeetingSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [projectId, meetingId, startedBy, people, brief]
+      description: Exactly one of `agentId` and `councilId`.
+      properties:
+        projectId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        agentId: { type: string, format: uuid }
+        councilId: { type: string, format: uuid }
+        startedBy:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The `sub` of the person who started the meeting.
+        people:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/SessionPerson" }
+          description: The people taking part (the one who started it among them, for their name); the agents see their messages under these names.
+        title: { type: string, minLength: 1, maxLength: 200 }
+        brief:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: What the meeting is about (its purpose, agenda and context), given to the agent with its instructions.
+    SessionPeopleRequest:
+      type: object
+      additionalProperties: false
+      required: [people]
+      properties:
+        people:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/SessionPerson" }
+    SessionPerson:
+      type: object
+      additionalProperties: false
+      required: [userId, name]
+      properties:
+        userId:
+          { type: string, minLength: 1, maxLength: 255, description: "Their `sub`." }
+        name: { type: string, minLength: 1, maxLength: 200 }
     SessionMember:
       type: object
       required:
@@ -4454,7 +4611,7 @@ components:
           description: Taking part in the conversation (required members always are; others once invited or addressed).
     SessionMessageAuthor:
       type: object
-      required: [kind, agentId, agentVersionId]
+      required: [kind, agentId, agentVersionId, userId]
       properties:
         kind:
           type: string
@@ -4462,6 +4619,9 @@ components:
           description: "`user`: the person; `agent`: an agent session's agent; `facilitator` and `member`: a council's."
         agentId: { type: [string, "null"], format: uuid }
         agentVersionId: { type: [string, "null"], format: uuid }
+        userId:
+          type: [string, "null"]
+          description: A person's message's writer (their `sub`), kept since several people may write in a meeting's session; null for older messages and agents'.
     SessionResponse:
       type: object
       required:
@@ -4476,6 +4636,8 @@ components:
           members,
           mode,
           startedBy,
+          meetingId,
+          people,
           title,
           status,
           endedReason,
@@ -4513,6 +4675,14 @@ components:
             - type: "null"
           description: A council session's current way of working (docs/councils.md, Collaboration modes); null in an agent session.
         startedBy: { type: string, description: "The person's `sub`." }
+        meetingId:
+          type: [string, "null"]
+          format: uuid
+          description: The Synaxis meeting whose conversation this is (docs/synaxis.md); null for a person's own session.
+        people:
+          type: array
+          items: { $ref: "#/components/schemas/SessionPerson" }
+          description: A meeting's session's people, who use it as the person who started it does; empty otherwise.
         title: { type: [string, "null"] }
         status: { $ref: "#/components/schemas/SessionStatus" }
         endedReason:
