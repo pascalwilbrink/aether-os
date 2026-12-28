@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -28,6 +28,14 @@ info:
     tasks' events, and scores the run (pass rates, verification rounds, judge
     scores) when every task has finished.
 
+    Agent outcomes (`../docs/outcomes.md`): one outcome per finished task
+    with an agent version, folded from Hephaestus's events (verification,
+    reviews, delivery, ratings, what it used), kept 400 days. Read as
+    measures with 95% intervals (Wilson's), per agent version, week,
+    template or project, and as a comparison of two versions of an agent.
+    Across the organization they need `org:insights:read`; within one
+    project, `task:read` there.
+
     Organizations belong to Polis: an evaluator write in a suspended
     organization (`ORGANIZATION_SUSPENDED`) is refused (409); if Polis
     can't be reached, `503`.
@@ -51,6 +59,7 @@ tags:
   - name: judgements
   - name: suites
   - name: evaluations
+  - name: outcomes
 
 paths:
   /v1/organizations/{organizationId}/evaluators:
@@ -825,6 +834,143 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EvaluationResultPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/agent-outcomes/summary:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [outcomes]
+      operationId: summarizeAgentOutcomes
+      x-permission: "`org:insights:read`, or `task:read` in the `projectId` asked for"
+      description: |
+        The measures of the outcomes that match, in groups (`groupBy`;
+        `none`, one group). Weeks are ISO weeks (UTC), keyed by their
+        Monday; the other groups by the ID, a template's `null` for tasks
+        not from one. Outcomes from Kriterion's own evaluations count only
+        when `origin=evaluation` asks for them. At most 200 groups: weeks
+        oldest first, the rest most outcomes first.
+      parameters:
+        - name: groupBy
+          in: query
+          schema: { $ref: "#/components/schemas/OutcomeGrouping" }
+        - name: agentId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: agentVersionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: projectId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: taskTemplateId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: origin
+          in: query
+          schema: { $ref: "#/components/schemas/OutcomeOrigin" }
+        - name: from
+          in: query
+          description: Finished at or after; 12 weeks ago by default.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+        - name: to
+          in: query
+          description: Finished before; now by default.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutcomeSummaryResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/agents/{agentId}/version-comparison:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: agentId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [outcomes]
+      operationId: compareAgentVersions
+      x-permission: "`org:insights:read`, or `task:read` in the `projectId` asked for"
+      description: |
+        Two versions of the agent side by side (production outcomes only):
+        by default the version whose outcomes started last and the one
+        before it. Each measure is called `better`, `worse`,
+        `no_clear_difference` or `too_few` (fewer than 20 on either side):
+        better or worse only when the intervals don't overlap (a lower
+        rejection rate is better). The success rate leaves out
+        infrastructure failures here. With `sameTemplates` (the default),
+        only tasks from templates both versions ran count, when each has at
+        least 20 such outcomes; otherwise all, and `sameTemplates` is false.
+        Each version's latest completed evaluation on a suite version both
+        were evaluated on is beside it. No outcomes at all is a 404.
+      parameters:
+        - name: versionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: againstVersionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: sameTemplates
+          in: query
+          schema: { type: boolean, default: true }
+        - name: projectId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VersionComparisonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/agent-outcomes:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [outcomes]
+      operationId: listAgentOutcomes
+      x-permission: "`task:read` in the project"
+      description: The project's outcomes, the latest finished first (IDs and figures; Iris links each to its task). Evaluations' only with `origin=evaluation`.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: agentId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: agentVersionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: taskTemplateId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/OutcomeStatus" }
+        - name: origin
+          in: query
+          schema: { $ref: "#/components/schemas/OutcomeOrigin" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The latest finished first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentOutcomePage" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -1635,3 +1781,249 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/EvaluationResultResponse" }
+
+    # ---------- outcomes ----------
+    OutcomeGrouping:
+      type: string
+      enum: [none, agent_version, week, template, project]
+      default: none
+    OutcomeOrigin:
+      type: string
+      description: How the task came to be; `evaluation` for Kriterion's own.
+      enum: [person, automation, subtask, evaluation]
+    OutcomeStatus:
+      type: string
+      enum: [succeeded, failed, cancelled]
+    OutcomeMeasure:
+      type: string
+      enum:
+        [
+          successRate,
+          firstRoundPassRate,
+          acceptedAsDelivered,
+          rejectionRate,
+          mergedRate,
+          ratedGood,
+        ]
+    Rate:
+      type: object
+      required: [hits, count, value, low, high]
+      description: A proportion with its 95% interval (Wilson's); `value`, `low` and `high` null when `count` is 0.
+      properties:
+        hits: { type: integer, minimum: 0 }
+        count: { type: integer, minimum: 0 }
+        value: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        low: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        high: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+    OutcomeMeasures:
+      type: object
+      required:
+        [
+          outcomes,
+          succeeded,
+          failed,
+          cancelled,
+          infrastructureFailures,
+          unchecked,
+          successRate,
+          firstRoundPassRate,
+          acceptedAsDelivered,
+          rejectionRate,
+          mergedRate,
+          ratedGood,
+          meanJudgeScore,
+          meanVerificationRounds,
+          medianDurationSeconds,
+          failuresByReason,
+        ]
+      properties:
+        outcomes: { type: integer, minimum: 0 }
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        cancelled: { type: integer, minimum: 0 }
+        infrastructureFailures: { type: integer, minimum: 0 }
+        unchecked:
+          type: integer
+          minimum: 0
+          description: Outcomes with no check beyond finishing (no acceptance criteria, no review, no rating).
+        successRate:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Succeeded of succeeded and failed (a cancelled task doesn't count).
+        firstRoundPassRate:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Of the tasks verified, those whose first round passed every check.
+        acceptedAsDelivered:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Of the tasks a person reviewed, approved without changes requested.
+        rejectionRate:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Of the tasks a person reviewed, rejected.
+        mergedRate:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Of the pull requests merged or closed, merged.
+        ratedGood:
+          allOf: [{ $ref: "#/components/schemas/Rate" }]
+          description: Good of the ratings people gave (sparse; never the headline).
+        meanJudgeScore: { oneOf: [{ type: number }, { type: "null" }] }
+        meanVerificationRounds: { oneOf: [{ type: number }, { type: "null" }] }
+        medianDurationSeconds:
+          description: Created to finished, without the time paused or waiting for a review.
+          oneOf: [{ type: number }, { type: "null" }]
+        failuresByReason:
+          type: array
+          items:
+            type: object
+            required: [reason, count]
+            properties:
+              reason: { type: string }
+              count: { type: integer, minimum: 1 }
+    OutcomeGroup:
+      type: object
+      required: [key, measures]
+      properties:
+        key:
+          description: The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template).
+          oneOf: [{ type: string }, { type: "null" }]
+        measures: { $ref: "#/components/schemas/OutcomeMeasures" }
+    OutcomeSummaryResponse:
+      type: object
+      required: [groupBy, from, to, groups]
+      properties:
+        groupBy: { $ref: "#/components/schemas/OutcomeGrouping" }
+        from: { $ref: "#/components/schemas/Timestamp" }
+        to: { $ref: "#/components/schemas/Timestamp" }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/OutcomeGroup" }
+    ComparedVersion:
+      type: object
+      required: [agentVersionId, firstFinishedAt, measures, evaluation]
+      properties:
+        agentVersionId: { type: string, format: uuid }
+        firstFinishedAt: { $ref: "#/components/schemas/Timestamp" }
+        measures: { $ref: "#/components/schemas/OutcomeMeasures" }
+        evaluation:
+          description: Its latest completed evaluation on a suite version both versions were evaluated on.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [evaluationId, projectId, suiteId, suiteVersionId, summary]
+              properties:
+                evaluationId: { type: string, format: uuid }
+                projectId: { type: string, format: uuid }
+                suiteId: { type: string, format: uuid }
+                suiteVersionId: { type: string, format: uuid }
+                summary: { $ref: "#/components/schemas/EvaluationSummary" }
+    VersionComparisonResponse:
+      type: object
+      required: [agentId, version, against, sameTemplates, taskTemplateIds, verdicts]
+      properties:
+        agentId: { type: string, format: uuid }
+        version: { $ref: "#/components/schemas/ComparedVersion" }
+        against:
+          description: Null when the agent has outcomes of one version only.
+          oneOf: [{ $ref: "#/components/schemas/ComparedVersion" }, { type: "null" }]
+        sameTemplates:
+          type: boolean
+          description: Whether only tasks from the templates both ran count.
+        taskTemplateIds:
+          type: array
+          items: { type: string, format: uuid }
+        verdicts:
+          type: array
+          items:
+            type: object
+            required: [measure, verdict]
+            properties:
+              measure: { $ref: "#/components/schemas/OutcomeMeasure" }
+              verdict:
+                type: string
+                enum: [better, worse, no_clear_difference, too_few]
+    AgentOutcome:
+      type: object
+      required:
+        [
+          taskId,
+          organizationId,
+          projectId,
+          topLevelTaskId,
+          parentTaskId,
+          agentId,
+          agentVersionId,
+          taskTemplateId,
+          taskTemplateVersion,
+          origin,
+          status,
+          failureReason,
+          cancelledBy,
+          createdAt,
+          finishedAt,
+          durationSeconds,
+          executions,
+          verificationRounds,
+          firstRoundPassed,
+          agentReviewRounds,
+          agentReviewBlockingFindings,
+          review,
+          changesRequested,
+          delivery,
+          judgeScore,
+          feedbackGood,
+          feedbackBad,
+          skills,
+          knowledgeUsed,
+          version,
+          updatedAt,
+        ]
+      properties:
+        taskId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        topLevelTaskId: { type: string, format: uuid }
+        parentTaskId: { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
+        agentId: { type: string, format: uuid }
+        agentVersionId: { type: string, format: uuid }
+        taskTemplateId: { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
+        taskTemplateVersion: { oneOf: [{ type: integer }, { type: "null" }] }
+        origin: { $ref: "#/components/schemas/OutcomeOrigin" }
+        status: { $ref: "#/components/schemas/OutcomeStatus" }
+        failureReason: { oneOf: [{ type: string }, { type: "null" }] }
+        cancelledBy: { oneOf: [{ type: string }, { type: "null" }] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        durationSeconds: { oneOf: [{ type: number }, { type: "null" }] }
+        executions: { oneOf: [{ type: integer }, { type: "null" }] }
+        verificationRounds: { type: integer, minimum: 0 }
+        firstRoundPassed: { oneOf: [{ type: boolean }, { type: "null" }] }
+        agentReviewRounds: { type: integer, minimum: 0 }
+        agentReviewBlockingFindings: { type: integer, minimum: 0 }
+        review:
+          type: string
+          enum: [none, approved, approved_after_changes, rejected]
+        changesRequested: { type: integer, minimum: 0 }
+        delivery:
+          type: string
+          enum: [none, pull_request_open, merged, closed_unmerged]
+        judgeScore: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        feedbackGood: { type: integer, minimum: 0 }
+        feedbackBad: { type: integer, minimum: 0 }
+        skills:
+          type: array
+          items:
+            type: object
+            required: [name, version]
+            properties:
+              name: { type: string }
+              version: { type: string }
+        knowledgeUsed: { type: integer, minimum: 0 }
+        version: { type: integer, minimum: 1 }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    AgentOutcomePage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/AgentOutcome" }

@@ -160,9 +160,9 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 | `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Kairos, Iris |
 | `artifact.created` | `artifactId`, `taskId`, `kind`, `status`, `primary` | Iris, Kriterion, Ergon (a primary artifact of a task for a work item, linked as its output) |
 | `artifact.status-changed` | `artifactId`, `from`, `to`, `revisionOf` | Iris, Kriterion, Ergon (a linked artifact's state) |
-| `artifact.delivery-changed` | `artifactId`, `taskId`, `kind` (`pull_request`), `state`, when it changed (`outcomes.md`) | Kriterion later |
-| `task.feedback-recorded` / `task.feedback-withdrawn` | `feedbackId`, `taskId`, `agentVersionId`, `rating`, `previousRating`; never the comment (`outcomes.md`) | Kriterion later |
-| `task.outcome-recorded` | `taskId`, `agentVersionId`, `status`, `executions`, `pausedSeconds`, `reviewWaitSeconds`, the skills read and the knowledge used (`outcomes.md`) | Kriterion later |
+| `artifact.delivery-changed` | `artifactId`, `taskId`, `kind` (`pull_request`), `state`, when it changed (`outcomes.md`) | Kriterion (outcomes) |
+| `task.feedback-recorded` / `task.feedback-withdrawn` | `feedbackId`, `taskId`, `agentVersionId`, `rating`, `previousRating`; never the comment (`outcomes.md`) | Kriterion (outcomes) |
+| `task.outcome-recorded` | `taskId`, `agentVersionId`, `status`, `executions`, `pausedSeconds`, `reviewWaitSeconds`, the skills read and the knowledge used (`outcomes.md`) | Kriterion (outcomes) |
 | `artifact.deleted` | `artifactId` | Iris, Kriterion |
 | `session.started` | `sessionId`, `agentId` (a council session's facilitator), `agentVersionId`, `councilId`, `councilVersionId` (`councils.md`), `startedBy` (`interaction.md`) | later Iris |
 | `session.ended` | the same, and `reason` (`closed`, `idle`); usage is Pylon's, per session | later Iris |

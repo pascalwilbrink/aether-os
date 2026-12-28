@@ -43,6 +43,10 @@ export const zEnv = z.object({
    * `costUsd`, and cancelling one at its `maxCostUsd`); 0: never (tests).
    */
   EVALUATION_COST_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
+  // Agent outcomes (docs/outcomes.md): how long they're kept, and how often
+  // older ones are deleted (0: never, as in tests).
+  OUTCOME_RETENTION_DAYS: z.coerce.number().int().positive().default(400),
+  OUTCOME_PRUNE_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
 });
 
 export type Env = z.infer<typeof zEnv>;

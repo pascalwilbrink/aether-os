@@ -1,6 +1,6 @@
 # Agent outcomes: are agents getting better?
 
-**Status:** design (2026-12-27); step 1 built (the signals in Hephaestus: feedback, `artifact.delivery-changed`, `task.outcome-recorded`, Iris's rating on the task page). Queued after multi-factor authentication (`mfa.md`). It details phase 2 of `learning.md` (learning signals) and adds what that phase left out: **looking at them over time**, per agent and per version, so an organization can tell whether its agents are improving, holding steady or getting worse.
+**Status:** design (2026-12-27); steps 1 and 2 built (the signals in Hephaestus: feedback, `artifact.delivery-changed`, `task.outcome-recorded`, Iris's rating on the task page; Kriterion's `task_outcomes`, measures with intervals, version comparisons, `org:insights:read`, retention), without the backfill and cost (below). Queued after multi-factor authentication (`mfa.md`). It details phase 2 of `learning.md` (learning signals) and adds what that phase left out: **looking at them over time**, per agent and per version, so an organization can tell whether its agents are improving, holding steady or getting worse.
 
 Today the answer to "are my agents getting smarter?" is "nobody can tell". Hephaestus records how every task went (verification rounds, reviews, failures, cost), Kriterion evaluates an exact agent version on a suite, and Pylon knows what everything cost. But no service puts a task's outcome next to its agent version, and no page shows a trend. Agents only change through versions people publish and knowledge people accept (`learning.md`). So the question is really two questions: **did the version we published do better than the one before**, and **is this agent's work getting better over the weeks**.
 
@@ -91,7 +91,11 @@ Summaries are computed with SQL over `task_outcomes` (indexed by organization, a
 ## Build order
 
 1. **Signals in Hephaestus** (built): feedback (API, table, events, Iris's buttons), `artifact.delivery-changed`, `task.outcome-recorded` with the skills and knowledge used. Tests: Hephaestus e2e (`test/outcomes.e2e-spec.ts`, and the pull request's states in `repositories.int-spec.ts`).
-2. **Outcomes in Kriterion:** `task_outcomes` folded from the events (idempotent, out of order), the summary and comparison API with intervals, `org:insights:read` in Krepis, retention, purges, the backfill. Tests: Kriterion e2e with Hephaestus's events replayed, the interval math on known values.
+2. **Outcomes in Kriterion** (built, `../kriterion/CLAUDE.md` Agent outcomes): `task_outcomes` folded from the events (idempotent, out of order), the summary and comparison API with intervals, `org:insights:read` in Krepis, retention, purges. Tests: Kriterion e2e with Hephaestus's events replayed (`test/outcomes.e2e-spec.ts`), the interval math on known values (`measures.spec.ts`). As built:
+   - **Out of order without retries:** the first event about a task makes its row; it counts once `task.created` and a final event are in. Nothing waits for `task.created` (`TaskNotSeenYetError` is evaluations' only), so a task created before Kriterion subscribed is simply never counted.
+   - **Origins** come from `task.created` as it is: `subtask`, `evaluation` (`requestedBy` `kriterion`), `automation` (`kairos`, workflows too) and `person`; `workflow` and `council` need an `origin` on `task.created` (open).
+   - **Review** counts people's decisions on any of the task's drafts, not only the primary artifact's.
+   - **Not built:** the backfill (proposed instead: Hephaestus announcing finished tasks' outcomes in one event each, since replaying `task.created` reaches every consumer) and `costUsd` (no final event carries it; Pylon's usage per task tree, as evaluations' cost).
 3. **Pages:** Iris's Outcomes tab and Atlas's Agent quality page, the flow's browser suite covering both.
 4. **Regressions:** `agent-version.regression-detected`, Kerykes's notification, the regression marked on both pages.
 5. **Later:** outcomes per skill version and knowledge item (what phase 4's extraction and evaluation start from, `skills.md`), councils' sessions, service accounts' ratings.

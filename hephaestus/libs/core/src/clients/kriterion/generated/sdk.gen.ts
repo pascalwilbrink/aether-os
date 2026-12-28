@@ -18,6 +18,9 @@ import type {
   CancelEvaluationData,
   CancelEvaluationErrors,
   CancelEvaluationResponses,
+  CompareAgentVersionsData,
+  CompareAgentVersionsErrors,
+  CompareAgentVersionsResponses,
   CreateEvaluationData,
   CreateEvaluationErrors,
   CreateEvaluationResponses,
@@ -60,6 +63,9 @@ import type {
   GetSuiteVersionData,
   GetSuiteVersionErrors,
   GetSuiteVersionResponses,
+  ListAgentOutcomesData,
+  ListAgentOutcomesErrors,
+  ListAgentOutcomesResponses,
   ListEvaluationResultsData,
   ListEvaluationResultsErrors,
   ListEvaluationResultsResponses,
@@ -81,6 +87,9 @@ import type {
   PublishEvaluatorVersionData,
   PublishEvaluatorVersionErrors,
   PublishEvaluatorVersionResponses,
+  SummarizeAgentOutcomesData,
+  SummarizeAgentOutcomesErrors,
+  SummarizeAgentOutcomesResponses,
   UpdateEvaluatorData,
   UpdateEvaluatorErrors,
   UpdateEvaluatorResponses,
@@ -691,5 +700,82 @@ export const listEvaluationResults = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results',
+    ...options,
+  });
+
+/**
+ * The measures of the outcomes that match, in groups (`groupBy`;
+ * `none`, one group). Weeks are ISO weeks (UTC), keyed by their
+ * Monday; the other groups by the ID, a template's `null` for tasks
+ * not from one. Outcomes from Kriterion's own evaluations count only
+ * when `origin=evaluation` asks for them. At most 200 groups: weeks
+ * oldest first, the rest most outcomes first.
+ *
+ */
+export const summarizeAgentOutcomes = <ThrowOnError extends boolean = false>(
+  options: Options<SummarizeAgentOutcomesData, ThrowOnError>,
+): RequestResult<
+  SummarizeAgentOutcomesResponses,
+  SummarizeAgentOutcomesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    SummarizeAgentOutcomesResponses,
+    SummarizeAgentOutcomesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agent-outcomes/summary',
+    ...options,
+  });
+
+/**
+ * Two versions of the agent side by side (production outcomes only):
+ * by default the version whose outcomes started last and the one
+ * before it. Each measure is called `better`, `worse`,
+ * `no_clear_difference` or `too_few` (fewer than 20 on either side):
+ * better or worse only when the intervals don't overlap (a lower
+ * rejection rate is better). The success rate leaves out
+ * infrastructure failures here. With `sameTemplates` (the default),
+ * only tasks from templates both versions ran count, when each has at
+ * least 20 such outcomes; otherwise all, and `sameTemplates` is false.
+ * Each version's latest completed evaluation on a suite version both
+ * were evaluated on is beside it. No outcomes at all is a 404.
+ *
+ */
+export const compareAgentVersions = <ThrowOnError extends boolean = false>(
+  options: Options<CompareAgentVersionsData, ThrowOnError>,
+): RequestResult<
+  CompareAgentVersionsResponses,
+  CompareAgentVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    CompareAgentVersionsResponses,
+    CompareAgentVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/version-comparison',
+    ...options,
+  });
+
+/**
+ * The project's outcomes, the latest finished first (IDs and figures; Iris links each to its task). Evaluations' only with `origin=evaluation`.
+ */
+export const listAgentOutcomes = <ThrowOnError extends boolean = false>(
+  options: Options<ListAgentOutcomesData, ThrowOnError>,
+): RequestResult<
+  ListAgentOutcomesResponses,
+  ListAgentOutcomesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListAgentOutcomesResponses,
+    ListAgentOutcomesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/agent-outcomes',
     ...options,
   });

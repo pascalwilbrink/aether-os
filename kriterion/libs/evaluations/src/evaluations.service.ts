@@ -115,6 +115,55 @@ export class EvaluationsService {
     );
   }
 
+  /**
+   * Each of two agent versions' latest completed evaluation on the suite
+   * version both were last evaluated on (docs/outcomes.md, the version
+   * comparison); empty when they share none. Within a project when given.
+   */
+  async latestOnSharedSuite(
+    organizationId: string,
+    agentVersionIds: readonly [string, string],
+    projectId?: string,
+  ): Promise<Map<string, ApiTypes.EvaluationResponse>> {
+    const completed = () => {
+      const query = this.evaluations
+        .createQueryBuilder('evaluation')
+        .where('evaluation.organizationId = :organizationId', {
+          organizationId,
+        })
+        .andWhere("evaluation.status = 'completed'")
+        .andWhere('evaluation.agentVersionId IN (:...agentVersionIds)', {
+          agentVersionIds: [...agentVersionIds],
+        });
+      return projectId
+        ? query.andWhere('evaluation.projectId = :projectId', { projectId })
+        : query;
+    };
+    const shared = await completed()
+      .select('evaluation.suiteVersionId', 'suiteVersionId')
+      .groupBy('evaluation.suiteVersionId')
+      .having('count(DISTINCT evaluation.agentVersionId) = 2')
+      .orderBy('max(evaluation.completedAt)', 'DESC')
+      .limit(1)
+      .getRawOne<{ suiteVersionId: string }>();
+    const latest = new Map<string, ApiTypes.EvaluationResponse>();
+    if (!shared) return latest;
+    const evaluations = await completed()
+      .andWhere('evaluation.suiteVersionId = :suiteVersionId', shared)
+      .orderBy('evaluation.completedAt', 'DESC')
+      .addOrderBy('evaluation.id', 'DESC')
+      .getMany();
+    for (const evaluation of evaluations) {
+      if (!latest.has(evaluation.agentVersionId)) {
+        latest.set(
+          evaluation.agentVersionId,
+          this.mapper.toResponse(evaluation),
+        );
+      }
+    }
+    return latest;
+  }
+
   async listResults(
     organizationId: string,
     projectId: string,

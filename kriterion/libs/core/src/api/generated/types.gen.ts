@@ -490,6 +490,171 @@ export type EvaluationResultPage = PageMeta & {
   items: Array<EvaluationResultResponse>;
 };
 
+export type OutcomeGrouping =
+  'none' | 'agent_version' | 'week' | 'template' | 'project';
+
+/**
+ * How the task came to be; `evaluation` for Kriterion's own.
+ */
+export type OutcomeOrigin = 'person' | 'automation' | 'subtask' | 'evaluation';
+
+export type OutcomeStatus = 'succeeded' | 'failed' | 'cancelled';
+
+export type OutcomeMeasure =
+  | 'successRate'
+  | 'firstRoundPassRate'
+  | 'acceptedAsDelivered'
+  | 'rejectionRate'
+  | 'mergedRate'
+  | 'ratedGood';
+
+/**
+ * A proportion with its 95% interval (Wilson's); `value`, `low` and `high` null when `count` is 0.
+ */
+export type Rate = {
+  hits: number;
+  count: number;
+  value: Score | null;
+  low: Score | null;
+  high: Score | null;
+};
+
+export type OutcomeMeasures = {
+  outcomes: number;
+  succeeded: number;
+  failed: number;
+  cancelled: number;
+  infrastructureFailures: number;
+  /**
+   * Outcomes with no check beyond finishing (no acceptance criteria, no review, no rating).
+   */
+  unchecked: number;
+  /**
+   * Succeeded of succeeded and failed (a cancelled task doesn't count).
+   */
+  successRate: Rate;
+  /**
+   * Of the tasks verified, those whose first round passed every check.
+   */
+  firstRoundPassRate: Rate;
+  /**
+   * Of the tasks a person reviewed, approved without changes requested.
+   */
+  acceptedAsDelivered: Rate;
+  /**
+   * Of the tasks a person reviewed, rejected.
+   */
+  rejectionRate: Rate;
+  /**
+   * Of the pull requests merged or closed, merged.
+   */
+  mergedRate: Rate;
+  /**
+   * Good of the ratings people gave (sparse; never the headline).
+   */
+  ratedGood: Rate;
+  meanJudgeScore: number | null;
+  meanVerificationRounds: number | null;
+  /**
+   * Created to finished, without the time paused or waiting for a review.
+   */
+  medianDurationSeconds: number | null;
+  failuresByReason: Array<{
+    reason: string;
+    count: number;
+  }>;
+};
+
+export type OutcomeGroup = {
+  /**
+   * The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template).
+   */
+  key: string | null;
+  measures: OutcomeMeasures;
+};
+
+export type OutcomeSummaryResponse = {
+  groupBy: OutcomeGrouping;
+  from: Timestamp;
+  to: Timestamp;
+  groups: Array<OutcomeGroup>;
+};
+
+export type ComparedVersion = {
+  agentVersionId: string;
+  firstFinishedAt: Timestamp;
+  measures: OutcomeMeasures;
+  /**
+   * Its latest completed evaluation on a suite version both versions were evaluated on.
+   */
+  evaluation: null | {
+    evaluationId: string;
+    projectId: string;
+    suiteId: string;
+    suiteVersionId: string;
+    summary: EvaluationSummary;
+  };
+};
+
+export type VersionComparisonResponse = {
+  agentId: string;
+  version: ComparedVersion;
+  /**
+   * Null when the agent has outcomes of one version only.
+   */
+  against: ComparedVersion | null;
+  /**
+   * Whether only tasks from the templates both ran count.
+   */
+  sameTemplates: boolean;
+  taskTemplateIds: Array<string>;
+  verdicts: Array<{
+    measure: OutcomeMeasure;
+    verdict: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+  }>;
+};
+
+export type AgentOutcome = {
+  taskId: string;
+  organizationId: string;
+  projectId: string;
+  topLevelTaskId: string;
+  parentTaskId: string | null;
+  agentId: string;
+  agentVersionId: string;
+  taskTemplateId: string | null;
+  taskTemplateVersion: number | null;
+  origin: OutcomeOrigin;
+  status: OutcomeStatus;
+  failureReason: string | null;
+  cancelledBy: string | null;
+  createdAt: Timestamp;
+  finishedAt: Timestamp;
+  durationSeconds: number | null;
+  executions: number | null;
+  verificationRounds: number;
+  firstRoundPassed: boolean | null;
+  agentReviewRounds: number;
+  agentReviewBlockingFindings: number;
+  review: 'none' | 'approved' | 'approved_after_changes' | 'rejected';
+  changesRequested: number;
+  delivery: 'none' | 'pull_request_open' | 'merged' | 'closed_unmerged';
+  judgeScore: Score | null;
+  feedbackGood: number;
+  feedbackBad: number;
+  skills: Array<{
+    name: string;
+    version: string;
+  }>;
+  knowledgeUsed: number;
+  version: number;
+  updatedAt: Timestamp;
+};
+
+export type AgentOutcomePage = PageMeta & {
+  items: Array<AgentOutcome>;
+};
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -2346,3 +2511,192 @@ export type ListEvaluationResultsResponses = {
 
 export type ListEvaluationResultsResponse =
   ListEvaluationResultsResponses[keyof ListEvaluationResultsResponses];
+
+export type SummarizeAgentOutcomesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    groupBy?: OutcomeGrouping;
+    agentId?: string;
+    agentVersionId?: string;
+    projectId?: string;
+    taskTemplateId?: string;
+    origin?: OutcomeOrigin;
+    /**
+     * Finished at or after; 12 weeks ago by default.
+     */
+    from?: Timestamp;
+    /**
+     * Finished before; now by default.
+     */
+    to?: Timestamp;
+  };
+  url: '/v1/organizations/{organizationId}/agent-outcomes/summary';
+};
+
+export type SummarizeAgentOutcomesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type SummarizeAgentOutcomesError =
+  SummarizeAgentOutcomesErrors[keyof SummarizeAgentOutcomesErrors];
+
+export type SummarizeAgentOutcomesResponses = {
+  /**
+   * OK
+   */
+  200: OutcomeSummaryResponse;
+};
+
+export type SummarizeAgentOutcomesResponse =
+  SummarizeAgentOutcomesResponses[keyof SummarizeAgentOutcomesResponses];
+
+export type CompareAgentVersionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    agentId: string;
+  };
+  query?: {
+    versionId?: string;
+    againstVersionId?: string;
+    sameTemplates?: boolean;
+    projectId?: string;
+  };
+  url: '/v1/organizations/{organizationId}/agents/{agentId}/version-comparison';
+};
+
+export type CompareAgentVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type CompareAgentVersionsError =
+  CompareAgentVersionsErrors[keyof CompareAgentVersionsErrors];
+
+export type CompareAgentVersionsResponses = {
+  /**
+   * OK
+   */
+  200: VersionComparisonResponse;
+};
+
+export type CompareAgentVersionsResponse =
+  CompareAgentVersionsResponses[keyof CompareAgentVersionsResponses];
+
+export type ListAgentOutcomesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    agentId?: string;
+    agentVersionId?: string;
+    taskTemplateId?: string;
+    status?: OutcomeStatus;
+    origin?: OutcomeOrigin;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/agent-outcomes';
+};
+
+export type ListAgentOutcomesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListAgentOutcomesError =
+  ListAgentOutcomesErrors[keyof ListAgentOutcomesErrors];
+
+export type ListAgentOutcomesResponses = {
+  /**
+   * The latest finished first
+   */
+  200: AgentOutcomePage;
+};
+
+export type ListAgentOutcomesResponse =
+  ListAgentOutcomesResponses[keyof ListAgentOutcomesResponses];

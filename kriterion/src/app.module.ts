@@ -24,11 +24,12 @@ import {
 } from '@kriterion/evaluations';
 import { EvaluatorsModule } from '@kriterion/evaluators';
 import { JudgementsModule } from '@kriterion/judgements';
+import { OUTCOME_SUBSCRIPTIONS, OutcomesModule } from '@kriterion/outcomes';
 import { SuitesModule } from '@kriterion/suites';
 
-// Evaluators and their versions, judgements through Pylon, and offline
-// evaluations: suites run against agent versions through Hephaestus
-// (CLAUDE.md).
+// Evaluators and their versions, judgements through Pylon, offline
+// evaluations (suites run against agent versions through Hephaestus) and
+// agent outcomes (CLAUDE.md).
 // Validation, the /v1 prefix and problem details: configureHttpApp
 // (server.ts).
 @Module({
@@ -52,10 +53,13 @@ import { SuitesModule } from '@kriterion/suites';
       service: 'kriterion',
       publish: [...KRITERION_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule), and
-      // Hephaestus's answers and task events for evaluations.
+      // Hephaestus's answers and task events for evaluations, and what
+      // agent outcomes are folded from (docs/outcomes.md).
       subscribe: {
         polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
-        hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
+        hephaestus: [
+          ...new Set([...HEPHAESTUS_SUBSCRIPTIONS, ...OUTCOME_SUBSCRIPTIONS]),
+        ],
       },
       // Evaluations create their tasks with `task.create` commands.
       send: { hephaestus: ['task.create', 'task.cancel'] },
@@ -113,6 +117,7 @@ import { SuitesModule } from '@kriterion/suites';
     JudgementsModule,
     SuitesModule,
     EvaluationsModule,
+    OutcomesModule,
   ],
 })
 export class AppModule {}

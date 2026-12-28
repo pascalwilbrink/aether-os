@@ -59,5 +59,6 @@ import {
       }),
     },
   ],
+  exports: [EvaluationsService],
 })
 export class EvaluationsModule {}

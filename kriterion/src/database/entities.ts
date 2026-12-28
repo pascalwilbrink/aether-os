@@ -11,6 +11,7 @@ import {
 } from '@kriterion/evaluations';
 import { EvaluatorEntity, EvaluatorVersionEntity } from '@kriterion/evaluators';
 import { JudgementEntity } from '@kriterion/judgements';
+import { TaskOutcomeEntity } from '@kriterion/outcomes';
 import { SuiteEntity, SuiteVersionEntity } from '@kriterion/suites';
 
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
@@ -24,6 +25,7 @@ export const entities = [
   SuiteVersionEntity,
   EvaluationEntity,
   EvaluationResultEntity,
+  TaskOutcomeEntity,
   AccessChangeEntity,
   RateLimitWindowEntity,
 ];

@@ -5,6 +5,7 @@ import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.
 import { Evaluations1797200000000 } from './1797200000000-Evaluations.js';
 import { EvaluatorVersionRevisions1797300000000 } from './1797300000000-EvaluatorVersionRevisions.js';
 import { EvaluationCancelAndCost1797500000000 } from './1797500000000-EvaluationCancelAndCost.js';
+import { TaskOutcomes1801600000000 } from './1801600000000-TaskOutcomes.js';
 
 /** Every migration, in order (the CLI and the tests run them). */
 export const migrations = [
@@ -15,4 +16,5 @@ export const migrations = [
   Evaluations1797200000000,
   EvaluatorVersionRevisions1797300000000,
   EvaluationCancelAndCost1797500000000,
+  TaskOutcomes1801600000000,
 ];

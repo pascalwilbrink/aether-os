@@ -130,6 +130,7 @@ The table lives in Krepis (`permissions.ts`), with a sentence for each role and 
 | `org:evaluator:write` (Kriterion's evaluators and their versions, `../kriterion/CLAUDE.md`) | org | ✓ | ✓ | | |
 | `org:template:read` / `:write` / `:publish` (Archeion's templates and starter kits: reading the catalog, also with `platform:read`; creating items and versions; publishing and deprecating versions, `archeion.md`) | org | ✓ / ✓ / ✓ | ✓ / ✓ / ✓ | ✓ / ✓ / | ✓ / / |
 | `org:audit:read` (the organization's audit log in Mnemon, `audit.md`) | org | ✓ | ✓ | | |
+| `org:insights:read` (agent outcomes across the organization's projects in Kriterion, `outcomes.md`) | org | ✓ | ✓ | | |
 | `org:secret:write` (organization-wide secrets) | org | ✓ | ✓ | | |
 | `org:knowledge:write` (organization-wide knowledge items, `knowledge.md`; Proposal) | org | ✓ | ✓ | | |
 | `org:work:read` / `org:work:write` (Ergon's work outside any project: reading it; creating, changing, assigning and moving it, `../ergon/CLAUDE.md`) | org | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
