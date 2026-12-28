@@ -24,6 +24,8 @@ export type * as ArcheionEvents from './generated/archeion-events.gen.js';
 
 /** Agora's events: skill candidates ready for review (../contracts/agora.asyncapi.yaml). */
 export type * as AgoraEvents from './generated/agora-events.gen.js';
+/** Synaxis's events: a meeting's notes bot that failed (../contracts/synaxis.asyncapi.yaml). */
+export type * as SynaxisEvents from './generated/synaxis-events.gen.js';
 
 /** Pistis's events: erased accounts (../contracts/pistis.asyncapi.yaml). */
 export type * as PistisEvents from './generated/pistis-events.gen.js';

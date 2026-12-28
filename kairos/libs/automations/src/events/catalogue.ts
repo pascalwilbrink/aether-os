@@ -6,6 +6,7 @@ import type {
   KriterionEvents,
   ProxenosEvents,
   SeshatEvents,
+  SynaxisEvents,
 } from '@kairos/core';
 
 /**
@@ -487,6 +488,73 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     eventType: 'skill-candidate.withdrawn',
     summary: 'A skill candidate was withdrawn (in the learning project).',
     fields: candidateFields(),
+    projects: envelopeProject,
+  }),
+  entry<SynaxisEvents.MeetingChanged>({
+    event: 'synaxis.meeting.ended',
+    service: 'synaxis',
+    eventType: 'meeting.ended',
+    summary: "A project's meeting ended (never its title: people write it).",
+    fields: {
+      'meeting.id': { description: 'The meeting.', read: (p) => p.meetingId },
+      'meeting.retention': {
+        description: 'What may be kept of it: transcript, audio or video.',
+        read: (p) => p.retention,
+      },
+      'meeting.participants': {
+        description: 'How many took part.',
+        read: (p) => p.participants,
+      },
+    },
+    projects: envelopeProject,
+  }),
+  entry<SynaxisEvents.TranscriptFinalized>({
+    event: 'synaxis.transcript.finalized',
+    service: 'synaxis',
+    eventType: 'transcript.finalized',
+    summary:
+      "A project meeting's final transcript is kept: knowledge can be extracted from it (what was said is untrusted).",
+    fields: {
+      'meeting.id': { description: 'The meeting.', read: (p) => p.meetingId },
+      'transcript.id': {
+        description: 'The transcript.',
+        read: (p) => p.transcriptId,
+      },
+      'transcript.language': {
+        description: 'Its language (BCP 47), when known.',
+        read: (p) => p.language,
+      },
+      'transcript.segments': {
+        description: 'How many segments it has.',
+        read: (p) => p.segments,
+      },
+      'transcript.speakersMapped': {
+        description:
+          "How many of its speakers are mapped to the meeting's participants.",
+        read: (p) => p.speakersMapped,
+      },
+      councilTookPart: {
+        description: 'Whether a council took part.',
+        read: (p) => p.councilTookPart,
+      },
+    },
+    projects: envelopeProject,
+  }),
+  entry<SynaxisEvents.BotFailed>({
+    event: 'synaxis.bot.failed',
+    service: 'synaxis',
+    eventType: 'bot.failed',
+    summary:
+      "A project meeting's notes bot failed (not let in, refused, timed out).",
+    fields: {
+      'meeting.id': { description: 'The meeting.', read: (p) => p.meetingId },
+      'bot.id': { description: 'The bot.', read: (p) => p.botId },
+      'bot.failureReason': {
+        description:
+          'Why: not_admitted, meeting_not_found, provider_refused, provider_unavailable, timeout or removed.',
+        read: (p) => p.failureReason,
+      },
+    },
     projects: envelopeProject,
   }),
 ];

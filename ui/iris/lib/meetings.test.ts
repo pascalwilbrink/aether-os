@@ -205,6 +205,7 @@ describe("meetings", () => {
       },
     ],
     channels: [],
+    bots: [],
     createdBy: "u1",
     createdAt: "2026-12-28T00:00:00.000Z",
     updatedAt: "2026-12-28T00:00:00.000Z",

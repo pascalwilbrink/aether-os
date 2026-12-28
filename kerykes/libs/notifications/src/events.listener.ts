@@ -74,6 +74,11 @@ export class EventsListener {
     await this.notifications.notify('agora', event);
   }
 
+  @OnDomainEvent('synaxis.bot.failed')
+  async onSynaxisEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('synaxis', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

@@ -108,6 +108,7 @@ const ORGANIZATION_STATE_EVENTS = [
         seshat: withCatalogue('seshat', []),
         kriterion: withCatalogue('kriterion', []),
         agora: withCatalogue('agora', []),
+        synaxis: withCatalogue('synaxis', []),
       },
       send: {
         hephaestus: ['task.create', 'task.cancel'],

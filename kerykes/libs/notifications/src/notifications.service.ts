@@ -36,6 +36,7 @@ const PROJECT_PERMISSIONS: Partial<
   knowledge_review_due: 'knowledge:read',
   knowledge_expired: 'knowledge:read',
   knowledge_indexing_failed: 'knowledge:read',
+  meeting_bot_failed: 'meeting:read',
 };
 
 /**
@@ -61,6 +62,7 @@ const ORGANIZATION_PERMISSIONS: Partial<
   agent_regression: 'org:insights:read',
   skill_candidate_ready: 'agent:publish',
   skill_signal_declined: 'org:manage',
+  meeting_bot_failed: 'org:meeting:read',
 };
 
 @Injectable()

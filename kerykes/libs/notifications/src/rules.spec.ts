@@ -751,4 +751,43 @@ describe('notification rules', () => {
       expect(planFor(offered('owner-org'), 'archeion')).toBeNull();
     });
   });
+  describe('meeting bots (Synaxis)', () => {
+    const failed = (projectId: string | null) =>
+      event(
+        'bot.failed',
+        {
+          meetingId: 'meeting-1',
+          botId: 'bot-1',
+          channelId: 'channel-1',
+          organizerId: 'user-organizer',
+          status: 'failed',
+          provider: 'recall',
+          failureReason: 'not_admitted',
+          capabilities: ['transcribe'],
+        },
+        { projectId },
+      );
+
+    it("tells a project meeting's organizer why its notes bot failed", () => {
+      const plan = planFor(failed(PROJECT), 'synaxis')!;
+      expect(plan).toMatchObject({
+        type: 'meeting_bot_failed',
+        projectId: PROJECT,
+        audience: { kind: 'user', sub: 'user-organizer' },
+        requires: { project: 'meeting:read' },
+        groupKey: 'meeting-bot:bot-1',
+        email: true,
+        link: `/orgs/${ORG}/projects/${PROJECT}/meetings/meeting-1`,
+      });
+      expect(plan.render(null).body).toContain('nobody let it in');
+    });
+
+    it("links the organization's own meeting", () => {
+      expect(planFor(failed(null), 'synaxis')).toMatchObject({
+        projectId: null,
+        requires: { organization: 'org:meeting:read' },
+        link: `/orgs/${ORG}/meetings/meeting-1`,
+      });
+    });
+  });
 });
