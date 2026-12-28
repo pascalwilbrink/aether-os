@@ -56,6 +56,10 @@ export const zSetRoutineCredentialRequest = z.object({
   token: z.string().min(8).max(1000),
 });
 
+export const zTaskOutcomeAnnouncementResponse = z.object({
+  announced: z.int().gte(0),
+});
+
 export const zRoutineReportArtifact = z.object({
   kind: z.enum(['text', 'json']),
   title: z.string().min(1).max(200),
@@ -1616,6 +1620,15 @@ export const zIfMatch = z.string().max(256);
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
+
+export const zAnnounceTaskOutcomesQuery = z.object({
+  organizationId: z.uuid().optional(),
+});
+
+/**
+ * The events are in the outbox
+ */
+export const zAnnounceTaskOutcomesResponse = zTaskOutcomeAnnouncementResponse;
 
 export const zCheckAgentVersionBody = zAgentVersionCheckRequest;
 

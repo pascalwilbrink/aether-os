@@ -279,6 +279,120 @@ describe('Agent outcomes (e2e)', () => {
     expect(after.version).toBeGreaterThan(outcome.version);
   });
 
+  it('takes an announced outcome whole, leaving out the events it holds', async () => {
+    const taskId = uuidv7();
+    const versionId = uuidv7();
+    const t0 = new Date(Date.now() - 3_600_000);
+    const at = (seconds: number) => new Date(t0.getTime() + seconds * 1000);
+    const announce = (seconds: number, extra: Record<string, unknown> = {}) =>
+      fromHephaestus(
+        'task.outcome-announced',
+        {
+          taskId,
+          topLevelTaskId: taskId,
+          parentTaskId: null,
+          agentId,
+          agentVersionId: versionId,
+          taskTemplateId: null,
+          taskTemplateVersion: null,
+          requestedBy: 'kairos',
+          createdAt: at(0).toISOString(),
+          status: 'succeeded',
+          failureReason: null,
+          finishedAt: at(600).toISOString(),
+          verification: { rounds: 2, firstRoundPassed: false, checked: true },
+          agentReviews: { rounds: 1, blocking: 3 },
+          decisions: { approvals: 1, rejections: 0, changesRequested: 1 },
+          pullRequest: { state: 'open', changedAt: at(620).toISOString() },
+          feedback: { good: 1, bad: 1 },
+          executions: 2,
+          pausedSeconds: 0,
+          reviewWaitSeconds: 0,
+          skills: [],
+          knowledge: [],
+          ...extra,
+        },
+        at(seconds),
+      );
+
+    // Its task.created never came: the announcement alone counts it.
+    await announce(1000);
+    const [outcome] = (await admin.get(list).expect(200)).body.items;
+    expect(outcome).toMatchObject({
+      taskId,
+      agentVersionId: versionId,
+      origin: 'automation',
+      status: 'succeeded',
+      createdAt: at(0).toISOString(),
+      finishedAt: at(600).toISOString(),
+      executions: 2,
+      verificationRounds: 2,
+      firstRoundPassed: false,
+      agentReviewRounds: 1,
+      agentReviewBlockingFindings: 3,
+      review: 'approved_after_changes',
+      delivery: 'pull_request_open',
+      feedbackGood: 1,
+      feedbackBad: 1,
+    });
+
+    // Events it holds, delivered late, count nothing more.
+    await verified(taskId, true, 1, at(200));
+    await fromHephaestus(
+      'task.feedback-recorded',
+      {
+        feedbackId: uuidv7(),
+        taskId,
+        agentVersionId: versionId,
+        rating: 'good',
+        previousRating: 'bad',
+      },
+      at(900),
+    );
+    // Announcing again, or an older announcement, changes nothing.
+    await announce(1000);
+    await announce(800, { status: 'failed', failureReason: 'timeout' });
+    const [same] = (await admin.get(list).expect(200)).body.items;
+    expect(same).toMatchObject({
+      verificationRounds: 2,
+      firstRoundPassed: false,
+      feedbackGood: 1,
+      feedbackBad: 1,
+      status: 'succeeded',
+    });
+    expect(same.version).toBe(outcome.version);
+
+    // What happens after it counts: a rating changed, merged, a retry.
+    await fromHephaestus(
+      'task.feedback-recorded',
+      {
+        feedbackId: uuidv7(),
+        taskId,
+        agentVersionId: versionId,
+        rating: 'good',
+        previousRating: 'bad',
+      },
+      at(1100),
+    );
+    await fromHephaestus(
+      'artifact.delivery-changed',
+      { artifactId: uuidv7(), taskId, kind: 'pull_request', state: 'merged' },
+      at(1150),
+    );
+    await verified(taskId, true, 1, at(1200));
+    await failed(taskId, at(1300), 'timeout');
+    const [later] = (await admin.get(list).expect(200)).body.items;
+    expect(later).toMatchObject({
+      feedbackGood: 2,
+      feedbackBad: 0,
+      delivery: 'merged',
+      verificationRounds: 3,
+      firstRoundPassed: false,
+      status: 'failed',
+      failureReason: 'timeout',
+    });
+  });
+
   it('counts evaluations apart, and subtasks and automations by origin', async () => {
     const versionId = uuidv7();
     const now = new Date(Date.now() - 3_600_000);

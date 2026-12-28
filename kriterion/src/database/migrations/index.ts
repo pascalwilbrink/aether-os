@@ -8,6 +8,7 @@ import { EvaluationCancelAndCost1797500000000 } from './1797500000000-Evaluation
 import { TaskOutcomes1801600000000 } from './1801600000000-TaskOutcomes.js';
 import { AgentVersionRegressions1801700000000 } from './1801700000000-AgentVersionRegressions.js';
 import { OutcomeCosts1801800000000 } from './1801800000000-OutcomeCosts.js';
+import { OutcomeAnnouncements1801900000000 } from './1801900000000-OutcomeAnnouncements.js';
 
 /** Every migration, in order (the CLI and the tests run them). */
 export const migrations = [
@@ -21,4 +22,5 @@ export const migrations = [
   TaskOutcomes1801600000000,
   AgentVersionRegressions1801700000000,
   OutcomeCosts1801800000000,
+  OutcomeAnnouncements1801900000000,
 ];

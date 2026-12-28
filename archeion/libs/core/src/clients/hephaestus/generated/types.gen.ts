@@ -81,6 +81,13 @@ export type SetRoutineCredentialRequest = {
   token: string;
 };
 
+export type TaskOutcomeAnnouncementResponse = {
+  /**
+   * How many finished tasks were announced.
+   */
+  announced: number;
+};
+
 export type RoutineCredentialResponse = {
   routineId: RoutineId;
   configured: boolean;
@@ -2365,6 +2372,52 @@ export type IfMatch = string;
  * Page size.
  */
 export type CommonOpenapiLimit = number;
+
+export type AnnounceTaskOutcomesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    organizationId?: string;
+  };
+  url: '/v1/task-outcomes/announce';
+};
+
+export type AnnounceTaskOutcomesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type AnnounceTaskOutcomesError =
+  AnnounceTaskOutcomesErrors[keyof AnnounceTaskOutcomesErrors];
+
+export type AnnounceTaskOutcomesResponses = {
+  /**
+   * The events are in the outbox
+   */
+  200: TaskOutcomeAnnouncementResponse;
+};
+
+export type AnnounceTaskOutcomesResponse =
+  AnnounceTaskOutcomesResponses[keyof AnnounceTaskOutcomesResponses];
 
 export type CheckAgentVersionData = {
   body: AgentVersionCheckRequest;

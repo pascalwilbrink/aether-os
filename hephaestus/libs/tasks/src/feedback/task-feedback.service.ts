@@ -69,6 +69,14 @@ export class TaskFeedbackService {
       { where: { taskId }, sortBy: 'createdAt', direction: 'DESC' },
       page,
     );
+    return {
+      ...mapPage(entities, toResponse),
+      ...(await this.counts(taskId)),
+    };
+  }
+
+  /** How many people rate a task good and bad now. */
+  async counts(taskId: string): Promise<{ good: number; bad: number }> {
     const counts = await this.feedback
       .createQueryBuilder('feedback')
       .select('feedback.rating', 'rating')
@@ -78,11 +86,7 @@ export class TaskFeedbackService {
       .getRawMany<{ rating: 'good' | 'bad'; count: number }>();
     const count = (rating: 'good' | 'bad') =>
       counts.find((row) => row.rating === rating)?.count ?? 0;
-    return {
-      ...mapPage(entities, toResponse),
-      good: count('good'),
-      bad: count('bad'),
-    };
+    return { good: count('good'), bad: count('bad') };
   }
 
   async mine(

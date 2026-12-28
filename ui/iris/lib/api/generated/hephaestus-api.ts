@@ -4,6 +4,31 @@
  */
 
 export interface paths {
+    "/v1/task-outcomes/announce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Publishes `task.outcome-announced` for every finished task
+         *     (succeeded, failed or cancelled), oldest first, or only an
+         *     organization's (`organizationId`): each task's whole outcome as
+         *     Hephaestus knows it now. The backfill for Kriterion's agent outcomes
+         *     (docs/outcomes.md), which counts tasks that finished before it
+         *     followed Hephaestus's events; the tasks don't change. Kriterion
+         *     takes each whole, so running it again is harmless.
+         */
+        post: operations["announceTaskOutcomes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/agent-version-checks": {
         parameters: {
             query?: never;
@@ -1213,6 +1238,10 @@ export interface components {
         AgentExecutionMode: "standard" | "coding";
         SetRoutineCredentialRequest: {
             token: string;
+        };
+        TaskOutcomeAnnouncementResponse: {
+            /** @description How many finished tasks were announced. */
+            announced: number;
         };
         RoutineCredentialResponse: {
             routineId: components["schemas"]["RoutineId"];
@@ -3165,6 +3194,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    announceTaskOutcomes: {
+        parameters: {
+            query?: {
+                organizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events are in the outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOutcomeAnnouncementResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     checkAgentVersion: {
         parameters: {
             query?: never;

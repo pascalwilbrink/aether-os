@@ -51,7 +51,9 @@ import { DockerSandboxesClient } from './docker-sandboxes-client.js';
 import { DockerSandboxesDriver } from './docker-sandboxes-driver.js';
 import { NoSandboxProvisioner } from './no-sandbox-provisioner.js';
 import { Deliveries } from './deliveries.js';
+import { TaskOutcomeAnnouncer } from './task-outcome-announcer.js';
 import { TaskOutcomes } from './task-outcomes.js';
+import { TaskOutcomesController } from './task-outcomes.controller.js';
 import { Housekeeping } from './housekeeping.js';
 import { PausedTasks } from './paused-tasks.js';
 import { GitClient } from './git-client.js';
@@ -115,6 +117,7 @@ import {
     KnowledgeUsedController,
     RoutineCredentialsController,
     RoutineRunsController,
+    TaskOutcomesController,
   ],
   providers: [
     {
@@ -336,6 +339,7 @@ import {
     TaskRepositoryAccess,
     Deliveries,
     TaskOutcomes,
+    TaskOutcomeAnnouncer,
     PausedTasks,
     Housekeeping,
     ExecutionMapper,

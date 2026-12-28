@@ -2,6 +2,7 @@
 
 export {
   acquireWorkspace,
+  announceTaskOutcomes,
   approveArtifact,
   approveCouncilPlan,
   archiveTaskTemplate,
@@ -83,6 +84,11 @@ export type {
   AgentVersionCheckRequest,
   AguiMessage,
   AguiTool,
+  AnnounceTaskOutcomesData,
+  AnnounceTaskOutcomesError,
+  AnnounceTaskOutcomesErrors,
+  AnnounceTaskOutcomesResponse,
+  AnnounceTaskOutcomesResponses,
   ApproveArtifactData,
   ApproveArtifactError,
   ApproveArtifactErrors,
@@ -486,6 +492,7 @@ export type {
   TaskInputFile,
   TaskItem,
   TaskOrigin,
+  TaskOutcomeAnnouncementResponse,
   TaskPage,
   TaskPlanArtifact,
   TaskPlanEntry,

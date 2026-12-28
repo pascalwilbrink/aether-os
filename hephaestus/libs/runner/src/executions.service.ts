@@ -70,6 +70,29 @@ export class ExecutionsService {
   private readonly logger = new Logger(ExecutionsService.name);
 
   /** How many times a task's agent ran (docs/outcomes.md). */
+  /**
+   * The reviewing agent's reviews of a task's executions, `not_reviewed`
+   * left out, and their blocking findings (the outcomes' backfill).
+   */
+  async agentReviewTotals(
+    taskId: string,
+  ): Promise<{ rounds: number; blocking: number }> {
+    const executions = await this.executions.find({
+      where: { taskId },
+      select: { id: true, agentReviews: true },
+    });
+    let rounds = 0;
+    let blocking = 0;
+    for (const review of executions.flatMap((e) => e.agentReviews)) {
+      if (review.outcome === 'not_reviewed') continue;
+      rounds += 1;
+      blocking += review.findings.filter(
+        (f) => f.severity === 'blocking',
+      ).length;
+    }
+    return { rounds, blocking };
+  }
+
   countForTask(taskId: string): Promise<number> {
     return this.executions.countBy({ taskId });
   }

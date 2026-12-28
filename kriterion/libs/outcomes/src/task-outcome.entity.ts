@@ -173,6 +173,14 @@ export class TaskOutcomeEntity {
   @Column({ type: 'timestamptz', nullable: true })
   costCheckedAt: Date | null;
 
+  /**
+   * When the outcome Hephaestus announced (`task.outcome-announced`, the
+   * backfill) was taken whole: the events about the task from before it
+   * are in it, so they're left out.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  announcedAt: Date | null;
+
   /** Counted from recorded and withdrawn ratings, so briefly below 0 out of order. */
   @Column({ type: 'integer', default: 0 })
   feedbackGood: number;
