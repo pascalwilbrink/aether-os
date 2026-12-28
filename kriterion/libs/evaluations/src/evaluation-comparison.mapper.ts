@@ -24,6 +24,7 @@ export class EvaluationComparisonMapper {
       candidateEvaluationId: entity.candidateEvaluationId,
       serviceAccountId: entity.serviceAccountId,
       repetitions: entity.repetitions,
+      heldOutCaseKeys: entity.heldOutCaseKeys,
       status: entity.status,
       verdicts: entity.verdicts,
       maxCostUsd: usdOrNull(entity.maxCostUsd),

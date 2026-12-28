@@ -8,7 +8,12 @@ import type {
   Council,
   CouncilVersion,
   Skill,
+  SkillCandidate,
+  SkillCandidateRevision,
+  SkillEvolutionSettings,
   SkillVersion,
+  SkillExtraction,
+  SkillExtractionRequest,
 } from "./index";
 import { call, type Page } from "./http";
 
@@ -84,6 +89,32 @@ export const publishAgentVersion = (
     },
   );
 
+/** Opens a draft for evaluation (docs/skill-evolution.md, Trial versions): Kriterion may run it. */
+export const openAgentVersionTrial = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  versionId: string,
+) =>
+  agora<AgentVersion>(
+    `${agentsOf(organizationId)}/${agentId}/versions/${versionId}/trial`,
+    token,
+    { method: "POST" },
+  );
+
+/** Closes a draft's trial: no new evaluation runs it. */
+export const closeAgentVersionTrial = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  versionId: string,
+) =>
+  agora<AgentVersion>(
+    `${agentsOf(organizationId)}/${agentId}/versions/${versionId}/trial/close`,
+    token,
+    { method: "POST" },
+  );
+
 // --- Skills (Agent Skills folders) agent versions pin ---
 
 const skillsOf = (organizationId: string) =>
@@ -109,8 +140,7 @@ export const createSkill = (
   token: string,
   organizationId: string,
   body: AgoraSchema<"CreateSkillRequest">,
-) =>
-  agora<Skill>(skillsOf(organizationId), token, { method: "POST", body });
+) => agora<Skill>(skillsOf(organizationId), token, { method: "POST", body });
 
 export const archiveSkill = (
   token: string,
@@ -155,6 +185,151 @@ export const createSkillVersion = (
     token,
     { method: "POST", body },
   );
+
+/** Deprecates a version: new agent versions can't choose it, pinned ones keep running. */
+export const deprecateSkillVersion = (
+  token: string,
+  organizationId: string,
+  skillId: string,
+  version: number,
+) =>
+  agora<SkillVersion>(
+    `${skillsOf(organizationId)}/${skillId}/versions/${version}/deprecate`,
+    token,
+    { method: "POST" },
+  );
+
+/** The suite a skill's candidates are evaluated on (`null` for none). */
+export const setSkillEvaluation = (
+  token: string,
+  organizationId: string,
+  skillId: string,
+  body: AgoraSchema<"SkillEvaluation">,
+) =>
+  agora<Skill>(`${skillsOf(organizationId)}/${skillId}/evaluation`, token, {
+    method: "PUT",
+    body,
+  });
+
+/** The suite every candidate for this agent is also checked on (`null` for none). */
+export const setAgentEvaluation = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  body: AgoraSchema<"AgentEvaluation">,
+) =>
+  agora<Agent>(`${agentsOf(organizationId)}/${agentId}/evaluation`, token, {
+    method: "PUT",
+    body,
+  });
+
+// --- Skill candidates (docs/skill-evolution.md) ---
+
+const candidatesOf = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/skill-candidates`;
+
+export const getSkillEvolutionSettings = (
+  token: string,
+  organizationId: string,
+) =>
+  agora<SkillEvolutionSettings>(
+    `/v1/organizations/${organizationId}/settings/skill-evolution`,
+    token,
+  );
+
+/** Newest first; latest revisions without files. */
+export const listSkillCandidates = (
+  token: string,
+  organizationId: string,
+  filter: {
+    status?: AgoraSchema<"SkillCandidateStatus">;
+    skillId?: string;
+    agentId?: string;
+  } = {},
+) => {
+  const query = new URLSearchParams({ limit: "100" });
+  for (const [key, value] of Object.entries(filter)) {
+    if (value) query.set(key, value);
+  }
+  return agora<Page<SkillCandidate>>(
+    `${candidatesOf(organizationId)}?${query}`,
+    token,
+  );
+};
+
+/** With its latest revision's files. */
+export const getSkillCandidate = (
+  token: string,
+  organizationId: string,
+  candidateId: string,
+) =>
+  agora<SkillCandidate>(
+    `${candidatesOf(organizationId)}/${candidateId}`,
+    token,
+  );
+
+/** Newest first, without files. */
+export const listSkillCandidateRevisions = (
+  token: string,
+  organizationId: string,
+  candidateId: string,
+) =>
+  agora<{ items: SkillCandidateRevision[] }>(
+    `${candidatesOf(organizationId)}/${candidateId}/revisions`,
+    token,
+  );
+
+export const getSkillCandidateRevision = (
+  token: string,
+  organizationId: string,
+  candidateId: string,
+  revision: number,
+) =>
+  agora<SkillCandidateRevision>(
+    `${candidatesOf(organizationId)}/${candidateId}/revisions/${revision}`,
+    token,
+  );
+
+export const proposeSkillCandidate = (
+  token: string,
+  organizationId: string,
+  body: AgoraSchema<"ProposeSkillCandidateRequest">,
+) =>
+  agora<SkillCandidate>(candidatesOf(organizationId), token, {
+    method: "POST",
+    body,
+  });
+
+export const reviseSkillCandidate = (
+  token: string,
+  organizationId: string,
+  candidateId: string,
+  body: AgoraSchema<"ReviseSkillCandidateRequest">,
+) =>
+  agora<SkillCandidate>(
+    `${candidatesOf(organizationId)}/${candidateId}/revisions`,
+    token,
+    { method: "POST", body },
+  );
+
+const candidateAction =
+  <B>(action: string) =>
+  (token: string, organizationId: string, candidateId: string, body?: B) =>
+    agora<SkillCandidate>(
+      `${candidatesOf(organizationId)}/${candidateId}/${action}`,
+      token,
+      { method: "POST", ...(body === undefined ? {} : { body }) },
+    );
+
+export const approveSkillCandidate =
+  candidateAction<AgoraSchema<"ApproveSkillCandidateRequest">>("approve");
+export const rejectSkillCandidate =
+  candidateAction<AgoraSchema<"RejectSkillCandidateRequest">>("reject");
+export const requestSkillCandidateChanges =
+  candidateAction<AgoraSchema<"RequestSkillCandidateChangesRequest">>(
+    "request-changes",
+  );
+export const withdrawSkillCandidate = candidateAction<never>("withdraw");
 
 // --- Councils and their versions (docs/councils.md) ---
 
@@ -219,4 +394,20 @@ export const publishCouncilVersion = (
     `${councilsOf(organizationId)}/${councilId}/versions/${versionId}/publish`,
     token,
     { method: "POST" },
+  );
+
+/**
+ * Asks the organization's curator to turn finished tasks into a skill
+ * (docs/skill-evolution.md, The extraction task; `agent:write`, and
+ * `task:read` in the tasks' project).
+ */
+export const requestSkillExtraction = (
+  token: string,
+  organizationId: string,
+  request: SkillExtractionRequest,
+) =>
+  agora<SkillExtraction>(
+    `/v1/organizations/${organizationId}/skill-extractions`,
+    token,
+    { method: "POST", body: request },
   );

@@ -63,6 +63,7 @@ import {
   type GlossaryEntry,
 } from './vocabulary.js';
 import { requestContextFor, withWorkContext } from './work-context.js';
+import { curationTools, withCuration } from './curation-tools.js';
 import {
   conceptTools,
   knowledgeTools,
@@ -151,6 +152,7 @@ export class MastraAgentRuntime extends AgentRuntime {
     context: pinned,
     findings,
     review,
+    curation,
   }: AgentRunInput): Promise<AgentRunResult> {
     const context: ModelCallContext = {
       organizationId: task.organizationId,
@@ -191,6 +193,7 @@ export class MastraAgentRuntime extends AgentRuntime {
           pinned,
           findings,
           review,
+          curation,
         },
         context,
         resolved,
@@ -232,6 +235,7 @@ export class MastraAgentRuntime extends AgentRuntime {
       pinned,
       findings,
       review,
+      curation,
     }: Pick<
       AgentRunInput,
       | 'repository'
@@ -243,6 +247,7 @@ export class MastraAgentRuntime extends AgentRuntime {
       | 'scaffold'
       | 'findings'
       | 'review'
+      | 'curation'
     > & { pinned: AgentRunInput['context'] },
     context: ModelCallContext,
     resolved: ResolvedModel,
@@ -332,9 +337,18 @@ export class MastraAgentRuntime extends AgentRuntime {
       : withPlanning(
           withKeeping(
             withTerms(
-              withReviewFindings(
-                promptFor(task, revisions, failedChecks, repository, conflict),
-                findings ?? [],
+              withCuration(
+                withReviewFindings(
+                  promptFor(
+                    task,
+                    revisions,
+                    failedChecks,
+                    repository,
+                    conflict,
+                  ),
+                  findings ?? [],
+                ),
+                curation,
               ),
             ),
             { sandbox: Boolean(sandbox), files: Boolean(files), repository },
@@ -356,6 +370,8 @@ export class MastraAgentRuntime extends AgentRuntime {
           : {
               submit_artifact: submitArtifactTool(artifacts),
               submit_plan: submitPlanTool(artifacts),
+              // A curator's (the `skill_curation` capability).
+              ...(curation ? curationTools(curation) : {}),
             }),
         // The project's knowledge, with the task's own token; a reviewing
         // agent only reads it.

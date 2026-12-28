@@ -7,6 +7,7 @@ import {
   zListSkillsPath,
   zListSkillsQuery,
   zListSkillVersionsQuery,
+  zSkillEvaluation,
   zSkillPage,
   zSkillResponse,
   zSkillVersionPage,
@@ -34,3 +35,4 @@ export class ListSkillVersionsQuery extends createZodDto(
 ) {}
 /** `:organizationId`, `:skillId` and `:version`. */
 export class SkillVersionParams extends createZodDto(zGetSkillVersionPath) {}
+export class SkillEvaluationRequest extends createZodDto(zSkillEvaluation) {}

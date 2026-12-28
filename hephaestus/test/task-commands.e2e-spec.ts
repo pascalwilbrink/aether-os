@@ -10,7 +10,13 @@ import { EventInbox, type DomainEvent } from '@hephaestus/core';
 import { createApp } from './app.js';
 import { asMember, type Client } from './auth.js';
 import type { FakePolis } from './fake-polis.js';
-import { createAgent, publishedAgent } from './agora.js';
+import {
+  closeTrial,
+  createAgent,
+  deliverAgoraEvent,
+  openTrial,
+  publishedAgent,
+} from './agora.js';
 
 const SERVICE_ACCOUNT = '0193a1b2-c3d4-7e5f-8a9b-0000000000aa';
 const AUTOMATION = '0193a1b2-c3d4-7e5f-8a9b-0000000000bb';
@@ -195,6 +201,105 @@ describe('task.create commands (e2e)', () => {
         taskTemplateVersion: 1,
       },
     ]);
+  });
+
+  it("pins a draft whose trial is open for platform services' tasks only (Kriterion's evaluations)", async () => {
+    const draft = await openTrial(app, orgId, agentId, {
+      ...versionBody,
+      aggregateVersion: 3,
+    });
+    const tasksUrl = `/v1/organizations/${orgId}/projects/${projectId}/tasks`;
+    // People can't pin it, even an owner.
+    const refused = await owner
+      .post(tasksUrl)
+      .set('idempotency-key', 'by-a-person')
+      .send({ ...task({ agentVersionId: draft }).task })
+      .expect(409);
+    expect(refused.body.code).toBe('AGENT_VERSION_INVALID');
+
+    const evaluation = command(task({ agentVersionId: draft }), {
+      actor: { sub: 'kriterion', sub_type: 'service' },
+    });
+    await deliver(evaluation);
+    const [created] = await tasks();
+    expect(created).toMatchObject({
+      agentVersionId: draft,
+      requestedBy: 'kriterion',
+    });
+
+    // A version the copy hasn't got yet is tried again, not refused: Agora
+    // opens trials just before Kriterion's tasks name them.
+    await expect(
+      deliver(
+        command(task({ agentVersionId: uuidv7() }), {
+          actor: { sub: 'kriterion', sub_type: 'service' },
+        }),
+      ),
+    ).rejects.toThrow("isn't in Hephaestus's copy yet");
+
+    // Closed, it's pinned no more; a late opening doesn't open it again.
+    await closeTrial(app, orgId, agentId, draft, 4);
+    await deliverAgoraEvent(app, {
+      eventType: 'agent-version.trial-opened',
+      aggregateId: agentId,
+      aggregateVersion: 3,
+      organizationId: orgId,
+      payload: {
+        agentId,
+        agentVersionId: draft,
+        policySetVersionId: null,
+        version: {
+          ...versionBody,
+          id: draft,
+          agentId,
+          organizationId: orgId,
+          version: 2,
+          status: 'draft',
+          createdBy: 'user-1',
+          createdAt: new Date().toISOString(),
+          publishedAt: null,
+        },
+      },
+    });
+    await deliver(
+      command(task({ agentVersionId: draft }), {
+        actor: { sub: 'kriterion', sub_type: 'service' },
+      }),
+    );
+    expect(
+      (await published('task.create-rejected')).map((event) => event.code),
+    ).toEqual(['AGENT_VERSION_INVALID']);
+
+    // Published, it's an ordinary version: anyone's tasks pin it.
+    await deliverAgoraEvent(app, {
+      eventType: 'agent-version.published',
+      aggregateId: agentId,
+      aggregateVersion: 5,
+      organizationId: orgId,
+      payload: {
+        agentId,
+        agentVersionId: draft,
+        policySetVersionId: null,
+        previousVersionId: null,
+        version: {
+          ...versionBody,
+          id: draft,
+          agentId,
+          organizationId: orgId,
+          version: 2,
+          status: 'published',
+          createdBy: 'user-1',
+          createdAt: new Date().toISOString(),
+          publishedAt: new Date().toISOString(),
+        },
+      },
+    });
+    const pinned = await owner
+      .post(tasksUrl)
+      .set('idempotency-key', 'after-publishing')
+      .send({ ...task().task })
+      .expect(201);
+    expect(pinned.body.agentVersionId).toBe(draft);
   });
 
   it('answers commands that can never succeed with task.create-rejected', async () => {

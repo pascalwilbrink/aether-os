@@ -88,7 +88,7 @@ const ORGANIZATION_STATE_EVENTS = [
         serviceCheck('ergon', config.get('ERGON_URL', { infer: true })),
       ],
     }),
-    // Consumes Proxenos's, Ergon's, Hephaestus's, Seshat's and Kriterion's
+    // Consumes Proxenos's, Ergon's, Hephaestus's, Seshat's, Kriterion's and Agora's
     // events (kairos.<service>-events: inbox, retries, dead-lettering), the
     // catalogue's among them; publishes
     // its own to kairos.events and sends task.create to hephaestus.commands,
@@ -107,6 +107,7 @@ const ORGANIZATION_STATE_EVENTS = [
         hephaestus: withCatalogue('hephaestus', HEPHAESTUS_SUBSCRIPTIONS),
         seshat: withCatalogue('seshat', []),
         kriterion: withCatalogue('kriterion', []),
+        agora: withCatalogue('agora', []),
       },
       send: {
         hephaestus: ['task.create', 'task.cancel'],

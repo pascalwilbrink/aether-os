@@ -16,7 +16,7 @@ export class AgentNotPublishedError extends DomainError {
 export class AgentVersionInvalidError extends DomainError {
   constructor(agentId: string, versionId: string) {
     super(
-      `Agent ${agentId} has no published or deprecated version ${versionId}.`,
+      `Agent ${agentId} has no published or deprecated version ${versionId} (a draft only for an evaluation, while its trial is open).`,
       'AGENT_VERSION_INVALID',
     );
   }

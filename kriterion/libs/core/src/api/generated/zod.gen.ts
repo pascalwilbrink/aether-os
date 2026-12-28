@@ -191,6 +191,7 @@ export const zSuiteCase = z.object({
   constraints: z.array(zCaseItem).max(50).optional(),
   deliverables: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
   acceptanceCriteria: z.array(zCaseCriterion).min(1).max(50),
+  sourceTaskId: z.uuid().optional(),
 });
 
 export const zSuiteVersionRequest = z.object({
@@ -205,6 +206,38 @@ export const zSuiteVersionResponse = z.object({
   cases: z.array(zSuiteCase),
   createdBy: z.string(),
   createdAt: zTimestamp,
+});
+
+export const zSuiteVersionFromTasksRequest = z.object({
+  taskIds: z.array(z.uuid()).min(1).max(100),
+  exclude: z.array(z.uuid()).max(100).optional(),
+  keepCases: z.boolean().optional().default(false),
+});
+
+export const zSuiteCaseSkipped = z.object({
+  taskId: z.uuid(),
+  reason: z.enum([
+    'excluded',
+    'not_found',
+    'unfinished',
+    'input_files',
+    'repository',
+    'scaffold',
+    'context',
+    'untrusted_inputs',
+    'no_criteria',
+  ]),
+});
+
+export const zSuiteVersionFromTasksResponse = z.object({
+  version: zSuiteVersionResponse,
+  used: z.array(
+    z.object({
+      taskId: z.uuid(),
+      caseKey: z.string(),
+    }),
+  ),
+  skipped: z.array(zSuiteCaseSkipped),
 });
 
 export const zEvaluationStatus = z.enum(['running', 'completed', 'cancelled']);
@@ -335,6 +368,7 @@ export const zEvaluationComparisonRequest = z.object({
   serviceAccountId: z.uuid(),
   repetitions: z.int().gte(1).lte(5).optional().default(1),
   maxCostUsd: zUsd.optional(),
+  heldOutTaskIds: z.array(z.uuid()).max(100).optional(),
 });
 
 /**
@@ -405,6 +439,7 @@ export const zEvaluationComparisonResponse = z.object({
   candidateEvaluationId: z.uuid(),
   serviceAccountId: z.uuid(),
   repetitions: z.int().gte(1),
+  heldOutCaseKeys: z.array(z.string()),
   status: zEvaluationStatus,
   verdicts: zComparisonVerdicts.nullable(),
   maxCostUsd: zUsd.nullable(),
@@ -444,8 +479,23 @@ export const zEvaluationComparisonDetail = zEvaluationComparisonResponse.and(
   }),
 );
 
+/**
+ * `skill_version`: a group per skill version read (`name@version`), an
+ * outcome reading several in each of theirs, and `null` for outcomes
+ * reading none; with `skill`, only that skill's versions, and `null`
+ * holds the outcomes of the same agent versions that didn't read it
+ * (what was observed beside it, not what the skill caused).
+ *
+ */
 export const zOutcomeGrouping = z
-  .enum(['none', 'agent_version', 'week', 'template', 'project'])
+  .enum([
+    'none',
+    'agent_version',
+    'week',
+    'template',
+    'project',
+    'skill_version',
+  ])
   .default('none');
 
 /**
@@ -1031,6 +1081,23 @@ export const zCreateSuiteVersionPath = z.object({
  */
 export const zCreateSuiteVersionResponse = zSuiteVersionResponse;
 
+export const zCreateSuiteVersionFromTasksBody = zSuiteVersionFromTasksRequest;
+
+export const zCreateSuiteVersionFromTasksHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zCreateSuiteVersionFromTasksPath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateSuiteVersionFromTasksResponse =
+  zSuiteVersionFromTasksResponse;
+
 export const zGetSuiteVersionPath = z.object({
   organizationId: z.uuid(),
   suiteId: z.uuid(),
@@ -1192,6 +1259,7 @@ export const zSummarizeAgentOutcomesQuery = z.object({
   projectId: z.uuid().optional(),
   taskTemplateId: z.uuid().optional(),
   origin: zOutcomeOrigin.optional(),
+  skill: z.string().min(1).max(64).optional(),
   from: zTimestamp.optional(),
   to: zTimestamp.optional(),
 });

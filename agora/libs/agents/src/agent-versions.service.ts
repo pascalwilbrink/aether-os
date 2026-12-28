@@ -5,6 +5,7 @@ import { In, type Repository } from 'typeorm';
 import {
   AccessControl,
   AgoraEvents,
+  type ApiTypes,
   findPage,
   isUniqueViolation,
   mapPage,
@@ -23,6 +24,7 @@ import { routineProblems } from './agent-routine.js';
 import {
   AgentVersionChoiceError,
   AgentVersionConflictError,
+  AgentVersionNotTrialableError,
   InvalidAgentVersionTransitionError,
 } from './agent.errors.js';
 import { AgentsService, type AnnouncedAgent } from './agents.service.js';
@@ -145,6 +147,13 @@ export class AgentVersionsService {
       return this.mapper.toResponse(version);
     }
 
+    // A candidate's trial version runs a revision no one approved yet.
+    if (version.skills.some((skill) => skill.candidate)) {
+      throw new AgentVersionChoiceError(
+        `Agent version ${version.id} is a skill candidate's trial: approve the candidate instead.`,
+        'SKILL_INVALID',
+      );
+    }
     const next = nextAgentVersionStatus(version.status, 'publish');
     if (!next) {
       throw new InvalidAgentVersionTransitionError(
@@ -167,6 +176,11 @@ export class AgentVersionsService {
 
     version.status = next;
     version.publishedAt = now;
+    // Published, it's no longer a trial: Hephaestus takes the published
+    // event over its trial copy, so no trial-closed event is needed.
+    if (version.trialOpenedAt && !version.trialClosedAt) {
+      version.trialClosedAt = now;
+    }
     await this.versions.save(version);
 
     // The events Hephaestus keeps its copy from, in this transaction: the
@@ -203,6 +217,185 @@ export class AgentVersionsService {
     }
 
     return response;
+  }
+
+  /**
+   * Opens a draft for evaluation (../docs/skill-evolution.md, Trial
+   * versions): Hephaestus's copy takes the whole version as a trial, which
+   * only Kriterion's evaluation tasks may run. An open trial is returned
+   * unchanged; a closed one opens again. Only drafts of active agents.
+   */
+  @Transactional()
+  async openTrial(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<AgentVersionResponse> {
+    await this.agents.lockForVersionChange(organizationId, agentId);
+    const version = await this.load(agentId, versionId, true);
+    if (version.status !== 'draft') {
+      throw new AgentVersionNotTrialableError(version.id, version.status);
+    }
+    if (version.trialOpenedAt && !version.trialClosedAt) {
+      return this.mapper.toResponse(version);
+    }
+    version.trialOpenedBy = this.access.principal().sub;
+    version.trialOpenedAt = new Date();
+    version.trialClosedAt = null;
+    await this.versions.save(version);
+
+    const response = this.mapper.toResponse(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-opened',
+      aggregateId: agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        agentId,
+      ),
+      organizationId,
+      payload: {
+        agentId,
+        agentVersionId: version.id,
+        policySetVersionId: version.policySetVersionId,
+        version: response,
+      },
+    });
+    return response;
+  }
+
+  /**
+   * Ends a draft's trial: Hephaestus refuses new tasks naming it. Idempotent,
+   * and a version that never had a trial (or was published) is returned as
+   * it is. An archived agent's trial needn't close: Hephaestus runs nothing
+   * of an archived agent.
+   */
+  @Transactional()
+  async closeTrial(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<AgentVersionResponse> {
+    // The agent's row first, as every change to its versions locks it.
+    await this.agents.lockForVersionChange(organizationId, agentId);
+    const version = await this.load(agentId, versionId, true);
+    if (!version.trialOpenedAt || version.trialClosedAt) {
+      return this.mapper.toResponse(version);
+    }
+    version.trialClosedAt = new Date();
+    await this.versions.save(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-closed',
+      aggregateId: agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        agentId,
+      ),
+      organizationId,
+      payload: { agentId, agentVersionId: version.id },
+    });
+    return this.mapper.toResponse(version);
+  }
+
+  /**
+   * A new draft of an agent made by Agora itself
+   * (../docs/skill-evolution.md): the agent's published version with other
+   * skills, by `skills(current)`; nothing else is checked again (the
+   * published version was). Its number is the agent's next one. Drafts
+   * publish no event. For a candidate's trial version and the drafts an
+   * approved candidate leaves for people to publish.
+   */
+  @Transactional()
+  async createDerived(
+    organizationId: string,
+    agentId: string,
+    skills: (
+      current: ApiTypes.AgentSkillConfiguration[],
+    ) => ApiTypes.AgentSkillConfiguration[],
+  ): Promise<AgentVersionEntity> {
+    const { latestVersionId } = await this.agents.lockForVersionChange(
+      organizationId,
+      agentId,
+    );
+    if (!latestVersionId) {
+      throw new AgentVersionChoiceError(
+        `Agent ${agentId} has no published version.`,
+        'SKILL_CANDIDATE_INVALID',
+      );
+    }
+    const from = await this.load(agentId, latestVersionId);
+    const current = await this.versions.maximum('version', { agentId });
+    const entity = this.mapper.toEntity(
+      {
+        instructions: from.instructions,
+        model: from.model,
+        capabilities: from.capabilities,
+        tools: from.tools,
+        skills: skills(from.skills),
+        runtime: from.runtime,
+        policySetVersionId: from.policySetVersionId,
+      },
+      { organizationId, agentId },
+      (current ?? 0) + 1,
+      this.access.principal().sub,
+      new Date(),
+    );
+    await this.versions.insert(
+      entity as Parameters<Repository<AgentVersionEntity>['insert']>[0],
+    );
+    return entity;
+  }
+
+  /**
+   * The active agents' published versions that pin a skill's version
+   * (enabled or not), for drafts with its next one.
+   */
+  async publishedPinning(
+    organizationId: string,
+    name: string,
+    version: number,
+  ): Promise<{ agentId: string; agentVersionId: string }[]> {
+    const rows = await this.versions
+      .createQueryBuilder('version')
+      .innerJoin('agents', 'agent', 'agent.id = version.agent_id')
+      .where('version.organization_id = :organizationId', { organizationId })
+      .andWhere("version.status = 'published'")
+      .andWhere("agent.status = 'active'")
+      .andWhere('version.skills @> :pin::jsonb', {
+        pin: JSON.stringify([{ name, version: String(version) }]),
+      })
+      .orderBy('version.agent_id')
+      .getMany();
+    return rows.map((row) => ({
+      agentId: row.agentId,
+      agentVersionId: row.id,
+    }));
+  }
+
+  /**
+   * Closes a trial whatever its agent's state (a candidate's decision): an
+   * archived agent's runs nothing anyway. Idempotent.
+   */
+  @Transactional()
+  async closeTrialOf(organizationId: string, versionId: string): Promise<void> {
+    const version = await this.versions.findOne({
+      where: { id: versionId, organizationId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!version?.trialOpenedAt || version.trialClosedAt) {
+      return;
+    }
+    version.trialClosedAt = new Date();
+    await this.versions.save(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-closed',
+      aggregateId: version.agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        version.agentId,
+      ),
+      organizationId,
+      payload: { agentId: version.agentId, agentVersionId: version.id },
+    });
   }
 
   /**

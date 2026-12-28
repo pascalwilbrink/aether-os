@@ -25,6 +25,10 @@ export interface AgentVersionRegressionDetected {
  * Payload of `evaluation-comparison.cancelled`.
  */
 export interface EvaluationComparisonCancelled {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   agentId: string;
   baselineAgentVersionId: string;
@@ -37,6 +41,10 @@ export interface EvaluationComparisonCancelled {
  * Payload of `evaluation-comparison.completed`.
  */
 export interface EvaluationComparisonCompleted {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   suiteId: string;
   suiteVersionId: string;
@@ -66,9 +74,54 @@ export interface EvaluationComparisonCompleted {
 }
 
 /**
+ * Payload of `evaluation-comparison.create`.
+ */
+export interface EvaluationComparisonCreate {
+  suiteId: string;
+  /**
+   * The suite version to run; its latest when left out.
+   */
+  suiteVersion?: number;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  serviceAccountId: string;
+  repetitions?: number;
+  /**
+   * The cost limit for both sides together (US dollars, a decimal string).
+   */
+  maxCostUsd?: string;
+  /**
+   * Tasks whose cases aren't run (a candidate's evidence).
+   *
+   * @maxItems 100
+   */
+  heldOutTaskIds?: string[];
+}
+
+/**
+ * Payload of `evaluation-comparison.create-rejected`.
+ */
+export interface EvaluationComparisonCreateRejected {
+  idempotencyKey: string;
+  suiteId: string;
+  agentId: string;
+  candidateAgentVersionId: string;
+  /**
+   * The code the HTTP API would answer with.
+   */
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `evaluation-comparison.started`.
  */
 export interface EvaluationComparisonStarted {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   suiteId: string;
   suiteVersionId: string;
@@ -210,6 +263,49 @@ export interface JudgementRecorded {
 }
 
 /**
+ * Payload of `skill-opportunity.detected`.
+ */
+export interface SkillOpportunityDetected {
+  opportunityId: string;
+  agentId: string;
+  taskTemplateId: string;
+  windowStart: string;
+  outcomes: number;
+  withoutSkill: number;
+  projectId: string;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  taskIds: string[];
+  /**
+   * @maxItems 50
+   */
+  suiteTaskIds?: string[];
+}
+
+/**
+ * Payload of `skill-version.struggling`.
+ */
+export interface SkillVersionStruggling {
+  strugglingId: string;
+  skillName: string;
+  skillVersion: string;
+  windowStart: string;
+  firstRoundPassRate: {
+    hits: number;
+    count: number;
+  };
+  agentId: string;
+  projectId: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  taskIds: string[];
+}
+
+/**
  * Payload of `suite-version.created`.
  */
 export interface SuiteVersionCreated {
@@ -230,6 +326,34 @@ export interface SuiteArchived {
 }
 
 /**
+ * Payload of `suite.create-from-tasks`.
+ */
+export interface SuiteCreateFromTasks {
+  name: string;
+  description?: string;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  taskIds: string[];
+  /**
+   * Tasks never made a case (a candidate's evidence).
+   *
+   * @maxItems 100
+   */
+  exclude?: string[];
+}
+
+/**
+ * Payload of `suite.create-from-tasks-rejected`.
+ */
+export interface SuiteCreateFromTasksRejected {
+  idempotencyKey: string;
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `suite.created`.
  */
 export interface SuiteCreated {
@@ -237,6 +361,24 @@ export interface SuiteCreated {
   name: string;
   createdBy: string;
   createdAt: string;
+}
+
+/**
+ * Payload of `suite.created-from-tasks`.
+ */
+export interface SuiteCreatedFromTasks {
+  idempotencyKey: string;
+  suiteId: string;
+  suiteVersionId: string;
+  version: number;
+  /**
+   * Tasks made a case.
+   */
+  used: number;
+  /**
+   * Tasks left out.
+   */
+  skipped: number;
 }
 
 /**
@@ -252,6 +394,7 @@ export interface KriterionEventPayloads {
   'agent-version.regression-detected': AgentVersionRegressionDetected;
   'evaluation-comparison.cancelled': EvaluationComparisonCancelled;
   'evaluation-comparison.completed': EvaluationComparisonCompleted;
+  'evaluation-comparison.create-rejected': EvaluationComparisonCreateRejected;
   'evaluation-comparison.started': EvaluationComparisonStarted;
   'evaluation.cancelled': EvaluationCancelled;
   'evaluation.completed': EvaluationCompleted;
@@ -263,9 +406,13 @@ export interface KriterionEventPayloads {
   'evaluator.created': EvaluatorCreated;
   'evaluator.updated': EvaluatorUpdated;
   'judgement.recorded': JudgementRecorded;
+  'skill-opportunity.detected': SkillOpportunityDetected;
+  'skill-version.struggling': SkillVersionStruggling;
   'suite-version.created': SuiteVersionCreated;
   'suite.archived': SuiteArchived;
+  'suite.create-from-tasks-rejected': SuiteCreateFromTasksRejected;
   'suite.created': SuiteCreated;
+  'suite.created-from-tasks': SuiteCreatedFromTasks;
   'suite.updated': SuiteUpdated;
 }
 
@@ -276,6 +423,7 @@ export const KRITERION_EVENT_TYPES = [
   'agent-version.regression-detected',
   'evaluation-comparison.cancelled',
   'evaluation-comparison.completed',
+  'evaluation-comparison.create-rejected',
   'evaluation-comparison.started',
   'evaluation.cancelled',
   'evaluation.completed',
@@ -287,8 +435,26 @@ export const KRITERION_EVENT_TYPES = [
   'evaluator.created',
   'evaluator.updated',
   'judgement.recorded',
+  'skill-opportunity.detected',
+  'skill-version.struggling',
   'suite-version.created',
   'suite.archived',
+  'suite.create-from-tasks-rejected',
   'suite.created',
+  'suite.created-from-tasks',
   'suite.updated',
 ] as const satisfies readonly KriterionEventType[];
+
+/** Every command Kriterion accepts, mapped to its payload. */
+export interface KriterionCommandPayloads {
+  'evaluation-comparison.create': EvaluationComparisonCreate;
+  'suite.create-from-tasks': SuiteCreateFromTasks;
+}
+
+export type KriterionCommandType = keyof KriterionCommandPayloads;
+
+/** Every command Kriterion accepts (on `kriterion.commands`). */
+export const KRITERION_COMMAND_TYPES = [
+  'evaluation-comparison.create',
+  'suite.create-from-tasks',
+] as const satisfies readonly KriterionCommandType[];

@@ -122,6 +122,33 @@ export interface SessionStarted {
 }
 
 /**
+ * Payload of `skill-candidate.submitted`.
+ */
+export interface SkillCandidateSubmitted {
+  submissionId: string;
+  taskId: string;
+  executionId: string;
+  agentId: string;
+  /**
+   * The skill: an existing one's name to improve it, or a new one's (its SKILL.md names it).
+   */
+  skillName: string;
+  /**
+   * The candidate this is the next revision of, when the curator revises one a reviewer sent back; null for a new candidate.
+   */
+  candidateId: string | null;
+  rationale: string;
+  files: {
+    path: string;
+    content: string;
+  }[];
+  /**
+   * The task's service account.
+   */
+  submittedBy: string;
+}
+
+/**
  * Payload of `task.agent-reviewed`.
  */
 export interface TaskAgentReviewed {
@@ -226,6 +253,10 @@ export interface TaskCreateRejected {
  * Payload of `task.created`.
  */
 export interface TaskCreated {
+  /**
+   * The tasks it learns from (a skill curator's `evidence`); empty for other tasks.
+   */
+  evidenceTaskIds: string[];
   taskId: string;
   parentTaskId: string | null;
   topLevelTaskId: string;
@@ -563,6 +594,7 @@ export interface HephaestusEventPayloads {
   'deliberation-round.concluded': DeliberationRoundConcluded;
   'session.ended': SessionEnded;
   'session.started': SessionStarted;
+  'skill-candidate.submitted': SkillCandidateSubmitted;
   'task.agent-reviewed': TaskAgentReviewed;
   'task.awaiting-review': TaskAwaitingReview;
   'task.cancelled': TaskCancelled;
@@ -591,6 +623,7 @@ export const HEPHAESTUS_EVENT_TYPES = [
   'deliberation-round.concluded',
   'session.ended',
   'session.started',
+  'skill-candidate.submitted',
   'task.agent-reviewed',
   'task.awaiting-review',
   'task.cancelled',

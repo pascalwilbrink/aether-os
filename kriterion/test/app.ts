@@ -11,12 +11,14 @@ import {
 import { configureKriterionApp } from '@kriterion/core';
 import { EvaluationUsage } from '@kriterion/evaluations';
 import { Judge } from '@kriterion/judgements';
+import { TaskBriefs } from '@kriterion/suites';
 import { PolisClient } from '@kriterion/tenancy';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeJudge } from './fake-judge.js';
 import { FakePolis } from './fake-polis.js';
+import { FakeTaskBriefs } from './fake-task-briefs.js';
 import { FakeUsage } from './fake-usage.js';
 import { tokens } from './tokens.js';
 
@@ -30,11 +32,18 @@ export async function createApp({
   polis = new FakePolis(),
   judge = new FakeJudge(),
   usage = new FakeUsage(),
-}: { polis?: FakePolis; judge?: FakeJudge; usage?: FakeUsage } = {}): Promise<{
+  briefs = new FakeTaskBriefs(),
+}: {
+  polis?: FakePolis;
+  judge?: FakeJudge;
+  usage?: FakeUsage;
+  briefs?: FakeTaskBriefs;
+} = {}): Promise<{
   app: INestApplication<App>;
   polis: FakePolis;
   judge: FakeJudge;
   usage: FakeUsage;
+  briefs: FakeTaskBriefs;
 }> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -45,6 +54,8 @@ export async function createApp({
     .useValue(judge)
     .overrideProvider(EvaluationUsage)
     .useValue(usage)
+    .overrideProvider(TaskBriefs)
+    .useValue(briefs)
     .compile();
   const app = configureKriterionApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -53,7 +64,7 @@ export async function createApp({
   // The consumer's queues exist before a test publishes or closes the app.
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
-  return { app: app as INestApplication<App>, polis, judge, usage };
+  return { app: app as INestApplication<App>, polis, judge, usage, briefs };
 }
 
 export type Client = ReturnType<typeof request.agent>;

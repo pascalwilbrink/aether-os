@@ -13,6 +13,7 @@ import {
   type OutcomeMeasures,
   type Rate,
   regressionSentence,
+  skillVersionRows,
 } from "./outcomes";
 
 const rate = (hits: number, count: number, low = 0, high = 1): Rate => ({
@@ -144,5 +145,35 @@ describe("regressionSentence", () => {
     ).toContain(
       "Found on 2026-12-28: version 3 succeeds less often than version 2, 33% (n = 30) against 93% (n = 30).",
     );
+  });
+});
+
+describe("skillVersionRows", () => {
+  const measures = (outcomes: number) =>
+    ({ outcomes }) as unknown as Parameters<
+      typeof skillVersionRows
+    >[0][number]["measures"];
+
+  it("puts the newest version first and the outcomes without it last", () => {
+    const rows = skillVersionRows(
+      [
+        { key: "deploying@2", measures: measures(4) },
+        { key: null, measures: measures(2) },
+        { key: "deploying@10", measures: measures(1) },
+        { key: "other@1", measures: measures(9) },
+      ],
+      "deploying",
+    );
+    expect(rows.map((row) => row.label)).toEqual([
+      "Version 10",
+      "Version 2",
+      "Without it",
+    ]);
+  });
+
+  it("leaves out an empty group without it", () => {
+    expect(
+      skillVersionRows([{ key: null, measures: measures(0) }], "deploying"),
+    ).toEqual([]);
   });
 });

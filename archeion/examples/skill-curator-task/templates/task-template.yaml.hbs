@@ -1,0 +1,41 @@
+# Hephaestus fills in the task's inputs (\{{agentName}}, \{{skill}}, …)
+# when Agora's extraction makes a task from the template; Archeion only
+# fills in its own parameters.
+name: Skill extraction
+description: >-
+  A skill, or a skill's next version, proposed by {{agentName}} from
+  finished tasks, for Agora's skill candidates.
+agentId: '{{ref "agent" "id"}}'
+title: >-
+  Curate \{{skill}} for \{{agentName}}
+instructions: |
+  Propose \{{skill}} for the agent \{{agentName}} (\{{agentId}}), from the
+  finished tasks this task names as its evidence.
+
+  Why: \{{reason}}. Candidate to revise: \{{candidateId}}.
+
+  Notes:
+
+  \{{notes}}
+inputs:
+  - name: agentId
+    description: The agent the skill is for.
+  - name: agentName
+    description: Its name.
+  - name: skill
+    description: The skill to improve, or "a new skill".
+  - name: reason
+    description: person (asked for) or revision (changes requested).
+  - name: candidateId
+    description: The candidate to revise, or none.
+  - name: notes
+    description: What the person asked for, or the reviewer's comments.
+expectedOutcome: >-
+  One skill proposed with propose_skill, its rationale drawn from the
+  evidence.
+acceptanceCriteria:
+  - key: proposed
+    description: The run's outcome is the proposal (propose_skill's artifact).
+    check:
+      type: artifact
+      primaryKind: json

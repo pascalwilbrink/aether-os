@@ -20,6 +20,7 @@ import { ArtifactEntity } from '../../libs/artifacts/src/artifact.entity.js';
 import { TaskTemplateVersionEntity } from '../../libs/templates/src/task-template-version.entity.js';
 import { TaskTemplateEntity } from '../../libs/templates/src/task-template.entity.js';
 import { SkillVersionEntity } from '../../libs/skills/src/skill-version.entity.js';
+import { SkillCandidateRevisionEntity } from '../../libs/skills/src/skill-candidate-revision.entity.js';
 import { SkillEntity } from '../../libs/skills/src/skill.entity.js';
 import { ToolServerEntity } from '../../libs/tools/src/tool-server.entity.js';
 import { ExecutionEntity } from '../../libs/runner/src/execution.entity.js';
@@ -77,6 +78,7 @@ export default new DataSource(
       ToolServerEntity,
       SkillEntity,
       SkillVersionEntity,
+      SkillCandidateRevisionEntity,
       ArtifactEntity,
       TaskTemplateEntity,
       TaskTemplateVersionEntity,

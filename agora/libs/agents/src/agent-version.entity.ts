@@ -51,6 +51,17 @@ export class AgentVersionEntity {
   @Column({ type: 'uuid', nullable: true })
   policySetVersionId: string | null;
 
+  /** Who opened its trial (a draft opened for evaluation); null if it never had one. */
+  @Column({ type: 'text', nullable: true })
+  trialOpenedBy: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  trialOpenedAt: Date | null;
+
+  /** When its trial closed (by hand, or the draft published); null while open. */
+  @Column({ type: 'timestamptz', nullable: true })
+  trialClosedAt: Date | null;
+
   @Column({ type: 'text' })
   createdBy: string;
 

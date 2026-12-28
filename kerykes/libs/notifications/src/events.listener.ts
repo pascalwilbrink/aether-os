@@ -68,6 +68,12 @@ export class EventsListener {
     await this.notifications.notify('kriterion', event);
   }
 
+  @OnDomainEvent('agora.skill-candidate.evaluated')
+  @OnDomainEvent('agora.skill-signal.declined')
+  async onAgoraEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('agora', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

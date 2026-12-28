@@ -14,7 +14,10 @@ import {
   type Page,
   type PageRequest,
 } from '@kriterion/core';
-import { SuiteVersionsService } from '@kriterion/suites';
+import {
+  SuiteVersionInvalidError,
+  SuiteVersionsService,
+} from '@kriterion/suites';
 import { TenancyService } from '@kriterion/tenancy';
 
 import type { EvaluationRequest } from './dto/evaluation.request.js';
@@ -186,7 +189,9 @@ export class EvaluationsService {
     dto: EvaluationRequest,
     idempotencyKey: string,
   ): Promise<ApiTypes.EvaluationResponse> {
-    const [evaluation] = await this.insertSides(organizationId, projectId, [
+    const {
+      evaluations: [evaluation],
+    } = await this.insertSides(organizationId, projectId, [
       { dto, idempotencyKey, comparisonId: null },
     ]);
     return this.mapper.toResponse(evaluation);
@@ -208,7 +213,8 @@ export class EvaluationsService {
       idempotencyKey: string;
       comparisonId: string | null;
     }[],
-  ): Promise<EvaluationEntity[]> {
+    heldOutTaskIds: readonly string[] = [],
+  ): Promise<{ evaluations: EvaluationEntity[]; heldOutCaseKeys: string[] }> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const { dto: first } = sides[0];
     const run = await this.suiteVersions.forEvaluation(
@@ -216,7 +222,19 @@ export class EvaluationsService {
       first.suiteId,
       first.suiteVersion,
     );
-    const tasks = run.cases.length * first.repetitions;
+    const heldOut = new Set(heldOutTaskIds);
+    const heldOutCaseKeys = run.cases
+      .filter((item) => item.sourceTaskId && heldOut.has(item.sourceTaskId))
+      .map((item) => item.key);
+    const cases = run.cases.filter(
+      (item) => !heldOutCaseKeys.includes(item.key),
+    );
+    if (cases.length === 0) {
+      throw new SuiteVersionInvalidError([
+        `Every case of suite version ${run.version} was made from a held-out task.`,
+      ]);
+    }
+    const tasks = cases.length * first.repetitions;
     if (tasks > MAX_EVALUATION_TASKS) {
       throw new EvaluationTooLargeError(tasks, MAX_EVALUATION_TASKS);
     }
@@ -246,7 +264,7 @@ export class EvaluationsService {
       );
     }
     let ordinal = 0;
-    for (const suiteCase of run.cases) {
+    for (const suiteCase of cases) {
       for (let repetition = 1; repetition <= first.repetitions; repetition++) {
         ordinal++;
         for (const [index, evaluation] of evaluations.entries()) {
@@ -290,7 +308,7 @@ export class EvaluationsService {
         },
       });
     }
-    return evaluations;
+    return { evaluations, heldOutCaseKeys };
   }
 
   /** Evaluations by ID in the project, as they are (for comparisons). */

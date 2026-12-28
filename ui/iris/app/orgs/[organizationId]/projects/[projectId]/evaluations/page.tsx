@@ -13,6 +13,7 @@ import { listProjectMemberships } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
 import {
   dollars,
+  evaluable,
   evaluationStatusClasses,
   evaluationStatusLabel,
   percent,
@@ -65,10 +66,9 @@ async function Evaluations({ params, searchParams }: Props) {
       orEmpty(listServiceAccounts(token, organizationId)),
       listProjectMemberships(token, organizationId, projectId),
     ]);
-  const active = agents.items.filter(
-    (agent) => agent.status === "active" && agent.latestVersionId,
-  );
-  // Hephaestus runs only published and deprecated versions.
+  const active = agents.items.filter((agent) => agent.status === "active");
+  // Hephaestus runs published and deprecated versions, and drafts whose
+  // trial is open (docs/skill-evolution.md, Trial versions).
   const versions = await Promise.all(
     active.map((agent) => listAgentVersions(token, organizationId, agent.id)),
   );
@@ -77,8 +77,12 @@ async function Evaluations({ params, searchParams }: Props) {
       id: agent.id,
       name: agent.name,
       versions: versions[index].items
-        .filter((version) => version.status !== "draft")
-        .map(({ id, version, status }) => ({ id, version, status })),
+        .filter(evaluable)
+        .map(({ id, version, status }) => ({
+          id,
+          version,
+          status: status === "draft" ? "trial" : status,
+        })),
     }))
     .filter((agent) => agent.versions.length > 0);
   const agentNames = new Map(

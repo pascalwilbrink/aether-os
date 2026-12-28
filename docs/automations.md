@@ -76,6 +76,9 @@ A trigger `{ type: 'event', event, when?, includeServiceAccounts?, repositoryLin
   | `hephaestus.task.awaiting-review` | `task.id`, `task.topLevelId`, `review.round` | the event's |
   | `hephaestus.artifact.status-changed` | `artifact.id`, `task.id`, `from`, `to` | the event's |
   | `kriterion.evaluation.completed` | `evaluation.id`, `suite.id`, `agent.id`, `agentVersion.id`, `summary.passRate`, `summary.results`, `summary.failed` | the event's |
+  | `kriterion.skill-opportunity.detected` | `agent.id`, `taskTemplate.id`, `outcomes`, `withoutSkill` | the payload's `projectId` (where the evidence is) |
+  | `kriterion.skill-version.struggling` | `skill.name`, `skill.version`, `agent.id`, `firstRoundPassRate` | the payload's `projectId` |
+  | `agora.skill-candidate.proposed`, `.evaluated`, `.approved`, `.rejected`, `.changes-requested`, `.withdrawn` | `candidate.id`, `revision` | the event's (the learning project, `skill-evolution.md`) |
 
   Not listed (yet): Polis's, Pistis's and Pylon's events (membership and identity changes, budgets: Kerykes's to tell people about) and Kairos's own (no automation fires on automations).
 - **Only the automation's project:** the event's project (by the entry's rule) must be the automation's; an event of the organization or another project fires nothing.

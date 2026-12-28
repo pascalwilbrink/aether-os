@@ -33,6 +33,10 @@ export class SkillEntity {
   @Column({ type: 'integer' })
   latestVersion: number;
 
+  /** Kriterion's suite its candidates are compared on (the target suite). */
+  @Column({ type: 'uuid', nullable: true })
+  evaluationSuiteId: string | null;
+
   /**
    * One more with every change (creation, each version, archiving): the
    * `aggregateVersion` of its events, so a consumer can drop an old one.

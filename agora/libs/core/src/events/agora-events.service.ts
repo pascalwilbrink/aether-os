@@ -27,4 +27,12 @@ export class AgoraEvents {
   ): Promise<DomainEvent<AgoraEventPayloads[T]>> {
     return this.events.emit(event);
   }
+
+  /** A command to another service (`send` in `EventsModule`): Kriterion's comparisons. */
+  send<T>(
+    receiver: string,
+    command: Parameters<DomainEvents['send']>[1] & { payload: T },
+  ): Promise<DomainEvent<T>> {
+    return this.events.send<T>(receiver, command);
+  }
 }

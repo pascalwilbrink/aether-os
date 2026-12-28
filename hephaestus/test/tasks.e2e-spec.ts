@@ -7,6 +7,7 @@ import type { App } from 'supertest/types.js';
 
 import { createApp, MISSING_ID } from './app.js';
 import { asMember, type Client } from './auth.js';
+import { tokens } from './tokens.js';
 import type { FakeTaskContextSource } from './fake-knowledge.js';
 import type { FakeEvaluatorPins } from './fake-kriterion.js';
 import type { FakePylon } from './fake-models.js';
@@ -136,6 +137,7 @@ describe('Tasks (e2e)', () => {
       plan: null,
       planFailure: null,
       workContext: null,
+      evidence: null,
       topLevelTaskId: first.body.id,
       title: 'Fix the login bug',
       description: "Users can't sign in with uppercase emails.",
@@ -284,6 +286,60 @@ describe('Tasks (e2e)', () => {
       untrustedInputs: [input, input],
     }).expect(409);
     expect(twice.body.code).toBe('TASK_FIELDS_INVALID');
+  });
+
+  it("gives a platform service a task's brief as given, and what else it needed", async () => {
+    const created = await create(owner, {
+      title: 'Fix {{issue.title}}',
+      requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+      acceptanceCriteria: [
+        {
+          key: 'tests',
+          description: 'The tests pass',
+          check: { type: 'manual' },
+        },
+      ],
+      untrustedInputs: [
+        { name: 'issue.title', source: 'GitHub issue #3', value: 'Login' },
+      ],
+    }).expect(201);
+    const path = `/v1/organizations/${orgId}/tasks/${created.body.id}/brief`;
+    const kriterion = await tokens.service('kriterion', ['platform:read']);
+
+    const brief = await request(app.getHttpServer())
+      .get(path)
+      .set('authorization', `Bearer ${kriterion}`)
+      .expect(200);
+    expect(brief.body).toEqual({
+      taskId: created.body.id,
+      organizationId: orgId,
+      projectId,
+      parentTaskId: null,
+      status: 'queued',
+      agentId,
+      taskTemplateId: null,
+      title: 'Fix {{issue.title}}',
+      description: "Users can't sign in with uppercase emails.",
+      expectedOutcome: null,
+      requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+      constraints: [],
+      deliverables: [],
+      acceptanceCriteria: [
+        {
+          key: 'tests',
+          description: 'The tests pass',
+          check: { type: 'manual' },
+          source: 'task',
+        },
+      ],
+      needs: ['untrusted_inputs'],
+    });
+    await owner.get(path).expect(403);
+    const other = polis.organization();
+    await request(app.getHttpServer())
+      .get(`/v1/organizations/${other}/tasks/${created.body.id}/brief`)
+      .set('authorization', `Bearer ${kriterion}`)
+      .expect(404);
   });
 
   it("refuses a brief that doesn't hold together", async () => {

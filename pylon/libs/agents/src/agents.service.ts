@@ -83,11 +83,19 @@ export class AgentsService {
       .execute();
   }
 
-  /** Versions never change: the first copy is the copy. */
+  /**
+   * Versions never change: the first copy is the copy. A draft opened as a
+   * trial (../docs/skill-evolution.md) is kept the same way, so model policy
+   * applies its pin to its evaluation tasks' calls; `publishedAt` is then
+   * when Pylon first heard of it.
+   */
   @OnDomainEvent('agora.agent-version.published')
+  @OnDomainEvent('agora.agent-version.trial-opened')
   @Transactional()
   async onVersionPublished(
-    event: DomainEvent<AgoraEvents.AgentVersionPublished>,
+    event: DomainEvent<
+      AgoraEvents.AgentVersionPublished | AgoraEvents.AgentVersionTrialOpened
+    >,
   ): Promise<void> {
     await this.versions
       .createQueryBuilder()

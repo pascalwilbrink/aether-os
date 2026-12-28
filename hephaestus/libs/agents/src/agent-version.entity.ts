@@ -7,7 +7,9 @@ export type AgentVersionStatus = 'draft' | 'published' | 'deprecated';
 /**
  * Hephaestus's copy of an Agora agent version: every version Agora
  * published (`agent-version.published` carries the whole version, which
- * never changes), so tasks can pin it and the runner can run it.
+ * never changes), so tasks can pin it and the runner can run it. A draft
+ * Agora opened as a trial (`agent-version.trial-opened`) is kept as a
+ * `draft` with `trialOpen`, for Kriterion's evaluation tasks only.
  */
 @Entity({ name: 'agent_versions' })
 @Unique('uq_agent_versions_agent_id_version', ['agentId', 'version'])
@@ -64,4 +66,8 @@ export class AgentVersionEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   publishedAt: Date | null;
+
+  /** A draft's trial is open: Kriterion's evaluation tasks may pin it (../docs/skill-evolution.md). */
+  @Column({ type: 'boolean', default: false })
+  trialOpen: boolean;
 }

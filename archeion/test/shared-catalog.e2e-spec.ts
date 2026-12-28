@@ -94,6 +94,10 @@ describe('The shared catalog (e2e)', () => {
       'release-review-policy': 'added',
       'release-review-workflow': 'added',
       'setup-agent': 'added',
+      'skill-curator': 'added',
+      'skill-curator-agent': 'added',
+      'skill-curator-skill': 'added',
+      'skill-curator-task': 'added',
       'slidev-presentation': 'added',
     });
     expect(await loader.load(examples as string)).toEqual({
@@ -112,6 +116,10 @@ describe('The shared catalog (e2e)', () => {
       'release-review-policy': 'unchanged',
       'release-review-workflow': 'unchanged',
       'setup-agent': 'unchanged',
+      'skill-curator': 'unchanged',
+      'skill-curator-agent': 'unchanged',
+      'skill-curator-skill': 'unchanged',
+      'skill-curator-task': 'unchanged',
       'slidev-presentation': 'unchanged',
     });
     // Kept in Archeion's database, not Loculus, and without events.

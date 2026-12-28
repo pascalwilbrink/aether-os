@@ -1,4 +1,5 @@
 import type {
+  AgoraEvents,
   DomainEvent,
   ErgonEvents,
   HephaestusEvents,
@@ -356,7 +357,152 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     },
     projects: envelopeProject,
   }),
+  entry<KriterionEvents.SkillOpportunityDetected>({
+    event: 'kriterion.skill-opportunity.detected',
+    service: 'kriterion',
+    eventType: 'skill-opportunity.detected',
+    summary:
+      "An agent's work from one template goes well, mostly without a skill: one could be learned from it (in the project most of the tasks are in).",
+    fields: {
+      'agent.id': { description: 'The agent.', read: (p) => p.agentId },
+      'taskTemplate.id': {
+        description: 'The task template.',
+        read: (p) => p.taskTemplateId,
+      },
+      outcomes: {
+        description: 'How many of its tasks went well in four weeks.',
+        read: (p) => p.outcomes,
+      },
+      withoutSkill: {
+        description: 'How many of those read no skill.',
+        read: (p) => p.withoutSkill,
+      },
+    },
+    projects: (event) => [{ projectId: event.payload.projectId, linkId: null }],
+  }),
+  entry<KriterionEvents.SkillVersionStruggling>({
+    event: 'kriterion.skill-version.struggling',
+    service: 'kriterion',
+    eventType: 'skill-version.struggling',
+    summary:
+      'The work a skill version is read in mostly fails its first verification round (in the project most of those tasks are in).',
+    fields: {
+      'skill.name': { description: 'The skill.', read: (p) => p.skillName },
+      'skill.version': {
+        description: 'Its version.',
+        read: (p) => p.skillVersion,
+      },
+      'agent.id': {
+        description: 'The agent with the most of those failures.',
+        read: (p) => p.agentId,
+      },
+      firstRoundPassRate: {
+        description: 'The share that passed their first round, 0 to 1.',
+        read: (p) =>
+          p.firstRoundPassRate.count > 0
+            ? p.firstRoundPassRate.hits / p.firstRoundPassRate.count
+            : null,
+      },
+    },
+    projects: (event) => [{ projectId: event.payload.projectId, linkId: null }],
+  }),
+  entry<AgoraEvents.SkillCandidateProposed>({
+    event: 'agora.skill-candidate.proposed',
+    service: 'agora',
+    eventType: 'skill-candidate.proposed',
+    summary:
+      "A skill candidate's revision was proposed (in the organization's learning project).",
+    fields: {
+      ...candidateFields(),
+      'skill.name': { description: 'The skill.', read: (p) => p.name },
+      'agent.id': { description: 'The target agent.', read: (p) => p.agentId },
+      'source.kind': {
+        description: "`person`, or `task`: a curator's extraction.",
+        read: (p) => p.source.kind,
+      },
+    },
+    projects: envelopeProject,
+  }),
+  entry<AgoraEvents.SkillCandidateEvaluated>({
+    event: 'agora.skill-candidate.evaluated',
+    service: 'agora',
+    eventType: 'skill-candidate.evaluated',
+    summary:
+      'A skill candidate is waiting for review: `ready` or `below_bar` (in the learning project).',
+    fields: {
+      ...candidateFields(),
+      'skill.name': { description: 'The skill.', read: (p) => p.name },
+      'agent.id': { description: 'The target agent.', read: (p) => p.agentId },
+      status: {
+        description: '`ready` or `below_bar`.',
+        read: (p) => p.status,
+      },
+      evaluation: {
+        description: '`evaluated` or `not_evaluated`.',
+        read: (p) => p.evaluation,
+      },
+      meetsBar: {
+        description: 'Whether it met the bar; missing when not evaluated.',
+        read: (p) => p.meetsBar,
+      },
+    },
+    projects: envelopeProject,
+  }),
+  entry<AgoraEvents.SkillCandidateApproved>({
+    event: 'agora.skill-candidate.approved',
+    service: 'agora',
+    eventType: 'skill-candidate.approved',
+    summary:
+      'A skill candidate was approved: a skill version published, agent versions drafted (in the learning project).',
+    fields: {
+      ...candidateFields(),
+      'skill.id': { description: 'The skill.', read: (p) => p.skillId },
+      'skill.version': {
+        description: 'The version published.',
+        read: (p) => p.skillVersion,
+      },
+    },
+    projects: envelopeProject,
+  }),
+  entry<AgoraEvents.SkillCandidateRejected>({
+    event: 'agora.skill-candidate.rejected',
+    service: 'agora',
+    eventType: 'skill-candidate.rejected',
+    summary: 'A skill candidate was rejected (in the learning project).',
+    fields: candidateFields(),
+    projects: envelopeProject,
+  }),
+  entry<AgoraEvents.SkillCandidateChangesRequested>({
+    event: 'agora.skill-candidate.changes-requested',
+    service: 'agora',
+    eventType: 'skill-candidate.changes-requested',
+    summary:
+      'Changes were requested to a skill candidate (in the learning project).',
+    fields: candidateFields(),
+    projects: envelopeProject,
+  }),
+  entry<AgoraEvents.SkillCandidateWithdrawn>({
+    event: 'agora.skill-candidate.withdrawn',
+    service: 'agora',
+    eventType: 'skill-candidate.withdrawn',
+    summary: 'A skill candidate was withdrawn (in the learning project).',
+    fields: candidateFields(),
+    projects: envelopeProject,
+  }),
 ];
+
+/** What every skill candidate event says: the candidate and its revision. */
+function candidateFields<
+  P extends { candidateId: string; revision: number },
+>(): Record<string, FieldSpec<P>> {
+  return {
+    'candidate.id': {
+      description: 'The skill candidate.',
+      read: (p) => p.candidateId,
+    },
+    revision: { description: 'Its revision.', read: (p) => p.revision },
+  };
+}
 
 const BY_NAME = new Map(CATALOGUE.map((entry) => [entry.event, entry]));
 

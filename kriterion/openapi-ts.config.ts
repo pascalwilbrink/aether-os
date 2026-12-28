@@ -36,4 +36,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Hephaestus's API: a typed HTTP client for tasks' briefs (libs/suites:
+  // suite versions from tasks).
+  {
+    input: 'node_modules/@aether-os/contracts/hephaestus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/hephaestus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

@@ -27,6 +27,7 @@ import {
 import {
   GROUP_KEYS,
   measureColumns,
+  sourceOf,
   whereOf,
   type OutcomeFilter,
 } from './outcome-query.js';
@@ -47,7 +48,12 @@ const FINAL: ApiTypes.OutcomeStatus[] = ['succeeded', 'failed', 'cancelled'];
 type SummaryQuery = Partial<
   Pick<
     OutcomeFilter,
-    'agentId' | 'agentVersionId' | 'projectId' | 'taskTemplateId' | 'origin'
+    | 'agentId'
+    | 'agentVersionId'
+    | 'projectId'
+    | 'taskTemplateId'
+    | 'origin'
+    | 'skill'
   >
 > & { groupBy?: ApiTypes.OutcomeGrouping; from?: string; to?: string };
 
@@ -91,6 +97,7 @@ export class OutcomesService {
       projectId: query.projectId,
       taskTemplateId: query.taskTemplateId,
       origin: query.origin,
+      skill: query.skill,
       from,
       to,
     };
@@ -377,20 +384,20 @@ export class OutcomesService {
     groupBy: ApiTypes.OutcomeGrouping,
     withoutInfrastructure = false,
   ): Promise<ApiTypes.OutcomeGroup[]> {
-    const { sql, params } = whereOf(filter);
+    const { from, sql, params } = sourceOf(filter, groupBy);
     const key = GROUP_KEYS[groupBy];
     const order = groupBy === 'week' ? 'key ASC' : 'outcomes DESC, key ASC';
     const rows: (MeasureRow & { key: string | null })[] =
       await this.outcomes.query(
         `SELECT ${key} AS key, ${measureColumns(withoutInfrastructure)}
-           FROM task_outcomes WHERE ${sql}
+           FROM ${from} WHERE ${sql}
           GROUP BY 1 ORDER BY ${order} NULLS LAST LIMIT ${MAX_GROUPS}`,
         params,
       );
     const failures: { key: string | null; reason: string; count: string }[] =
       await this.outcomes.query(
         `SELECT ${key} AS key, failure_reason AS reason, count(*) AS count
-           FROM task_outcomes
+           FROM ${from}
           WHERE ${sql} AND status = 'failed' AND failure_reason IS NOT NULL
           GROUP BY 1, 2 ORDER BY count DESC, reason`,
         params,

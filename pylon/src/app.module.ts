@@ -32,6 +32,7 @@ export const AGORA_SUBSCRIPTIONS = [
   'agent.created',
   'agent.archived',
   'agent-version.published',
+  'agent-version.trial-opened',
 ] as const;
 
 // Validation, the /v1 prefix, problem details and the body limit:

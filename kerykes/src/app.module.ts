@@ -75,6 +75,12 @@ export const KRITERION_SUBSCRIPTIONS = [
   'agent-version.regression-detected',
 ] as const;
 
+/** Agora's events that need people: a skill candidate evaluated, waiting for review (docs/skill-evolution.md). */
+export const AGORA_SUBSCRIPTIONS = [
+  'skill-candidate.evaluated',
+  'skill-signal.declined',
+] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -112,6 +118,7 @@ export const KRITERION_SUBSCRIPTIONS = [
         initium: INITIUM_SUBSCRIPTIONS,
         archeion: ARCHEION_SUBSCRIPTIONS,
         kriterion: KRITERION_SUBSCRIPTIONS,
+        agora: AGORA_SUBSCRIPTIONS,
         // Erased accounts: their notifications and preferences go.
         pistis: ['user.deleted'],
       },

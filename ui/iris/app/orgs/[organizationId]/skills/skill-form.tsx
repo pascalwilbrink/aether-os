@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
 import {
@@ -37,11 +37,20 @@ export function SkillForm({
   action,
   skillMd,
   keptFiles = [],
+  submitLabel,
+  showName = true,
+  children,
 }: {
   action: Action;
   skillMd?: string;
   /** The other files a new version keeps when nothing is uploaded. */
   keptFiles?: string[];
+  /** Instead of "Create skill" or "Save as a new version" (a skill candidate's form). */
+  submitLabel?: string;
+  /** Whether a new skill's name is asked for (a candidate's comes from SKILL.md). */
+  showName?: boolean;
+  /** More fields, before the submit button (a skill candidate's). */
+  children?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const creating = skillMd === undefined;
@@ -150,7 +159,7 @@ export function SkillForm({
           value={JSON.stringify(upload.files)}
         />
       ) : null}
-      {creating ? (
+      {creating && showName ? (
         <label className="block max-w-sm text-sm">
           Name <span className="text-zinc-500">(as in SKILL.md)</span>
           <input
@@ -180,6 +189,7 @@ export function SkillForm({
           className={`${inputClass} font-mono text-sm`}
         />
       </label>
+      {children}
       <button
         type="submit"
         disabled={pending || reading}
@@ -187,9 +197,11 @@ export function SkillForm({
       >
         {pending
           ? "Saving…"
-          : creating
-            ? "Create skill"
-            : "Save as a new version"}
+          : submitLabel
+            ? submitLabel
+            : creating
+              ? "Create skill"
+              : "Save as a new version"}
       </button>
     </form>
   );

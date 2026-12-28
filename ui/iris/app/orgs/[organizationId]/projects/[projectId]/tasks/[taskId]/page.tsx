@@ -18,7 +18,12 @@ import {
   listExecutionEvents,
   listExecutions,
 } from "@/lib/api/hephaestus";
-import { getAgent } from "@/lib/api/agora";
+import {
+  getAgent,
+  getSkillEvolutionSettings,
+  listAgents,
+  listSkills,
+} from "@/lib/api/agora";
 import { getFile } from "@/lib/api/loculus";
 import { getProject } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
@@ -45,6 +50,7 @@ import {
 import { setTaskBudgetAction } from "../../actions";
 import { ReviewForm } from "../../review-form";
 import { TaskFeedbackForm } from "./task-feedback";
+import { TurnIntoSkillForm } from "./turn-into-skill";
 import { TaskActions } from "../../task-actions";
 import {
   CopilotPageContext,
@@ -520,6 +526,16 @@ async function TaskView({
         </Suspense>
       ) : null}
 
+      {["succeeded", "failed"].includes(task.status) ? (
+        <Suspense fallback={null}>
+          <TurnIntoSkillSection
+            token={token}
+            ref_={ref}
+            agentId={task.agentId}
+          />
+        </Suspense>
+      ) : null}
+
       {executions.items.length > 0 ? (
         <Suspense fallback={null}>
           <KnowledgeUsedSection
@@ -646,6 +662,84 @@ async function ActivityLoader({
       url={`${path}/executions/${execution.id}/events`}
       initial={initial}
     />
+  );
+}
+
+/**
+ * Turn into a skill (docs/skill-evolution.md, The extraction task): once
+ * skill evolution has a curator, a finished task can be handed to it for
+ * an agent's skill. Without one, where to set it up; Agora not answering
+ * leaves it out.
+ */
+async function TurnIntoSkillSection({
+  token,
+  ref_,
+  agentId,
+}: {
+  token: string;
+  ref_: { organizationId: string; projectId: string; taskId: string };
+  agentId: string;
+}) {
+  const loaded = await Promise.all([
+    getSkillEvolutionSettings(token, ref_.organizationId),
+    listAgents(token, ref_.organizationId),
+    listSkills(token, ref_.organizationId, "active"),
+  ]).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+  if (!loaded) return null;
+  const [settings, agents, skills] = loaded;
+  const ready = settings.enabled && settings.curatorTemplateId;
+  const choices = agents.items
+    .filter((agent) => agent.status === "active" && agent.latestVersionId)
+    .map((agent) => ({ id: agent.id, name: agent.name }));
+  return (
+    <section id="turn-into-skill" className="space-y-3">
+      <h2 className="font-medium">Turn into a skill</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        The organization&apos;s curator reads this task (its brief, checks,
+        artifacts, reviews and ratings) and proposes a skill from it. The
+        candidate is evaluated and decided under{" "}
+        <Link
+          href={`/orgs/${ref_.organizationId}/skill-candidates`}
+          className="underline"
+        >
+          Skill candidates
+        </Link>
+        .
+      </p>
+      {!ready ? (
+        <p className="text-sm text-zinc-500">
+          Skill evolution has no curator yet: an owner or admin sets it up in{" "}
+          <a
+            href={`${config.atlasUrl}/orgs/${ref_.organizationId}/capabilities/skill-evolution`}
+            className="underline"
+          >
+            Atlas
+          </a>
+          .
+        </p>
+      ) : choices.length === 0 ? (
+        <p className="text-sm text-zinc-500">
+          No agent is active with a published version to take a skill.
+        </p>
+      ) : (
+        <TurnIntoSkillForm
+          task={ref_}
+          agents={choices}
+          skills={skills.items.map((skill) => ({
+            id: skill.id,
+            name: skill.name,
+          }))}
+          agentId={
+            choices.some((agent) => agent.id === agentId)
+              ? agentId
+              : choices[0].id
+          }
+        />
+      )}
+    </section>
   );
 }
 

@@ -171,6 +171,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Opens a draft for evaluation (`../docs/skill-evolution.md`, Trial
+         *     versions): Hephaestus's copy takes it as a trial version, which
+         *     only Kriterion's evaluation tasks may run; it's never the agent's
+         *     published version and nothing else pins it. Opening an open trial
+         *     returns the version unchanged; a closed one opens again. Only a
+         *     draft (409 `AGENT_VERSION_INVALID_TRANSITION`) of an active agent
+         *     (409 `AGENT_ARCHIVED`). Publishing the draft ends its trial.
+         */
+        post: operations["openAgentVersionTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Ends a draft's trial: Hephaestus refuses new tasks naming it (those
+         *     already running finish). Idempotent; a version that never had a
+         *     trial is returned unchanged.
+         */
+        post: operations["closeAgentVersionTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/skills": {
         parameters: {
             query?: never;
@@ -276,6 +330,360 @@ export interface paths {
         };
         /** @description The version with its files. */
         get: operations["getSkillVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/settings/skill-evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The organization's skill evolution settings
+         *     (`../docs/skill-evolution.md`); off, with the defaults, until an
+         *     owner or admin sets them.
+         */
+        get: operations["getSkillEvolutionSettings"];
+        /**
+         * @description Replaces them. Turning evolution on (`enabled`) needs the learning
+         *     project and the service account candidates' evaluations run as
+         *     (400 otherwise); the service account needs `editor` in the project
+         *     (Polis), which Hephaestus checks when it runs the tasks.
+         */
+        put: operations["putSkillEvolutionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skills/{skillId}/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                skillId: components["parameters"]["SkillId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description The suite its candidates are compared on (the **target suite**,
+         *     Kriterion's; not checked here: an unknown or archived suite makes
+         *     the comparison's command rejected). `suiteId: null` for none.
+         */
+        put: operations["putSkillEvaluation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/agents/{agentId}/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description The suite of the agent's other work, on which candidates for it are
+         *     checked for regressions (the **regression suite**, Kriterion's).
+         *     `regressionSuiteId: null` for none.
+         */
+        put: operations["putAgentEvaluation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}/deprecate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                skillId: components["parameters"]["SkillId"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Deprecates a version (idempotent): new agent versions can't choose
+         *     it (`SKILL_INVALID`); agent versions that pin it keep running with
+         *     it. Rolling back is publishing an agent version that pins an earlier
+         *     version. Publishes `skill-version.deprecated`.
+         */
+        post: operations["deprecateSkillVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description Newest first. */
+        get: operations["listSkillCandidates"];
+        put?: never;
+        /**
+         * @description Proposes a skill (`name`, a new one) or a new version of one
+         *     (`skillId`) for an agent (`agentId`, active with a published
+         *     version): its first revision. The checks run at once (`checks`);
+         *     with an error the candidate is `check_failed`. Otherwise it's
+         *     evaluated: with skill evolution on and a target or regression
+         *     suite, Agora opens a trial version of the agent (its published
+         *     version with the candidate pinned in place of the skill version it
+         *     improves, or added) and asks Kriterion to compare it with the
+         *     published version on each suite (`evaluating`), then the bar
+         *     decides `ready` or `below_bar`; without, it's `ready` unevaluated
+         *     (`evaluation.status: not_evaluated`, with the reason).
+         */
+        post: operations["proposeSkillCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        /** @description The candidate with its latest revision (without files). */
+        get: operations["getSkillCandidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        /** @description Every revision, the latest first, without files. */
+        get: operations["listSkillCandidateRevisions"];
+        put?: never;
+        /**
+         * @description The next revision of a candidate a reviewer sent back
+         *     (`changes_requested`, else `SKILL_CANDIDATE_INVALID_TRANSITION`):
+         *     checked and evaluated as the first was.
+         */
+        post: operations["reviseSkillCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+                revision: number;
+            };
+            cookie?: never;
+        };
+        /** @description One revision with its files. */
+        get: operations["getSkillCandidateRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Approves a `ready` candidate (`below_bar` and others:
+         *     `SKILL_CANDIDATE_INVALID_TRANSITION`): it's published as the skill's
+         *     next version (or a new skill) with its provenance, its trial closed,
+         *     and a draft agent version made for the target agent (its published
+         *     version pinning the new skill version) and for each other agent
+         *     whose published version pins the version it improves. People publish
+         *     those drafts. A candidate whose comparisons didn't all complete (or
+         *     weren't run) needs `acknowledgeUnevaluated: true`
+         *     (`SKILL_CANDIDATE_UNEVALUATED`), recorded in the provenance.
+         */
+        post: operations["approveSkillCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Rejects a `ready` or `below_bar` candidate: it ends, its trial
+         *     closed.
+         */
+        post: operations["rejectSkillCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Sends a `ready` or `below_bar` candidate back with comments
+         *     (optionally on a file and line): `changes_requested`, its trial
+         *     closed, waiting for the next revision. Refused after the settings'
+         *     `maxRevisions` revisions (`SKILL_CANDIDATE_REVISIONS_EXHAUSTED`).
+         */
+        post: operations["requestSkillCandidateChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-candidates/{candidateId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Withdraws a candidate that isn't approved, rejected or withdrawn
+         *     (idempotent for a withdrawn one); its trial closed.
+         */
+        post: operations["withdrawSkillCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-extractions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description The organization's extractions, newest first; `since` for those requested after a time. */
+        get: operations["listSkillExtractions"];
+        put?: never;
+        /**
+         * @description A person asks the curator to turn finished tasks into a skill
+         *     (`../docs/skill-evolution.md`, Signals: a person): up to 20 tasks
+         *     of one project, the agent the skill is for (active, with a
+         *     published version) and, to improve one, the skill. Agora reads
+         *     each task from Hephaestus with the caller's token (refused or
+         *     unknown: `SKILL_EXTRACTION_INVALID`; unfinished likewise), then
+         *     sends Hephaestus a `task.create` command: a task from the
+         *     settings' `curatorTemplateId` in the learning project, as its
+         *     service account, with the tasks as its `evidence`. Needs skill
+         *     evolution on with a curator template (`SKILL_EVOLUTION_NOT_CONFIGURED`).
+         *     The candidate the curator proposes comes back through
+         *     Hephaestus's `skill-candidate.submitted`.
+         */
+        post: operations["requestSkillExtraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/skill-extractions/{extractionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getSkillExtraction"];
         put?: never;
         post?: never;
         delete?: never;
@@ -483,7 +891,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "SKILL_CANDIDATE_INVALID" | "SKILL_CANDIDATE_INVALID_TRANSITION" | "SKILL_CANDIDATE_UNEVALUATED" | "SKILL_EVOLUTION_NOT_CONFIGURED" | "SKILL_EXTRACTION_INVALID" | "SKILL_CANDIDATE_REVISIONS_EXHAUSTED" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -503,6 +911,7 @@ export interface components {
             description: string;
         };
         AgentResponse: {
+            evaluation: components["schemas"]["AgentEvaluation"];
             /** @description Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
             version: number;
             /** Format: uuid */
@@ -520,6 +929,13 @@ export interface components {
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+        };
+        AgentEvaluation: {
+            /**
+             * Format: uuid
+             * @description Kriterion's suite of the agent's other work, on which candidates for it are checked for regressions; null for none.
+             */
+            regressionSuiteId: string | null;
         };
         AnnouncementResponse: {
             /** @description How many were published. */
@@ -557,6 +973,18 @@ export interface components {
             name: string;
             version: string;
             enabled: boolean;
+            /**
+             * @description Only on trial versions Agora makes for a skill candidate (never
+             *     in a request: `SKILL_INVALID`): the candidate's revision runs in
+             *     place of `version` (the version it improves; `0` for a new
+             *     skill).
+             */
+            candidate?: components["schemas"]["SkillCandidatePin"];
+        };
+        SkillCandidatePin: {
+            /** Format: uuid */
+            id: string;
+            revision: number;
         };
         /** @enum {string} */
         AgentExecutionMode: "standard" | "coding";
@@ -670,10 +1098,23 @@ export interface components {
              * @description The agent-scoped policy set version (Themis) it pins; null for none.
              */
             policySetVersionId: string | null;
+            /** @description Its trial (a draft opened for evaluation, `POST …/trial`); null if it never had one. */
+            trial: components["schemas"]["AgentVersionTrial"] | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
             publishedAt: string | null;
+        };
+        AgentVersionTrial: {
+            /**
+             * @description `open`: Kriterion's evaluations may run it; `closed`: no new tasks (closed by hand, or the draft was published).
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            openedBy: string;
+            openedAt: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            closedAt: string | null;
         };
         AgentVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["AgentVersionResponse"][];
@@ -709,14 +1150,26 @@ export interface components {
             description: string;
             status: components["schemas"]["SkillStatus"];
             latestVersion: number;
+            evaluation: components["schemas"]["SkillEvaluation"];
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+        };
+        SkillEvaluation: {
+            /**
+             * Format: uuid
+             * @description Kriterion's suite its candidates are compared on (the target suite); null for none.
+             */
+            suiteId: string | null;
         };
         SkillPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SkillResponse"][];
         };
         SkillVersionResponse: {
+            status: components["schemas"]["SkillVersionStatus"];
+            provenance: components["schemas"]["SkillVersionProvenance"];
+            /** Format: date-time */
+            deprecatedAt: string | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -733,8 +1186,371 @@ export interface components {
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
         };
+        /**
+         * @description `deprecated`: new agent versions can't choose it; pinned ones keep running.
+         * @enum {string}
+         */
+        SkillVersionStatus: "published" | "deprecated";
+        /** @description Where the version came from (`../docs/skill-evolution.md`, Provenance). */
+        SkillVersionProvenance: components["schemas"]["ManualProvenance"] | components["schemas"]["ExtractedProvenance"];
+        ManualProvenance: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "manual";
+            /** @description Who created the version. */
+            writtenBy: string;
+        };
+        ExtractedProvenance: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "extracted";
+            /** Format: uuid */
+            candidateId: string;
+            revision: number;
+            proposedBy: string;
+            /** @description The curator's tasks that wrote its revisions (none for a person's). */
+            extractionTaskIds: string[];
+            /** @description The tasks it was learned from (none for a person's). */
+            evidenceTaskIds: string[];
+            bar: components["schemas"]["SkillEvolutionBar"];
+            evaluation: components["schemas"]["SkillCandidateEvaluation"];
+            acknowledgeUnevaluated: boolean;
+            approvedBy: string;
+            approvedAt: components["schemas"]["Timestamp"];
+        };
         SkillVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SkillVersionResponse"][];
+        };
+        /**
+         * @description `no_regression`: no measure `worse` on any suite; `improvement`:
+         *     also `better` on pass rate or first-round pass rate on the target
+         *     suite.
+         * @enum {string}
+         */
+        SkillEvolutionBar: "no_regression" | "improvement";
+        /** @description US dollars as a decimal string, at most 6 decimals. */
+        Usd: string;
+        SkillEvolutionSettingsRequest: {
+            /** @description Whether candidates are evaluated (and, later, extracted). */
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description The learning project, where evaluations' tasks run and are paid for.
+             */
+            projectId?: string | null;
+            /**
+             * Format: uuid
+             * @description The service account evaluations' tasks run as (`editor` in the learning project).
+             */
+            serviceAccountId?: string | null;
+            bar?: components["schemas"]["SkillEvolutionBar"];
+            /** @description Each case's repetitions on both sides (1 unless set). */
+            repetitions?: number;
+            /** @description The most a candidate's comparisons may cost together, split between them; null for no limit. */
+            maxEvaluationCostUsd?: components["schemas"]["Usd"] | null;
+            /** @description Revisions a candidate may have (3 unless set). */
+            maxRevisions?: number;
+            /**
+             * @description Kriterion's signals that start an extraction by themselves
+             *     (../docs/skill-evolution.md, Signals): `opportunities` (an agent
+             *     and template whose work goes well without a skill),
+             *     `struggling` (a skill version read in work that goes badly).
+             *     None unless set; a person's request is never limited.
+             */
+            extractFrom?: components["schemas"]["SkillExtractionSignal"][];
+            /** @description Extractions signals may start in any seven days (3 unless set). */
+            maxExtractionsPerWeek?: number;
+            /**
+             * @description A struggling skill version starts an improvement when its
+             *     first-round pass rate is under this (0.5 unless set). Kriterion
+             *     announces a version under 0.5, so it can't be higher.
+             */
+            strugglingBelow?: number;
+            /**
+             * Format: uuid
+             * @description The task template (Hephaestus's, in the learning project or the
+             *     organization's) extraction tasks are made from: its agent is the
+             *     curator, which needs the `skill_curation` capability. The
+             *     `skill-curator` kit makes one. Null: nothing is extracted, and
+             *     candidates are only written by hand.
+             */
+            curatorTemplateId?: string | null;
+        };
+        SkillEvolutionSettings: {
+            /** Format: uuid */
+            curatorTemplateId: string | null;
+            extractFrom: components["schemas"]["SkillExtractionSignal"][];
+            maxExtractionsPerWeek: number;
+            strugglingBelow: number;
+            enabled: boolean;
+            /** Format: uuid */
+            projectId: string | null;
+            /** Format: uuid */
+            serviceAccountId: string | null;
+            bar: components["schemas"]["SkillEvolutionBar"];
+            repetitions: number;
+            maxEvaluationCostUsd: components["schemas"]["Usd"] | null;
+            maxRevisions: number;
+            /** @description Null until someone sets them. */
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        /** @enum {string} */
+        SkillCandidateStatus: "check_failed" | "evaluating" | "ready" | "below_bar" | "changes_requested" | "approved" | "rejected" | "withdrawn";
+        /** @description Exactly one of `skillId` (a new version of it) and `name` (a new skill, the name `SKILL.md` gives). */
+        ProposeSkillCandidateRequest: {
+            /** Format: uuid */
+            skillId?: string;
+            name?: components["schemas"]["SkillName"];
+            /**
+             * Format: uuid
+             * @description The agent it's for (the target agent), active with a published version.
+             */
+            agentId: string;
+            files: components["schemas"]["SkillFiles"];
+            /** @description Why, and what it changes (Markdown). */
+            rationale: string;
+        };
+        ReviseSkillCandidateRequest: {
+            files: components["schemas"]["SkillFiles"];
+            rationale: string;
+        };
+        ApproveSkillCandidateRequest: {
+            /** @description Approve though its comparisons didn't all complete (or none ran). */
+            acknowledgeUnevaluated?: boolean;
+            comment?: string;
+        };
+        RejectSkillCandidateRequest: {
+            comment?: string;
+        };
+        SkillCandidateComment: {
+            body: string;
+            /** @description The file it's about. */
+            path?: string;
+            line?: number;
+        };
+        RequestSkillCandidateChangesRequest: {
+            comments: components["schemas"]["SkillCandidateComment"][];
+        };
+        SkillCandidateCheck: {
+            /** @enum {string} */
+            code: "invalid_folder" | "name_taken" | "skill_unavailable" | "secret" | "network" | "outside_workspace" | "project_fact";
+            message: string;
+            /** @description The file, when it's about one. */
+            path: string | null;
+        };
+        SkillCandidateChecks: {
+            errors: components["schemas"]["SkillCandidateCheck"][];
+            warnings: components["schemas"]["SkillCandidateCheck"][];
+        };
+        /** @enum {string} */
+        ComparisonVerdict: "better" | "worse" | "no_clear_difference" | "too_few";
+        SkillCandidateVerdicts: {
+            cases: number;
+            passRate: components["schemas"]["ComparisonVerdict"];
+            firstRoundPassRate: components["schemas"]["ComparisonVerdict"];
+            meanJudgeScore: components["schemas"]["ComparisonVerdict"];
+            meanRounds: components["schemas"]["ComparisonVerdict"];
+        };
+        SkillCandidateComparison: {
+            /** @enum {string} */
+            role: "target" | "regression";
+            /** Format: uuid */
+            suiteId: string;
+            /**
+             * Format: uuid
+             * @description Kriterion's comparison, once it started.
+             */
+            comparisonId: string | null;
+            /** @enum {string} */
+            status: "requested" | "running" | "completed" | "cancelled" | "rejected";
+            verdicts: components["schemas"]["SkillCandidateVerdicts"] | null;
+            /** @description Why Kriterion refused it. */
+            code: string | null;
+            message: string | null;
+        };
+        SkillCandidateEvaluation: {
+            /** @enum {string} */
+            status: "not_evaluated" | "evaluating" | "evaluated";
+            /**
+             * @description Why it wasn't evaluated.
+             * @enum {string|null}
+             */
+            reason: "disabled" | "no_suites" | null;
+            /** @description Whether it meets the bar; null until evaluated, or when not all comparisons completed. */
+            meetsBar: boolean | null;
+            /** @description Every comparison completed (approving one that isn't needs `acknowledgeUnevaluated`). */
+            complete: boolean;
+            comparisons: components["schemas"]["SkillCandidateComparison"][];
+        };
+        SkillCandidateReview: {
+            /** @enum {string} */
+            decision: "approved" | "rejected" | "changes_requested";
+            comment: string | null;
+            comments: components["schemas"]["SkillCandidateComment"][];
+            acknowledgeUnevaluated: boolean;
+            decidedBy: string;
+            decidedAt: components["schemas"]["Timestamp"];
+        };
+        SkillCandidateSource: {
+            /**
+             * @description `person`: written by hand; `task`: proposed by a curator's task.
+             * @enum {string}
+             */
+            kind: "person" | "task";
+            /** Format: uuid */
+            taskId: string | null;
+            /** Format: uuid */
+            executionId: string | null;
+        };
+        SkillCandidateRevision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            candidateId: string;
+            revision: number;
+            /** @description From its `SKILL.md`. */
+            description: string;
+            rationale: string;
+            fileCount: number;
+            sizeBytes: number;
+            /** @description Only when reading one revision. */
+            files?: components["schemas"]["SkillFile"][];
+            checks: components["schemas"]["SkillCandidateChecks"];
+            /**
+             * Format: uuid
+             * @description The trial version it was evaluated in.
+             */
+            trialAgentVersionId: string | null;
+            evaluation: components["schemas"]["SkillCandidateEvaluation"];
+            review: components["schemas"]["SkillCandidateReview"] | null;
+            source: components["schemas"]["SkillCandidateSource"];
+            proposedBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        SkillCandidateRevisionList: {
+            items: components["schemas"]["SkillCandidateRevision"][];
+        };
+        SkillCandidateResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description The skill it improves; for a new skill, set once it's approved.
+             */
+            skillId: string | null;
+            name: components["schemas"]["SkillName"];
+            /** @description The skill version it improves (the target agent's pin, else the latest when proposed); null for a new skill. */
+            baseVersion: number | null;
+            /**
+             * Format: uuid
+             * @description The target agent.
+             */
+            agentId: string;
+            status: components["schemas"]["SkillCandidateStatus"];
+            latestRevision: number;
+            revision: components["schemas"]["SkillCandidateRevision"];
+            /** @description The skill version it was published as, once approved. */
+            skillVersion: number | null;
+            /** @description The draft agent versions made when it was approved, the target agent's first. */
+            draftedAgentVersionIds: string[];
+            /** @description Grows with every change. */
+            version: number;
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        SkillCandidatePage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SkillCandidateResponse"][];
+        };
+        /**
+         * @description `requested`: the task's command sent; `running`: Hephaestus made the
+         *     task; `succeeded`: the curator proposed a candidate (`candidateId`);
+         *     `failed`: Hephaestus refused the task, it failed or was cancelled,
+         *     it ended without proposing one, or Agora couldn't make the
+         *     candidate it proposed (`failure`).
+         * @enum {string}
+         */
+        SkillExtractionStatus: "requested" | "running" | "succeeded" | "failed";
+        /**
+         * @description `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`).
+         * @enum {string}
+         */
+        SkillExtractionReason: "person" | "revision" | "opportunity" | "struggling";
+        /** @enum {string} */
+        SkillExtractionSignal: "opportunities" | "struggling";
+        SkillExtractionRequest: {
+            /**
+             * Format: uuid
+             * @description The project of the evidence tasks.
+             */
+            projectId: string;
+            taskIds: string[];
+            /**
+             * Format: uuid
+             * @description The agent the skill is for.
+             */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description The skill to improve; left out for a new one.
+             */
+            skillId?: string;
+            /** @description What the person wants from it, for the curator's brief. */
+            note?: string;
+        };
+        SkillExtraction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            reason: components["schemas"]["SkillExtractionReason"];
+            /**
+             * Format: uuid
+             * @description For an opportunity, the suite Kriterion made from its other tasks
+             *     (`suite.create-from-tasks`), once it answered: the candidate's
+             *     target suite, and the new skill's once approved. Null until
+             *     then, when it couldn't be made, and for other extractions.
+             */
+            targetSuiteId: string | null;
+            status: components["schemas"]["SkillExtractionStatus"];
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            skillId: string | null;
+            /**
+             * Format: uuid
+             * @description The candidate it proposed, or for a revision the one it revises.
+             */
+            candidateId: string | null;
+            evidence: {
+                /** Format: uuid */
+                projectId: string;
+                taskIds: string[];
+            };
+            note: string | null;
+            /**
+             * Format: uuid
+             * @description The curator's task in the learning project, once Hephaestus made it.
+             */
+            taskId: string | null;
+            failure: null | {
+                code: string;
+                message: string;
+            };
+            requestedBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        SkillExtractionPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SkillExtraction"][];
         };
         /** @enum {string} */
         CouncilStatus: "active" | "archived";
@@ -976,6 +1792,7 @@ export interface components {
         VersionId: string;
         CouncilId: string;
         SkillId: string;
+        CandidateId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -1314,6 +2131,65 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    openAgentVersionTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version, its trial open */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    closeAgentVersionTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version, its trial closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listSkills: {
         parameters: {
             query?: {
@@ -1551,6 +2427,569 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSkillEvolutionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillEvolutionSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putSkillEvolutionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillEvolutionSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillEvolutionSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putSkillEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                skillId: components["parameters"]["SkillId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillEvaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putAgentEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentEvaluation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deprecateSkillVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                skillId: components["parameters"]["SkillId"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSkillCandidates: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SkillCandidateStatus"];
+                skillId?: string;
+                agentId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    proposeSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeSkillCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Proposed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSkillCandidateRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateRevisionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reviseSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviseSkillCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Revised */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSkillCandidateRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateRevision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveSkillCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    rejectSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectSkillCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    requestSkillCandidateChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestSkillCandidateChangesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    withdrawSkillCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                candidateId: components["parameters"]["CandidateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillCandidateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSkillExtractions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SkillExtractionStatus"];
+                since?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtractionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestSkillExtraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillExtractionRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtraction"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSkillExtraction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                extractionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillExtraction"];
                 };
             };
             400: components["responses"]["BadRequest"];

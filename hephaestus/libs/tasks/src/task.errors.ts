@@ -72,6 +72,12 @@ export class TaskScaffoldInvalidError extends DomainError {
   }
 }
 
+export class TaskEvidenceInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'TASK_EVIDENCE_INVALID');
+  }
+}
+
 export class TaskContextInvalidError extends DomainError {
   constructor(reason: string) {
     super(reason, 'TASK_CONTEXT_INVALID');

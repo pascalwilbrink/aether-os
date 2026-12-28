@@ -44,6 +44,9 @@ import type {
   CreateSuiteResponses,
   CreateSuiteVersionData,
   CreateSuiteVersionErrors,
+  CreateSuiteVersionFromTasksData,
+  CreateSuiteVersionFromTasksErrors,
+  CreateSuiteVersionFromTasksResponses,
   CreateSuiteVersionResponses,
   DeprecateEvaluatorVersionData,
   DeprecateEvaluatorVersionErrors,
@@ -547,6 +550,42 @@ export const createSuiteVersion = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A new version of an active suite whose cases are tasks' briefs and
+ * acceptance criteria (../docs/skill-evolution.md, Suite from tasks),
+ * read from Hephaestus with Kriterion's own token: each case keyed
+ * `task-<taskId>`, its `sourceTaskId` the task, `manual` checks and
+ * the criteria a deliverable implies left out (Hephaestus adds those
+ * again), `judge` checks pinned as for any version. Tasks that are
+ * still running, excluded, or needed input files, a repository, a
+ * scaffold, pinned knowledge or untrusted inputs are skipped, each
+ * with why. None left is `SUITE_VERSION_INVALID`; Hephaestus not
+ * answering is `503`.
+ *
+ */
+export const createSuiteVersionFromTasks = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CreateSuiteVersionFromTasksData, ThrowOnError>,
+): RequestResult<
+  CreateSuiteVersionFromTasksResponses,
+  CreateSuiteVersionFromTasksErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateSuiteVersionFromTasksResponses,
+    CreateSuiteVersionFromTasksErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions/from-tasks',
     ...options,
     headers: {
       'Content-Type': 'application/json',

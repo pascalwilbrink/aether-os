@@ -64,6 +64,7 @@ describe('Agents (e2e)', () => {
       description: 'Helps',
       status: 'active',
       latestVersionId: null,
+      evaluation: { regressionSuiteId: null },
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
@@ -245,6 +246,87 @@ describe('Agents (e2e)', () => {
       agentId: id,
       agentVersionId: v1.body.id,
     });
+  });
+
+  it('opens a draft for evaluation, and closes it again (trial versions)', async () => {
+    const id = await createAgent();
+    const versions = `${base}/${id}/versions`;
+    const published = await http().post(versions).send(versionBody).expect(201);
+    await http().post(`${versions}/${published.body.id}/publish`).expect(200);
+    const draft = await http().post(versions).send(versionBody).expect(201);
+    expect(draft.body.trial).toBeNull();
+
+    // Only drafts, and members may (agent:write); viewers may not.
+    const viewer = await asMember(app, orgId, ['viewer']);
+    await viewer.post(`${versions}/${draft.body.id}/trial`).expect(403);
+    const notDraft = await http()
+      .post(`${versions}/${published.body.id}/trial`)
+      .expect(409);
+    expect(notDraft.body.code).toBe('AGENT_VERSION_INVALID_TRANSITION');
+
+    const member = await asMember(app, orgId, ['member'], { sub: 'user-2' });
+    const opened = await member
+      .post(`${versions}/${draft.body.id}/trial`)
+      .expect(200);
+    expect(opened.body.status).toBe('draft');
+    expect(opened.body.trial).toMatchObject({
+      status: 'open',
+      openedBy: 'user-2',
+      closedAt: null,
+    });
+    // Opening an open trial changes nothing.
+    const again = await http()
+      .post(`${versions}/${draft.body.id}/trial`)
+      .expect(200);
+    expect(again.body.trial).toEqual(opened.body.trial);
+
+    const closed = await member
+      .post(`${versions}/${draft.body.id}/trial/close`)
+      .expect(200);
+    expect(closed.body.trial).toMatchObject({ status: 'closed' });
+    await member.post(`${versions}/${draft.body.id}/trial/close`).expect(200);
+    // A closed one opens again; publishing the draft ends it, quietly.
+    await http().post(`${versions}/${draft.body.id}/trial`).expect(200);
+    const live = await http()
+      .post(`${versions}/${draft.body.id}/publish`)
+      .expect(200);
+    expect(live.body.trial).toMatchObject({ status: 'closed' });
+
+    const events = (await outboxEvents(app)).filter((event) =>
+      event.eventType.startsWith('agent-version.'),
+    );
+    expect(
+      events.map((event) => [event.eventType, event.aggregateVersion]),
+    ).toEqual([
+      ['agent-version.published', 2],
+      ['agent-version.trial-opened', 3],
+      ['agent-version.trial-closed', 4],
+      ['agent-version.trial-opened', 5],
+      ['agent-version.published', 6],
+      ['agent-version.deprecated', 7],
+    ]);
+    expect(events[1].payload).toEqual({
+      agentId: id,
+      agentVersionId: draft.body.id,
+      policySetVersionId: null,
+      version: opened.body,
+    });
+    expect(events[2].payload).toEqual({
+      agentId: id,
+      agentVersionId: draft.body.id,
+    });
+
+    // An archived agent's drafts don't open.
+    await http().post(`${base}/${id}/archive`).expect(200);
+    const third = await http()
+      .post(`${base}/${await createAgent()}/versions`)
+      .send(versionBody)
+      .expect(201);
+    expect(third.body.trial).toBeNull();
+    const archived = await http()
+      .post(`${versions}/${draft.body.id}/trial`)
+      .expect(409);
+    expect(archived.body.code).toBe('AGENT_ARCHIVED');
   });
 
   it("refuses a model Pylon's model policy denies", async () => {

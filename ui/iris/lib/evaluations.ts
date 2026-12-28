@@ -4,6 +4,11 @@ type Schemas = components["schemas"];
 export type EvaluatorVersionRequest = Schemas["EvaluatorVersionRequest"];
 export type SuiteVersionRequest = Schemas["SuiteVersionRequest"];
 export type SuiteCase = Schemas["SuiteCase"];
+export type SuiteVersionFromTasksRequest =
+  Schemas["SuiteVersionFromTasksRequest"];
+export type SuiteVersionFromTasksResponse =
+  Schemas["SuiteVersionFromTasksResponse"];
+export type SkipReason = Schemas["SuiteCaseSkipped"]["reason"];
 export type EvaluationRequest = Schemas["EvaluationRequest"];
 export type ComparisonRequest = Schemas["EvaluationComparisonRequest"];
 export type ComparisonVerdict = Schemas["ComparisonVerdict"];
@@ -18,6 +23,17 @@ type Evaluation = Schemas["EvaluationResponse"];
 export type Fields = Record<string, string | undefined>;
 
 const value = (fields: Fields, name: string) => (fields[name] ?? "").trim();
+
+// --- Agent versions ---
+
+/**
+ * Whether Kriterion can evaluate an agent version: published or deprecated,
+ * or a draft whose trial is open (docs/skill-evolution.md, Trial versions).
+ */
+export const evaluable = (version: {
+  status: string;
+  trial?: { status: "open" | "closed" } | null;
+}) => version.status !== "draft" || version.trial?.status === "open";
 
 // --- Evaluators ---
 
@@ -378,4 +394,77 @@ export function cancellationText(evaluation: Evaluation): string | null {
   return cancellation.reason === "cost_limit"
     ? `Stopped at its cost limit (${dollars(evaluation.maxCostUsd)}).`
     : "Cancelled by a person.";
+}
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * Task IDs in what was pasted: IDs or task pages' addresses, separated by
+ * anything; the task's ID in an address is the one after `/tasks/`, each
+ * once, in order.
+ */
+export function taskIdsIn(text: string): string[] {
+  const ids: string[] = [];
+  for (const line of text.split(/[\s,]+/)) {
+    const inPath = /\/tasks\/([0-9a-f-]{36})/i.exec(line)?.[1];
+    const found = inPath ? [inPath] : (line.match(UUID) ?? []);
+    for (const id of found) {
+      const lower = id.toLowerCase();
+      if (!ids.includes(lower)) ids.push(lower);
+    }
+  }
+  return ids;
+}
+
+/** A suite version from tasks, from its form (`taskIds`, `exclude`, `keepCases`). */
+export function suiteFromTasksOf(
+  fields: Fields,
+): { request: SuiteVersionFromTasksRequest } | { error: string } {
+  const taskIds = taskIdsIn(value(fields, "taskIds"));
+  if (taskIds.length === 0) {
+    return {
+      error: "Paste the IDs or addresses of the tasks to make cases of.",
+    };
+  }
+  if (taskIds.length > 100) {
+    return { error: `At most 100 tasks, not ${taskIds.length}.` };
+  }
+  const exclude = taskIdsIn(value(fields, "exclude"));
+  return {
+    request: {
+      taskIds,
+      ...(exclude.length > 0 ? { exclude } : {}),
+      keepCases: fields.keepCases === "on",
+    },
+  };
+}
+
+export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
+  excluded: "excluded",
+  not_found: "not a task of the organization",
+  unfinished: "still running",
+  input_files: "it started from uploaded files",
+  repository: "it worked in a repository",
+  scaffold: "it started from a scaffold",
+  context: "it had knowledge pinned",
+  untrusted_inputs: "it carried text from outside",
+  no_criteria: "nothing to check without the reviewer",
+};
+
+/** What making a version from tasks did, in a sentence, then each skipped task. */
+export function fromTasksSummary(result: SuiteVersionFromTasksResponse): {
+  notice: string;
+  skipped: string[];
+} {
+  const used = result.used.length;
+  return {
+    notice: `Version ${result.version.version} saved with ${result.version.cases.length} ${
+      result.version.cases.length === 1 ? "case" : "cases"
+    }, ${used} made from ${used === 1 ? "a task" : "tasks"}${
+      result.skipped.length > 0 ? `; ${result.skipped.length} skipped` : ""
+    }.`,
+    skipped: result.skipped.map(
+      (item) => `${item.taskId}: ${SKIP_REASON_LABEL[item.reason]}`,
+    ),
+  };
 }

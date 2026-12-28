@@ -82,6 +82,9 @@ import type {
   GetTaskArtifactData,
   GetTaskArtifactErrors,
   GetTaskArtifactResponses,
+  GetTaskBriefData,
+  GetTaskBriefErrors,
+  GetTaskBriefResponses,
   GetTaskData,
   GetTaskErrors,
   GetTaskResponses,
@@ -273,6 +276,28 @@ export const checkAgentVersion = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * A task's brief and acceptance criteria, nothing else of it, for
+ * Kriterion to make a suite's case from (../docs/skill-evolution.md,
+ * Suite from tasks): the brief as given (untrusted inputs' values not
+ * filled in), and whether it needs what a case can't carry (input
+ * files, a repository, a scaffold, pinned knowledge, untrusted inputs).
+ * Any of the organization's tasks; another organization's is a 404.
+ *
+ */
+export const getTaskBrief = <ThrowOnError extends boolean = false>(
+  options: Options<GetTaskBriefData, ThrowOnError>,
+): RequestResult<GetTaskBriefResponses, GetTaskBriefErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetTaskBriefResponses,
+    GetTaskBriefErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/tasks/{taskId}/brief',
+    ...options,
   });
 
 export const listWorkspaces = <ThrowOnError extends boolean = false>(

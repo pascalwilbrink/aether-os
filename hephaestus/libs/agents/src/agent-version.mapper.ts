@@ -25,6 +25,7 @@ export class AgentVersionMapper {
       createdBy: version.createdBy,
       createdAt: new Date(version.createdAt),
       publishedAt: version.publishedAt ? new Date(version.publishedAt) : null,
+      trialOpen: false,
     } satisfies AgentVersionEntity);
   }
 

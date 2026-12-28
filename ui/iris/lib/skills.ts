@@ -1,4 +1,4 @@
-import type { AgoraSchema, Skill } from "./api";
+import type { AgoraSchema, Skill, SkillVersion } from "./api";
 import { checkSkillFolder, uploadedFilesOf } from "./skill-upload";
 
 export type SkillFile = AgoraSchema<"SkillFile">;
@@ -84,4 +84,15 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+/** Who a version came from: written by a person, or a candidate approved (`docs/skill-evolution.md`, Provenance). */
+export function provenanceLine(
+  version: Pick<SkillVersion, "provenance" | "createdBy">,
+): string {
+  const provenance = version.provenance;
+  if (provenance.kind === "extracted") {
+    return `from candidate revision ${provenance.revision} by ${provenance.proposedBy}, approved by ${provenance.approvedBy}${provenance.acknowledgeUnevaluated ? " without a complete evaluation" : ""}`;
+  }
+  return `by ${provenance.writtenBy || version.createdBy}`;
 }

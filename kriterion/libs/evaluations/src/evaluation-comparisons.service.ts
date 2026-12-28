@@ -206,6 +206,7 @@ export class EvaluationComparisonsService {
       candidateEvaluationId: '',
       serviceAccountId: dto.serviceAccountId,
       repetitions: dto.repetitions,
+      heldOutCaseKeys: [] as string[],
       status: 'running',
       verdicts: null,
       maxCostUsd: dto.maxCostUsd ?? null,
@@ -217,14 +218,19 @@ export class EvaluationComparisonsService {
       cancelledBy: null,
       cancelledAt: null,
     } satisfies EvaluationComparisonEntity);
-    const [baseline, candidate] = await this.evaluations.insertSides(
+    const {
+      evaluations: [baseline, candidate],
+      heldOutCaseKeys,
+    } = await this.evaluations.insertSides(
       organizationId,
       projectId,
       [
         side(dto.baselineAgentVersionId, 'baseline'),
         side(dto.candidateAgentVersionId, 'candidate'),
       ],
+      dto.heldOutTaskIds ?? [],
     );
+    comparison.heldOutCaseKeys = heldOutCaseKeys;
     comparison.suiteVersionId = baseline.suiteVersionId;
     comparison.suiteVersion = baseline.suiteVersion;
     comparison.baselineEvaluationId = baseline.id;
@@ -234,24 +240,47 @@ export class EvaluationComparisonsService {
         Repository<EvaluationComparisonEntity>['insert']
       >[0],
     );
+    await this.emitStarted(comparison);
+    return this.mapper.toResponse(comparison);
+  }
+
+  /**
+   * Publishes `evaluation-comparison.started` again for the comparison a
+   * key started (a command sent again: its sender may have missed it).
+   */
+  @Transactional()
+  async announceStarted(
+    organizationId: string,
+    idempotencyKey: string,
+  ): Promise<void> {
+    const comparison = await this.comparisons.findOneBy({
+      organizationId,
+      idempotencyKey,
+    });
+    if (comparison) await this.emitStarted(comparison);
+  }
+
+  private async emitStarted(
+    comparison: EvaluationComparisonEntity,
+  ): Promise<void> {
     await this.events.emit({
       eventType: 'evaluation-comparison.started',
-      aggregateId: id,
+      aggregateId: comparison.id,
       aggregateVersion: 1,
-      organizationId,
-      projectId,
+      organizationId: comparison.organizationId,
+      projectId: comparison.projectId,
       payload: {
-        comparisonId: id,
+        comparisonId: comparison.id,
+        idempotencyKey: comparison.idempotencyKey,
         suiteId: comparison.suiteId,
         suiteVersionId: comparison.suiteVersionId,
         agentId: comparison.agentId,
         baselineAgentVersionId: comparison.baselineAgentVersionId,
         candidateAgentVersionId: comparison.candidateAgentVersionId,
-        baselineEvaluationId: baseline.id,
-        candidateEvaluationId: candidate.id,
+        baselineEvaluationId: comparison.baselineEvaluationId,
+        candidateEvaluationId: comparison.candidateEvaluationId,
       },
     });
-    return this.mapper.toResponse(comparison);
   }
 
   private async byIdempotencyKey(

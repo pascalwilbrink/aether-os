@@ -231,6 +231,35 @@ export class AgentsService {
     }));
   }
 
+  /**
+   * The suite candidates for it are checked for regressions on (`PUT
+   * …/evaluation`); not an event, nobody keeps a copy of it.
+   */
+  @Transactional()
+  async setEvaluation(
+    organizationId: string,
+    agentId: string,
+    evaluation: { regressionSuiteId: string | null },
+  ): Promise<AgentResponse> {
+    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    const entity = await this.load(organizationId, agentId, true);
+    entity.regressionSuiteId = evaluation.regressionSuiteId;
+    entity.updatedAt = new Date();
+    await this.agents.save(entity);
+    return this.mapper.toResponse(entity);
+  }
+
+  /** An agent's regression suite; null for none or an unknown agent. */
+  async regressionSuiteOf(
+    organizationId: string,
+    agentId: string,
+  ): Promise<string | null> {
+    const entity = await this.agents.findOne({
+      where: { id: agentId, organizationId },
+    });
+    return entity?.regressionSuiteId ?? null;
+  }
+
   /** For reads of an agent's versions: 404 unless the agent exists. */
   async assertExists(organizationId: string, agentId: string): Promise<void> {
     if (!(await this.agents.existsBy({ id: agentId, organizationId }))) {

@@ -1,4 +1,5 @@
 import type {
+  AgoraEvents,
   ArcheionEvents,
   DomainEvent,
   EpistemeEvents,
@@ -24,6 +25,7 @@ type Episteme = EpistemeEvents.EpistemeEventPayloads;
 type Initium = InitiumEvents.InitiumEventPayloads;
 type Archeion = ArcheionEvents.ArcheionEventPayloads;
 type Kriterion = KriterionEvents.KriterionEventPayloads;
+type Agora = AgoraEvents.AgoraEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -197,6 +199,14 @@ export function planFor(
     case 'kriterion.agent-version.regression-detected':
       return agentRegression(
         event as DomainEvent<Kriterion['agent-version.regression-detected']>,
+      );
+    case 'agora.skill-candidate.evaluated':
+      return skillCandidateReady(
+        event as DomainEvent<Agora['skill-candidate.evaluated']>,
+      );
+    case 'agora.skill-signal.declined':
+      return skillSignalDeclined(
+        event as DomainEvent<Agora['skill-signal.declined']>,
       );
     case 'archeion.catalog-share.offered':
       return catalogShareOffered(
@@ -898,6 +908,90 @@ function agentRegression(
     render: () => ({
       title: "An agent's new version is doing worse",
       body: `An agent's latest version ${REGRESSED_AT[measure] ?? 'does worse'} on real tasks than the version before it: ${percentOf(version)} against ${percentOf(previous)}, a difference beyond chance. Look at its outcomes; publishing the earlier version again is up to you.`,
+    }),
+  };
+}
+
+/**
+ * A skill candidate was evaluated, or taken without evaluating it, and waits
+ * for a person's decision (Agora's `skill-candidate.evaluated`,
+ * docs/skill-evolution.md, Review): the organization's owners and admins
+ * (`agent:publish`), once per revision, emailed, linked to the candidate's
+ * page in Iris. Below the bar is said so; the skill's name is the
+ * candidate's own (`^[a-z0-9-]+$`), never its files.
+ */
+function skillCandidateReady(
+  event: DomainEvent<Agora['skill-candidate.evaluated']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { candidateId, revision, name, status, evaluation, complete } =
+    event.payload;
+  const how =
+    evaluation === 'not_evaluated'
+      ? 'It was not evaluated; approving it means publishing it without evidence.'
+      : status === 'below_bar'
+        ? "It was evaluated and didn't meet the organization's bar."
+        : complete
+          ? "It was evaluated and meets the organization's bar."
+          : "Its evaluation didn't complete; approving it means acknowledging that.";
+  return {
+    type: 'skill_candidate_ready',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'agent:publish' },
+    link: `/orgs/${organizationId}/skill-candidates/${candidateId}`,
+    groupKey: `skill-candidate:${candidateId}:${revision}`,
+    email: true,
+    render: () => ({
+      title: `A skill candidate is waiting for review: ${name}`,
+      body: `Revision ${revision} of a candidate for the skill ${name} is ready for your decision. ${how} Approve it, send it back with comments, or reject it.`,
+    }),
+  };
+}
+
+/**
+ * Kriterion found where a skill would help, or a skill version struggling,
+ * and the organization's skill evolution settings started nothing (Agora's
+ * `skill-signal.declined`, docs/skill-evolution.md, Signals): the owners
+ * and admins, who change the settings on Atlas's Skill evolution page (through
+ * Iris's redirect). Once per signal; not emailed: it's advice, and the next
+ * window brings it again while it holds.
+ */
+function skillSignalDeclined(
+  event: DomainEvent<Agora['skill-signal.declined']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { signalId, kind, reason, skillName, skillVersion } = event.payload;
+  const what =
+    kind === 'opportunity'
+      ? 'Kriterion found work an agent does well without any skill: a skill could be learned from it.'
+      : `Kriterion found version ${skillVersion ?? '?'} of the skill ${skillName ?? '?'} passing its checks first time too rarely.`;
+  const why =
+    reason === 'not_configured'
+      ? "Skill evolution isn't set up, so no extraction was started."
+      : reason === 'not_taken'
+        ? "The settings don't start extractions from this kind of signal."
+        : "This week's limit of extractions from signals was reached.";
+  return {
+    type: 'skill_signal_declined',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'org:manage' },
+    link: `/orgs/${organizationId}/capabilities/skill-evolution`,
+    groupKey: `skill-signal:${signalId}`,
+    email: false,
+    render: () => ({
+      title:
+        kind === 'opportunity'
+          ? 'A skill could be learned, but nothing was started'
+          : `A struggling skill wasn't improved: ${skillName ?? 'a skill'}`,
+      body: `${what} ${why} Change the skill evolution settings to act on signals like this one.`,
     }),
   };
 }

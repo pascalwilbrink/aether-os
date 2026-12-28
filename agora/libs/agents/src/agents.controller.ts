@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 
@@ -17,6 +18,7 @@ import {
 } from '@agora/core';
 
 import { AgentPage } from './dto/agent-page.response.js';
+import { AgentEvaluationRequest } from './dto/agent-evaluation.request.js';
 import { AgentParams } from './dto/agent.params.js';
 import { AgentResponse } from './dto/agent.response.js';
 import { AgentsParams } from './dto/agents.params.js';
@@ -65,5 +67,16 @@ export class AgentsController {
   @ETag()
   archive(@Param() { organizationId, agentId }: AgentParams) {
     return this.agents.archive(organizationId, agentId);
+  }
+
+  @Put(':agentId/evaluation')
+  @RequirePermission('agent:write')
+  @ZodSerializerDto(AgentResponse)
+  @ETag()
+  setEvaluation(
+    @Param() { organizationId, agentId }: AgentParams,
+    @Body() body: AgentEvaluationRequest,
+  ) {
+    return this.agents.setEvaluation(organizationId, agentId, body);
   }
 }

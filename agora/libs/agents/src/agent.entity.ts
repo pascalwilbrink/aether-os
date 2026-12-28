@@ -30,6 +30,10 @@ export class AgentEntity {
   @Column({ type: 'uuid', nullable: true })
   latestVersionId: string | null;
 
+  /** Kriterion's suite candidates for it are checked for regressions on. */
+  @Column({ type: 'uuid', nullable: true })
+  regressionSuiteId: string | null;
+
   /** Grows by one with each change: its events' `aggregateVersion`. */
   @Column({ type: 'integer' })
   version: number;

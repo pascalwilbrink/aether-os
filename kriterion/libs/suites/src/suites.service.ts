@@ -43,6 +43,7 @@ export class SuitesService {
   async create(
     organizationId: string,
     dto: CreateSuiteRequest,
+    sourceCommandId: string | null = null,
   ): Promise<SuiteResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const entity = this.mapper.toEntity(
@@ -50,6 +51,7 @@ export class SuitesService {
       organizationId,
       this.access.principal().sub,
       new Date(),
+      sourceCommandId,
     );
     await this.suites.insert(entity);
     await this.events.emit({
@@ -79,6 +81,18 @@ export class SuitesService {
     );
 
     return mapPage(entities, (entity) => this.mapper.toResponse(entity));
+  }
+
+  /** The suite a `suite.create-from-tasks` command made, or null. */
+  async bySourceCommand(
+    organizationId: string,
+    commandId: string,
+  ): Promise<SuiteResponse | null> {
+    const entity = await this.suites.findOneBy({
+      organizationId,
+      sourceCommandId: commandId,
+    });
+    return entity ? this.mapper.toResponse(entity) : null;
   }
 
   async findById(

@@ -7,16 +7,23 @@ import {
   archiveSuite,
   createSuite,
   createSuiteVersion,
+  createSuiteVersionFromTasks,
 } from "@/lib/api/kriterion";
 import { messageOf as baseMessageOf } from "@/lib/api/messages";
 import { requireOrganization } from "@/lib/auth/current";
-import { suiteVersionFromForm } from "@/lib/evaluations";
+import {
+  fromTasksSummary,
+  suiteFromTasksOf,
+  suiteVersionFromForm,
+} from "@/lib/evaluations";
 import { valuesOf } from "@/lib/forms";
 
 /** What a form shows after a submit. */
 export interface FormState {
   error?: string;
   notice?: string;
+  /** Lines under the notice (tasks skipped and why). */
+  details?: string[];
   values?: Record<string, string>;
 }
 
@@ -94,6 +101,38 @@ export async function createSuiteVersionAction(
       error:
         error instanceof Error && message === "Kriterion refused the cases."
           ? `${message} ${error.message}`
+          : message,
+      values,
+    };
+  }
+}
+
+/** A new version whose cases are tasks' briefs (docs/skill-evolution.md). */
+export async function createSuiteFromTasksAction(
+  ref: SuiteRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, suitePath(ref));
+  const values = valuesOf(form);
+  const parsed = suiteFromTasksOf(values);
+  if ("error" in parsed) return { error: parsed.error, values };
+  try {
+    const result = await createSuiteVersionFromTasks(
+      session.accessToken,
+      ref.organizationId,
+      ref.suiteId,
+      parsed.request,
+    );
+    refresh();
+    const summary = fromTasksSummary(result);
+    return { notice: summary.notice, details: summary.skipped };
+  } catch (error) {
+    const message = messageOf(error);
+    return {
+      error:
+        error instanceof Error && message === "Kriterion refused the cases."
+          ? `None of the tasks could be a case. ${error.message}`
           : message,
       values,
     };

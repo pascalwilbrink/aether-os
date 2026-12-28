@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Skill curator (agent)",
+  "type": "object",
+  "properties": {
+    "agentName": { "type": "string", "minLength": 1, "maxLength": 60, "default": "Skill curator" },
+    "modelProvider": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 }
+  },
+  "required": ["modelProvider", "model"],
+  "additionalProperties": false
+}

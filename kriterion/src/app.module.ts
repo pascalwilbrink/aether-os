@@ -8,6 +8,7 @@ import {
   EventsModule,
   HealthModule,
   serviceCheck,
+  KRITERION_COMMAND_TYPES,
   KRITERION_PUBLISHED_EVENTS,
   KriterionEventsModule,
   kriterionConfigModule,
@@ -61,6 +62,8 @@ import { SuitesModule } from '@kriterion/suites';
           ...new Set([...HEPHAESTUS_SUBSCRIPTIONS, ...OUTCOME_SUBSCRIPTIONS]),
         ],
       },
+      // Agora starts comparisons for skill candidates (../docs/skill-evolution.md).
+      commands: KRITERION_COMMAND_TYPES,
       // Evaluations create their tasks with `task.create` commands.
       send: { hephaestus: ['task.create', 'task.cancel'] },
       rabbitmq: {

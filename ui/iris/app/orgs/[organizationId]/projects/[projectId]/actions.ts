@@ -16,6 +16,7 @@ import {
   type ReviewDecision,
   withdrawTaskFeedback,
 } from "@/lib/api/hephaestus";
+import { requestSkillExtraction } from "@/lib/api/agora";
 import { setProjectBudget } from "@/lib/api/pylon";
 import { ApiError } from "@/lib/api/http";
 import { uploadFile } from "@/lib/api/loculus";
@@ -32,6 +33,8 @@ import { taskContextOf } from "@/lib/tasks";
 /** What a form shows after a failed submit. */
 export interface FormState {
   error?: string;
+  /** Said after it worked, when the page stays. */
+  notice?: string;
   /** What was submitted, shown again after a refused submit. */
   values?: Record<string, string>;
 }
@@ -302,6 +305,57 @@ export async function feedbackAction(
   }
   refresh();
   return {};
+}
+
+/**
+ * Turn into a skill (docs/skill-evolution.md): asks Agora's curator to
+ * propose a skill for an agent from this finished task.
+ */
+export async function turnIntoSkillAction(
+  ref: ProjectRef & { taskId: string },
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${projectPath(ref)}/tasks/${ref.taskId}`,
+  );
+  const agentId = text(form, "agentId");
+  const skillId = text(form, "skillId");
+  const note = text(form, "note");
+  if (!agentId) {
+    return {
+      error: "Choose the agent the skill is for.",
+      values: valuesOf(form),
+    };
+  }
+  if (note.length > 2000) {
+    return {
+      error: "Keep the note under 2,000 characters.",
+      values: valuesOf(form),
+    };
+  }
+  try {
+    await requestSkillExtraction(session.accessToken, ref.organizationId, {
+      projectId: ref.projectId,
+      taskIds: [ref.taskId],
+      agentId,
+      ...(skillId ? { skillId } : {}),
+      ...(note ? { note } : {}),
+    });
+  } catch (error) {
+    return {
+      error: messageOf(error, {
+        SKILL_EVOLUTION_NOT_CONFIGURED:
+          "Skill evolution isn't set up: an owner or admin turns it on, with the curator's template, in Atlas.",
+      }),
+      values: valuesOf(form),
+    };
+  }
+  return {
+    notice:
+      "Asked the curator. Its candidate will be among the skill candidates.",
+  };
 }
 
 // --- The project's repositories (Proxenos; `project:manage` to change them) ---

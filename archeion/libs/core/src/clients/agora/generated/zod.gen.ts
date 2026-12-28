@@ -18,6 +18,12 @@ export const zDomainErrorCode = z.enum([
   'SKILL_ALREADY_EXISTS',
   'SKILL_ARCHIVED',
   'SKILL_INVALID',
+  'SKILL_CANDIDATE_INVALID',
+  'SKILL_CANDIDATE_INVALID_TRANSITION',
+  'SKILL_CANDIDATE_UNEVALUATED',
+  'SKILL_EVOLUTION_NOT_CONFIGURED',
+  'SKILL_EXTRACTION_INVALID',
+  'SKILL_CANDIDATE_REVISIONS_EXHAUSTED',
   'TOOL_SERVER_INVALID',
   'AGENT_RUNTIME_INVALID',
 ]);
@@ -42,7 +48,12 @@ export const zCreateAgentRequest = z.object({
   description: z.string().max(2000),
 });
 
+export const zAgentEvaluation = z.object({
+  regressionSuiteId: z.uuid().nullable(),
+});
+
 export const zAgentResponse = z.object({
+  evaluation: zAgentEvaluation,
   version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
@@ -80,6 +91,11 @@ export const zAgentToolConfiguration = z.object({
   tools: z.array(zToolName).max(100).optional(),
 });
 
+export const zSkillCandidatePin = z.object({
+  id: z.uuid(),
+  revision: z.int().gte(1),
+});
+
 /**
  * A version of one of the organization's skills (`/skills`), pinned:
  * `version` is its number (`"3"`). An enabled entry must name an
@@ -91,6 +107,7 @@ export const zAgentSkillConfiguration = z.object({
   name: z.string().min(1),
   version: z.string().min(1),
   enabled: z.boolean(),
+  candidate: zSkillCandidatePin.optional(),
 });
 
 export const zAgentExecutionMode = z.enum(['standard', 'coding']);
@@ -142,6 +159,13 @@ export const zCreateAgentVersionRequest = z.object({
   policySetVersionId: z.uuid().nullish(),
 });
 
+export const zAgentVersionTrial = z.object({
+  status: z.enum(['open', 'closed']),
+  openedBy: z.string(),
+  openedAt: zTimestamp,
+  closedAt: z.iso.datetime().nullable(),
+});
+
 export const zAgentVersionResponse = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
@@ -155,6 +179,7 @@ export const zAgentVersionResponse = z.object({
   skills: z.array(zAgentSkillConfiguration),
   runtime: zAgentRuntimeConfiguration,
   policySetVersionId: z.uuid().nullable(),
+  trial: zAgentVersionTrial.nullable(),
   createdBy: z.string(),
   createdAt: zTimestamp,
   publishedAt: z.iso.datetime().nullable(),
@@ -192,6 +217,10 @@ export const zCreateSkillVersionRequest = z.object({
   files: zSkillFiles,
 });
 
+export const zSkillEvaluation = z.object({
+  suiteId: z.uuid().nullable(),
+});
+
 export const zSkillResponse = z.object({
   revision: z.int().gte(1),
   id: z.uuid(),
@@ -200,12 +229,165 @@ export const zSkillResponse = z.object({
   description: z.string(),
   status: zSkillStatus,
   latestVersion: z.int().gte(1),
+  evaluation: zSkillEvaluation,
   createdBy: z.string(),
   createdAt: zTimestamp,
   updatedAt: zTimestamp,
 });
 
+/**
+ * `deprecated`: new agent versions can't choose it; pinned ones keep running.
+ */
+export const zSkillVersionStatus = z.enum(['published', 'deprecated']);
+
+export const zManualProvenance = z.object({
+  kind: z.literal('manual'),
+  writtenBy: z.string(),
+});
+
+/**
+ * `no_regression`: no measure `worse` on any suite; `improvement`:
+ * also `better` on pass rate or first-round pass rate on the target
+ * suite.
+ *
+ */
+export const zSkillEvolutionBar = z.enum(['no_regression', 'improvement']);
+
+/**
+ * US dollars as a decimal string, at most 6 decimals.
+ */
+export const zUsd = z.string().regex(/^\d{1,9}(\.\d{1,6})?$/);
+
+export const zSkillCandidateStatus = z.enum([
+  'check_failed',
+  'evaluating',
+  'ready',
+  'below_bar',
+  'changes_requested',
+  'approved',
+  'rejected',
+  'withdrawn',
+]);
+
+/**
+ * Exactly one of `skillId` (a new version of it) and `name` (a new skill, the name `SKILL.md` gives).
+ */
+export const zProposeSkillCandidateRequest = z.object({
+  skillId: z.uuid().optional(),
+  name: zSkillName.optional(),
+  agentId: z.uuid(),
+  files: zSkillFiles,
+  rationale: z.string().min(1).max(10000),
+});
+
+export const zReviseSkillCandidateRequest = z.object({
+  files: zSkillFiles,
+  rationale: z.string().min(1).max(10000),
+});
+
+export const zApproveSkillCandidateRequest = z.object({
+  acknowledgeUnevaluated: z.boolean().optional(),
+  comment: z.string().max(10000).optional(),
+});
+
+export const zRejectSkillCandidateRequest = z.object({
+  comment: z.string().max(10000).optional(),
+});
+
+export const zSkillCandidateComment = z.object({
+  body: z.string().min(1).max(10000),
+  path: z.string().max(200).optional(),
+  line: z.int().gte(1).optional(),
+});
+
+export const zRequestSkillCandidateChangesRequest = z.object({
+  comments: z.array(zSkillCandidateComment).min(1).max(50),
+});
+
+export const zSkillCandidateCheck = z.object({
+  code: z.enum([
+    'invalid_folder',
+    'name_taken',
+    'skill_unavailable',
+    'secret',
+    'network',
+    'outside_workspace',
+    'project_fact',
+  ]),
+  message: z.string(),
+  path: z.string().nullable(),
+});
+
+export const zSkillCandidateChecks = z.object({
+  errors: z.array(zSkillCandidateCheck),
+  warnings: z.array(zSkillCandidateCheck),
+});
+
+export const zComparisonVerdict = z.enum([
+  'better',
+  'worse',
+  'no_clear_difference',
+  'too_few',
+]);
+
+export const zSkillCandidateVerdicts = z.object({
+  cases: z.int().gte(0),
+  passRate: zComparisonVerdict,
+  firstRoundPassRate: zComparisonVerdict,
+  meanJudgeScore: zComparisonVerdict,
+  meanRounds: zComparisonVerdict,
+});
+
+export const zSkillCandidateComparison = z.object({
+  role: z.enum(['target', 'regression']),
+  suiteId: z.uuid(),
+  comparisonId: z.uuid().nullable(),
+  status: z.enum([
+    'requested',
+    'running',
+    'completed',
+    'cancelled',
+    'rejected',
+  ]),
+  verdicts: zSkillCandidateVerdicts.nullable(),
+  code: z.string().nullable(),
+  message: z.string().nullable(),
+});
+
+export const zSkillCandidateEvaluation = z.object({
+  status: z.enum(['not_evaluated', 'evaluating', 'evaluated']),
+  reason: z.enum(['disabled', 'no_suites']).nullable(),
+  meetsBar: z.boolean().nullable(),
+  complete: z.boolean(),
+  comparisons: z.array(zSkillCandidateComparison),
+});
+
+export const zExtractedProvenance = z.object({
+  kind: z.literal('extracted'),
+  candidateId: z.uuid(),
+  revision: z.int().gte(1),
+  proposedBy: z.string(),
+  extractionTaskIds: z.array(z.uuid()),
+  evidenceTaskIds: z.array(z.uuid()),
+  bar: zSkillEvolutionBar,
+  evaluation: zSkillCandidateEvaluation,
+  acknowledgeUnevaluated: z.boolean(),
+  approvedBy: z.string(),
+  approvedAt: zTimestamp,
+});
+
+/**
+ * Where the version came from (`../docs/skill-evolution.md`, Provenance).
+ */
+export const zSkillVersionProvenance = z.discriminatedUnion('kind', [
+  zManualProvenance,
+  zExtractedProvenance,
+]);
+
 export const zSkillVersionResponse = z.object({
+  status: zSkillVersionStatus,
+  provenance: zSkillVersionProvenance,
+  deprecatedAt: z.iso.datetime().nullable(),
   id: z.uuid(),
   skillId: z.uuid(),
   organizationId: z.uuid(),
@@ -217,6 +399,152 @@ export const zSkillVersionResponse = z.object({
   files: z.array(zSkillFile).optional(),
   createdBy: z.string(),
   createdAt: zTimestamp,
+});
+
+export const zSkillCandidateReview = z.object({
+  decision: z.enum(['approved', 'rejected', 'changes_requested']),
+  comment: z.string().nullable(),
+  comments: z.array(zSkillCandidateComment),
+  acknowledgeUnevaluated: z.boolean(),
+  decidedBy: z.string(),
+  decidedAt: zTimestamp,
+});
+
+export const zSkillCandidateSource = z.object({
+  kind: z.enum(['person', 'task']),
+  taskId: z.uuid().nullable(),
+  executionId: z.uuid().nullable(),
+});
+
+export const zSkillCandidateRevision = z.object({
+  id: z.uuid(),
+  candidateId: z.uuid(),
+  revision: z.int().gte(1),
+  description: z.string(),
+  rationale: z.string(),
+  fileCount: z.int().gte(1),
+  sizeBytes: z.int().gte(0),
+  files: z.array(zSkillFile).optional(),
+  checks: zSkillCandidateChecks,
+  trialAgentVersionId: z.uuid().nullable(),
+  evaluation: zSkillCandidateEvaluation,
+  review: zSkillCandidateReview.nullable(),
+  source: zSkillCandidateSource,
+  proposedBy: z.string(),
+  createdAt: zTimestamp,
+});
+
+export const zSkillCandidateRevisionList = z.object({
+  items: z.array(zSkillCandidateRevision),
+});
+
+export const zSkillCandidateResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  skillId: z.uuid().nullable(),
+  name: zSkillName,
+  baseVersion: z.int().nullable(),
+  agentId: z.uuid(),
+  status: zSkillCandidateStatus,
+  latestRevision: z.int().gte(1),
+  revision: zSkillCandidateRevision,
+  skillVersion: z.int().nullable(),
+  draftedAgentVersionIds: z.array(z.uuid()),
+  version: z.int().gte(1),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+});
+
+/**
+ * `requested`: the task's command sent; `running`: Hephaestus made the
+ * task; `succeeded`: the curator proposed a candidate (`candidateId`);
+ * `failed`: Hephaestus refused the task, it failed or was cancelled,
+ * it ended without proposing one, or Agora couldn't make the
+ * candidate it proposed (`failure`).
+ *
+ */
+export const zSkillExtractionStatus = z.enum([
+  'requested',
+  'running',
+  'succeeded',
+  'failed',
+]);
+
+/**
+ * `person`: asked for by someone; `revision`: a reviewer requested changes to a curator's candidate, and the curator revises it; `opportunity` and `struggling`: started by Kriterion's signal of that kind (`requestedBy` `kriterion`).
+ */
+export const zSkillExtractionReason = z.enum([
+  'person',
+  'revision',
+  'opportunity',
+  'struggling',
+]);
+
+export const zSkillExtractionSignal = z.enum(['opportunities', 'struggling']);
+
+export const zSkillEvolutionSettingsRequest = z.object({
+  enabled: z.boolean(),
+  projectId: z.uuid().nullish(),
+  serviceAccountId: z.uuid().nullish(),
+  bar: zSkillEvolutionBar.optional(),
+  repetitions: z.int().gte(1).lte(5).optional(),
+  maxEvaluationCostUsd: zUsd.nullish(),
+  maxRevisions: z.int().gte(1).lte(10).optional(),
+  extractFrom: z.array(zSkillExtractionSignal).max(2).optional(),
+  maxExtractionsPerWeek: z.int().gte(0).lte(50).optional(),
+  strugglingBelow: z.number().gte(0.05).lte(0.5).optional(),
+  curatorTemplateId: z.uuid().nullish(),
+});
+
+export const zSkillEvolutionSettings = z.object({
+  curatorTemplateId: z.uuid().nullable(),
+  extractFrom: z.array(zSkillExtractionSignal),
+  maxExtractionsPerWeek: z.int().gte(0).lte(50),
+  strugglingBelow: z.number().gte(0.05).lte(0.5),
+  enabled: z.boolean(),
+  projectId: z.uuid().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  bar: zSkillEvolutionBar,
+  repetitions: z.int().gte(1).lte(5),
+  maxEvaluationCostUsd: zUsd.nullable(),
+  maxRevisions: z.int().gte(1).lte(10),
+  updatedBy: z.string().nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+});
+
+export const zSkillExtractionRequest = z.object({
+  projectId: z.uuid(),
+  taskIds: z.array(z.uuid()).min(1).max(20),
+  agentId: z.uuid(),
+  skillId: z.uuid().optional(),
+  note: z.string().max(2000).optional(),
+});
+
+export const zSkillExtraction = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  reason: zSkillExtractionReason,
+  targetSuiteId: z.uuid().nullable(),
+  status: zSkillExtractionStatus,
+  agentId: z.uuid(),
+  skillId: z.uuid().nullable(),
+  candidateId: z.uuid().nullable(),
+  evidence: z.object({
+    projectId: z.uuid(),
+    taskIds: z.array(z.uuid()),
+  }),
+  note: z.string().nullable(),
+  taskId: z.uuid().nullable(),
+  failure: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+    })
+    .nullable(),
+  requestedBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
 });
 
 export const zCouncilStatus = z.enum(['active', 'archived']);
@@ -378,6 +706,18 @@ export const zSkillVersionPage = zPageMeta.and(
   }),
 );
 
+export const zSkillCandidatePage = zPageMeta.and(
+  z.object({
+    items: z.array(zSkillCandidateResponse),
+  }),
+);
+
+export const zSkillExtractionPage = zPageMeta.and(
+  z.object({
+    items: z.array(zSkillExtraction),
+  }),
+);
+
 export const zCouncilPage = zPageMeta.and(
   z.object({
     items: z.array(zCouncilResponse),
@@ -437,6 +777,8 @@ export const zVersionId = z.uuid();
 export const zCouncilId = z.uuid();
 
 export const zSkillId = z.uuid();
+
+export const zCandidateId = z.uuid();
 
 /**
  * Page size.
@@ -580,6 +922,28 @@ export const zPublishAgentVersionPath = z.object({
  */
 export const zPublishAgentVersionResponse = zAgentVersionResponse;
 
+export const zOpenAgentVersionTrialPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * The version, its trial open
+ */
+export const zOpenAgentVersionTrialResponse = zAgentVersionResponse;
+
+export const zCloseAgentVersionTrialPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * The version, its trial closed
+ */
+export const zCloseAgentVersionTrialResponse = zAgentVersionResponse;
+
 export const zListSkillsPath = z.object({
   organizationId: z.uuid(),
 });
@@ -671,6 +1035,216 @@ export const zGetSkillVersionPath = z.object({
  * OK
  */
 export const zGetSkillVersionResponse = zSkillVersionResponse;
+
+export const zGetSkillEvolutionSettingsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSkillEvolutionSettingsResponse = zSkillEvolutionSettings;
+
+export const zPutSkillEvolutionSettingsBody = zSkillEvolutionSettingsRequest;
+
+export const zPutSkillEvolutionSettingsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zPutSkillEvolutionSettingsResponse = zSkillEvolutionSettings;
+
+export const zPutSkillEvaluationBody = zSkillEvaluation;
+
+export const zPutSkillEvaluationPath = z.object({
+  organizationId: z.uuid(),
+  skillId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zPutSkillEvaluationResponse = zSkillResponse;
+
+export const zPutAgentEvaluationBody = zAgentEvaluation;
+
+export const zPutAgentEvaluationPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zPutAgentEvaluationResponse = zAgentResponse;
+
+export const zDeprecateSkillVersionPath = z.object({
+  organizationId: z.uuid(),
+  skillId: z.uuid(),
+  version: z.int().gte(1),
+});
+
+/**
+ * OK
+ */
+export const zDeprecateSkillVersionResponse = zSkillVersionResponse;
+
+export const zListSkillCandidatesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListSkillCandidatesQuery = z.object({
+  status: zSkillCandidateStatus.optional(),
+  skillId: z.uuid().optional(),
+  agentId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListSkillCandidatesResponse = zSkillCandidatePage;
+
+export const zProposeSkillCandidateBody = zProposeSkillCandidateRequest;
+
+export const zProposeSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Proposed
+ */
+export const zProposeSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zGetSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zListSkillCandidateRevisionsPath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zListSkillCandidateRevisionsResponse = zSkillCandidateRevisionList;
+
+export const zReviseSkillCandidateBody = zReviseSkillCandidateRequest;
+
+export const zReviseSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * Revised
+ */
+export const zReviseSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zGetSkillCandidateRevisionPath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+  revision: z.int().gte(1),
+});
+
+/**
+ * OK
+ */
+export const zGetSkillCandidateRevisionResponse = zSkillCandidateRevision;
+
+export const zApproveSkillCandidateBody = zApproveSkillCandidateRequest;
+
+export const zApproveSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zApproveSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zRejectSkillCandidateBody = zRejectSkillCandidateRequest;
+
+export const zRejectSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zRejectSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zRequestSkillCandidateChangesBody =
+  zRequestSkillCandidateChangesRequest;
+
+export const zRequestSkillCandidateChangesPath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zRequestSkillCandidateChangesResponse = zSkillCandidateResponse;
+
+export const zWithdrawSkillCandidatePath = z.object({
+  organizationId: z.uuid(),
+  candidateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zWithdrawSkillCandidateResponse = zSkillCandidateResponse;
+
+export const zListSkillExtractionsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListSkillExtractionsQuery = z.object({
+  status: zSkillExtractionStatus.optional(),
+  since: z.iso.datetime().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListSkillExtractionsResponse = zSkillExtractionPage;
+
+export const zRequestSkillExtractionBody = zSkillExtractionRequest;
+
+export const zRequestSkillExtractionPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Requested
+ */
+export const zRequestSkillExtractionResponse = zSkillExtraction;
+
+export const zGetSkillExtractionPath = z.object({
+  organizationId: z.uuid(),
+  extractionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSkillExtractionResponse = zSkillExtraction;
 
 /**
  * The events are in the outbox

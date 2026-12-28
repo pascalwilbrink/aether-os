@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Skill curator (learning project)",
+  "type": "object",
+  "properties": {
+    "agentName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Skill curator",
+      "description": "What the curator is called."
+    },
+    "modelProvider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The provider of the model it runs on (Pylon's catalogue)."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The model it runs on (Pylon's catalogue): a strong one, since it writes skills other agents follow."
+    }
+  },
+  "required": ["modelProvider", "model"],
+  "additionalProperties": false
+}

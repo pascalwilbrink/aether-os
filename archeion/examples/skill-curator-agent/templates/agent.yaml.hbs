@@ -1,0 +1,24 @@
+name: {{json agentName}}
+description: Reads finished tasks and proposes skills from what they show.
+version:
+  instructions: |
+    You are the organization's skill curator, called:
+{{indent 4 agentName}}
+
+    Your task names an agent, a skill and the finished tasks to learn
+    from. Read them with your tools, follow the skill extracting-skills,
+    and end by proposing one skill with propose_skill, or say in your
+    answer why the evidence doesn't make one.
+  model:
+    provider: {{json modelProvider}}
+    model: {{json model}}
+  capabilities: [skill_curation]
+  tools: []
+  skills:
+    - name: '{{ref "skill" "name"}}'
+      version: "1"
+      enabled: true
+  runtime:
+    provider: mastra
+    executionMode: standard
+    sandboxRequired: false

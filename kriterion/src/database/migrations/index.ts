@@ -10,6 +10,9 @@ import { AgentVersionRegressions1801700000000 } from './1801700000000-AgentVersi
 import { OutcomeCosts1801800000000 } from './1801800000000-OutcomeCosts.js';
 import { OutcomeAnnouncements1801900000000 } from './1801900000000-OutcomeAnnouncements.js';
 import { EvaluationComparisons1802000000000 } from './1802000000000-EvaluationComparisons.js';
+import { HeldOutCases1802100000000 } from './1802100000000-HeldOutCases.js';
+import { SkillSignals1802200000000 } from './1802200000000-SkillSignals.js';
+import { SuiteSourceCommands1802300000000 } from './1802300000000-SuiteSourceCommands.js';
 
 /** Every migration, in order (the CLI and the tests run them). */
 export const migrations = [
@@ -25,4 +28,7 @@ export const migrations = [
   OutcomeCosts1801800000000,
   OutcomeAnnouncements1801900000000,
   EvaluationComparisons1802000000000,
+  HeldOutCases1802100000000,
+  SkillSignals1802200000000,
+  SuiteSourceCommands1802300000000,
 ];

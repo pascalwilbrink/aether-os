@@ -65,6 +65,7 @@ import { Judges, KriterionJudges, NoJudges } from './judges.js';
 import { HttpKnowledgeBase, KnowledgeBase } from './knowledge-base.js';
 import { RepositoryCheckouts } from './repository-checkouts.js';
 import { SandboxFiles } from './sandbox-files.js';
+import { SkillCuration } from './skill-curation.js';
 import { TaskInputs } from './task-inputs.js';
 import {
   ArcheionScaffoldRenderer,
@@ -317,12 +318,19 @@ import {
     },
     {
       provide: TaskInputs,
-      inject: [FileStore, ConfigService, TasksService, ScaffoldRenderer],
+      inject: [
+        FileStore,
+        ConfigService,
+        TasksService,
+        ScaffoldRenderer,
+        SkillCuration,
+      ],
       useFactory: (
         files: FileStore,
         config: ConfigService<Env, true>,
         tasks: TasksService,
         renderer: ScaffoldRenderer,
+        curation: SkillCuration,
       ) => {
         const maxBytes = config.get('TASK_FILE_MAX_BYTES', { infer: true });
         return new TaskInputs(
@@ -330,9 +338,11 @@ import {
           maxBytes,
           tasks,
           new TaskScaffolds(renderer, files, maxBytes),
+          curation,
         );
       },
     },
+    SkillCuration,
     { provide: GitClient, useFactory: () => new GitClient() },
     RepositoryCheckouts,
     { provide: PullRequests, useFactory: () => new GitHubPullRequests() },

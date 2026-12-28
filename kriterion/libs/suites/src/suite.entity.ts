@@ -11,6 +11,15 @@ import type { ApiTypes } from '@kriterion/core';
   'createdAt',
   'id',
 ])
+// A platform service's `suite.create-from-tasks` command makes one suite.
+@Index(
+  'uq_suites_organization_id_source_command_id',
+  ['organizationId', 'sourceCommandId'],
+  {
+    unique: true,
+    where: 'source_command_id IS NOT NULL',
+  },
+)
 export class SuiteEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -37,6 +46,10 @@ export class SuiteEntity {
 
   @Column({ type: 'text' })
   createdBy: string;
+
+  /** The `suite.create-from-tasks` command that made it, if one did. */
+  @Column({ type: 'uuid', nullable: true })
+  sourceCommandId: string | null;
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;

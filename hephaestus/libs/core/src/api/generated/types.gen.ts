@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
+export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -417,6 +417,22 @@ export type CreateTaskRequest = {
      *
      */
     workContext?: TaskWorkContext;
+    /**
+     * Finished tasks of the organization the task learns from
+     * (docs/skill-evolution.md, The extraction task): a skill
+     * curator's evidence, read with its `get_task_evidence` tool.
+     * At most 20; each must be a task of the organization that has
+     * finished (succeeded, failed or cancelled), and a person's own
+     * token must have `task:read` in each one's project
+     * (`TASK_EVIDENCE_INVALID`). Fixed at creation; subtasks don't
+     * inherit it.
+     *
+     */
+    evidence?: TaskEvidence;
+};
+
+export type TaskEvidence = {
+    taskIds: Array<string>;
 };
 
 /**
@@ -892,6 +908,10 @@ export type CreateTaskFromTemplateRequest = {
      * As on a task written by hand; `inputs` values can name them as `{{name}}`.
      */
     untrustedInputs?: Array<UntrustedInput>;
+    /**
+     * As on a task written by hand.
+     */
+    evidence?: TaskEvidence;
 };
 
 /**
@@ -962,6 +982,30 @@ export type TaskReviewAgent = {
      * How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings.
      */
     maxRounds?: number;
+};
+
+export type TaskBriefResponse = {
+    taskId: string;
+    organizationId: string;
+    projectId: string;
+    parentTaskId: string | null;
+    status: TaskStatus;
+    agentId: string;
+    taskTemplateId: string | null;
+    title: string;
+    description: string;
+    expectedOutcome: string | null;
+    requirements: Array<TaskItem>;
+    constraints: Array<TaskItem>;
+    deliverables: Array<TaskDeliverable>;
+    /**
+     * Every criterion, its `source` saying where it came from (a deliverable's are implied again by the deliverable).
+     */
+    acceptanceCriteria: Array<AcceptanceCriterion>;
+    /**
+     * What the task had that a brief alone doesn't carry.
+     */
+    needs: Array<'input_files' | 'repository' | 'scaffold' | 'context' | 'untrusted_inputs'>;
 };
 
 export type TaskResponse = {
@@ -1071,6 +1115,10 @@ export type TaskResponse = {
      * Its scaffold (docs/archeion.md, Scaffolds on tasks); null without one.
      */
     scaffold: TaskScaffold | null;
+    /**
+     * The tasks it learns from (a skill curator's); null for other tasks.
+     */
+    evidence: TaskEvidence | null;
     createdAt: string;
     updatedAt: string;
     finishedAt: string | null;
@@ -2373,6 +2421,49 @@ export type CheckAgentVersionResponses = {
 };
 
 export type CheckAgentVersionResponse = CheckAgentVersionResponses[keyof CheckAgentVersionResponses];
+
+export type GetTaskBriefData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/tasks/{taskId}/brief';
+};
+
+export type GetTaskBriefErrors = {
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type GetTaskBriefError = GetTaskBriefErrors[keyof GetTaskBriefErrors];
+
+export type GetTaskBriefResponses = {
+    /**
+     * OK
+     */
+    200: TaskBriefResponse;
+};
+
+export type GetTaskBriefResponse = GetTaskBriefResponses[keyof GetTaskBriefResponses];
 
 export type ListWorkspacesData = {
     body?: never;

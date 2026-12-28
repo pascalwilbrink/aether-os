@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  evaluable,
   cancellationText,
   dollars,
   comparisonFromForm,
@@ -14,6 +15,9 @@ import {
   STARTER_RUBRIC,
   suiteCasesText,
   suiteVersionFromForm,
+  fromTasksSummary,
+  suiteFromTasksOf,
+  taskIdsIn,
 } from "./evaluations";
 
 describe("evaluatorVersionFromForm", () => {
@@ -301,5 +305,56 @@ describe("comparisonSentence", () => {
     ).toBe(
       "Too few cases to tell the judges' scores: 90% against – (1 case); it takes at least 6.",
     );
+  });
+});
+
+describe("evaluable", () => {
+  it("takes published and deprecated versions, and drafts on trial", () => {
+    expect(evaluable({ status: "published", trial: null })).toBe(true);
+    expect(evaluable({ status: "deprecated" })).toBe(true);
+    expect(evaluable({ status: "draft", trial: null })).toBe(false);
+    expect(evaluable({ status: "draft", trial: { status: "closed" } })).toBe(
+      false,
+    );
+    expect(evaluable({ status: "draft", trial: { status: "open" } })).toBe(
+      true,
+    );
+  });
+});
+
+describe("suite versions from tasks", () => {
+  const a = "0193a1b2-c3d4-7e5f-8a9b-000000000001";
+  const b = "0193a1b2-c3d4-7e5f-8a9b-000000000002";
+  const org = "0193a1b2-c3d4-7e5f-8a9b-0000000000aa";
+
+  it("finds task IDs in IDs and task pages' addresses, once each", () => {
+    expect(
+      taskIdsIn(
+        `${a}, https://iris/orgs/${org}/projects/${org}/tasks/${b}\n${a.toUpperCase()}`,
+      ),
+    ).toEqual([a, b]);
+  });
+
+  it("builds the request, and refuses none or too many", () => {
+    expect(
+      suiteFromTasksOf({ taskIds: a, exclude: b, keepCases: "on" }),
+    ).toEqual({ request: { taskIds: [a], exclude: [b], keepCases: true } });
+    expect(suiteFromTasksOf({ taskIds: a })).toEqual({
+      request: { taskIds: [a], keepCases: false },
+    });
+    expect(suiteFromTasksOf({ taskIds: "none" })).toHaveProperty("error");
+  });
+
+  it("says what it made and why tasks were skipped", () => {
+    expect(
+      fromTasksSummary({
+        version: { version: 3, cases: [{}, {}] },
+        used: [{ taskId: a, caseKey: `task-${a}` }],
+        skipped: [{ taskId: b, reason: "repository" }],
+      } as never),
+    ).toEqual({
+      notice: "Version 3 saved with 2 cases, 1 made from a task; 1 skipped.",
+      skipped: [`${b}: it worked in a repository`],
+    });
   });
 });

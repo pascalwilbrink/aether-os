@@ -36,7 +36,12 @@ import * as z from 'zod';
  * `organization.deletion-requested`: when, and how to keep it); and
  * for its owners and admins, `agent_regression` (an agent's latest
  * version does clearly worse on real tasks than the one before it,
- * Kriterion's `agent-version.regression-detected`).
+ * Kriterion's `agent-version.regression-detected`); and for its owners
+ * and admins, `skill_candidate_ready` (a skill candidate was evaluated,
+ * or taken unevaluated, and waits for a decision, Agora's
+ * `skill-candidate.evaluated`), `skill_signal_declined` (Kriterion's
+ * signal started no extraction because of the skill evolution settings,
+ * Agora's `skill-signal.declined`; never emailed).
  *
  */
 export const zNotificationType = z.enum([
@@ -60,6 +65,8 @@ export const zNotificationType = z.enum([
   'person_account_deleted',
   'organization_deletion_requested',
   'agent_regression',
+  'skill_candidate_ready',
+  'skill_signal_declined',
 ]);
 
 export const zNotificationResponse = z.object({

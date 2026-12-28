@@ -12,6 +12,7 @@ process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 process.env.EVALUATION_COST_INTERVAL_MS = '0';
 process.env.OUTCOME_PRUNE_INTERVAL_MS = '0';
 process.env.REGRESSION_CHECK_INTERVAL_MS = '0';
+process.env.SIGNAL_CHECK_INTERVAL_MS = '0';
 process.env.OUTCOME_COST_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 // Polis is a fake in every test app (test/fake-polis.ts); these only satisfy

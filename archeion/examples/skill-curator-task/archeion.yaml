@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: skill-curator-task
+  displayName: Skill extraction (task template)
+  description: The task template Agora's skill extractions start, in the learning project, run by the kit's curator.
+  version: 1.0.0
+  category: agents
+  tags: [skill-evolution, task-template]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Hephaestus's task template, in the plan's project (the learning
+  # project); its agent is the kit's `agent` step.
+  resource:
+    service: hephaestus
+    type: task-template
+    key: extraction
+    request: templates/task-template.yaml.hbs
+  requires:
+    archeion: ^1.0.0

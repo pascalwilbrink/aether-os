@@ -64,9 +64,9 @@ export function ComparisonForm({
       <FormError error={state.error} />
       {ready ? null : (
         <p className="text-sm text-amber-700 dark:text-amber-300">
-          A comparison needs a suite with cases, an agent with two published or
-          deprecated versions, and a service account with a role in this
-          project.
+          A comparison needs a suite with cases, an agent with two versions it
+          can run (published, deprecated, or a draft on trial), and a service
+          account with a role in this project.
         </p>
       )}
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />

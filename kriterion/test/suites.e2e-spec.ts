@@ -2,17 +2,21 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
+import { EventInbox, type DomainEvent } from '@aether-os/krepis';
+
 import { asMember, createApp } from './app.js';
+import type { FakeTaskBriefs } from './fake-task-briefs.js';
 import { outboxEvents } from './outbox.js';
 import { MODEL, publishedEvaluator, suiteCase } from './suites.js';
 
 describe('Suites (e2e)', () => {
   let app: INestApplication<App>;
+  let briefs: FakeTaskBriefs;
   const organizationId = uuidv7();
   const base = `/v1/organizations/${organizationId}/suites`;
 
   beforeEach(async () => {
-    ({ app } = await createApp());
+    ({ app, briefs } = await createApp());
   });
 
   afterEach(async () => {
@@ -152,5 +156,204 @@ describe('Suites (e2e)', () => {
     expect(
       (await admin.get(`${base}/${suiteId}`).expect(200)).body.latestVersion,
     ).toBe(1);
+  });
+
+  it("makes a version of tasks' briefs, saying which it skipped and why", async () => {
+    const admin = await asMember(app, organizationId, ['admin']);
+    const suiteId = (
+      await admin.post(base).send({ name: 'From work' }).expect(201)
+    ).body.id as string;
+    const [used, again, running, files, manualOnly, excluded, other] =
+      Array.from({ length: 7 }, () => uuidv7());
+    briefs.finished(organizationId, used, {
+      expectedOutcome: 'It works',
+      requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+      deliverables: [{ key: 'notes', kind: 'text', description: 'Notes' }],
+      acceptanceCriteria: [
+        {
+          key: 'tests',
+          description: 'Tests pass',
+          requirementKey: 'REQ-1',
+          check: { type: 'command', command: 'pnpm test' },
+          source: 'task',
+        },
+        {
+          key: 'looked',
+          description: 'Someone looked',
+          check: { type: 'manual' },
+          source: 'task',
+        },
+        {
+          key: 'deliverable.notes',
+          description: 'Notes',
+          check: { type: 'artifact', deliverable: 'notes' },
+          source: 'deliverable',
+        },
+      ],
+    });
+    briefs.finished(organizationId, again);
+    briefs.finished(organizationId, running, { status: 'running' });
+    briefs.finished(organizationId, files, { needs: ['input_files'] });
+    briefs.finished(organizationId, manualOnly, {
+      acceptanceCriteria: [
+        {
+          key: 'looked',
+          description: 'Someone looked',
+          check: { type: 'manual' },
+          source: 'task',
+        },
+      ],
+    });
+    briefs.finished(uuidv7(), other);
+
+    const made = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({
+        taskIds: [used, running, files, manualOnly, excluded, other],
+        exclude: [excluded],
+      })
+      .expect(201);
+    expect(made.body.used).toEqual([{ taskId: used, caseKey: `task-${used}` }]);
+    expect(made.body.skipped).toEqual([
+      { taskId: running, reason: 'unfinished' },
+      { taskId: files, reason: 'input_files' },
+      { taskId: manualOnly, reason: 'no_criteria' },
+      { taskId: excluded, reason: 'excluded' },
+      { taskId: other, reason: 'not_found' },
+    ]);
+    expect(made.body.version).toMatchObject({ version: 1 });
+    expect(made.body.version.cases).toEqual([
+      {
+        key: `task-${used}`,
+        title: `Task ${used}`,
+        description: 'Fix the bug.',
+        expectedOutcome: 'It works',
+        requirements: [{ key: 'REQ-1', description: 'Emails ignore case' }],
+        constraints: [],
+        deliverables: [{ key: 'notes', kind: 'text', description: 'Notes' }],
+        acceptanceCriteria: [
+          {
+            key: 'tests',
+            description: 'Tests pass',
+            requirementKey: 'REQ-1',
+            check: { type: 'command', command: 'pnpm test' },
+          },
+        ],
+        sourceTaskId: used,
+      },
+    ]);
+
+    // Kept cases, one task's case made again, an excluded task's dropped.
+    const next = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [again], keepCases: true })
+      .expect(201);
+    expect(
+      next.body.version.cases.map((item: { key: string }) => item.key),
+    ).toEqual([`task-${used}`, `task-${again}`]);
+    const dropped = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [again], keepCases: true, exclude: [used] })
+      .expect(201);
+    expect(
+      dropped.body.version.cases.map((item: { key: string }) => item.key),
+    ).toEqual([`task-${again}`]);
+
+    const none = await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [running] })
+      .expect(409);
+    expect(none.body.code).toBe('SUITE_VERSION_INVALID');
+    const viewer = await asMember(app, organizationId, ['viewer']);
+    await viewer
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [used] })
+      .expect(403);
+    briefs.unavailable = true;
+    await admin
+      .post(`${base}/${suiteId}/versions/from-tasks`)
+      .send({ taskIds: [used] })
+      .expect(503);
+  });
+
+  it("makes a suite from a platform service's command, once, and answers", async () => {
+    const [used, running, evidence] = Array.from({ length: 3 }, () => uuidv7());
+    briefs.finished(organizationId, used);
+    briefs.finished(organizationId, running, { status: 'running' });
+    briefs.finished(organizationId, evidence);
+    const command = (
+      payload: Record<string, unknown>,
+      sub_type = 'service',
+      eventId = uuidv7(),
+    ) =>
+      ({
+        eventId,
+        eventType: 'suite.create-from-tasks',
+        schemaVersion: 1,
+        aggregateId: eventId,
+        aggregateVersion: 1,
+        occurredAt: new Date(),
+        organizationId,
+        projectId: null,
+        actor: { sub: 'agora', sub_type },
+        payload,
+      }) as DomainEvent;
+    const deliver = (event: DomainEvent) =>
+      app.get(EventInbox).receive('commands', event);
+    const answers = async (eventType: string, idempotencyKey: string) =>
+      (await outboxEvents(app)).filter(
+        (event) =>
+          event.eventType === eventType &&
+          (event.payload as { idempotencyKey?: string }).idempotencyKey ===
+            idempotencyKey,
+      );
+
+    const first = command({
+      name: 'Opportunity',
+      taskIds: [used, running, evidence],
+      exclude: [evidence],
+    });
+    await deliver(first);
+    await deliver(first);
+    const created = await answers('suite.created-from-tasks', first.eventId);
+    // Delivered again: answered again, with the same suite.
+    expect(created).toHaveLength(2);
+    expect(created[1].payload).toEqual(created[0].payload);
+    expect(created[0].payload).toMatchObject({
+      version: 1,
+      used: 1,
+      skipped: 2,
+    });
+    const { suiteId } = created[0].payload as { suiteId: string };
+    const admin = await asMember(app, organizationId, ['admin']);
+    const version = await admin
+      .get(`${base}/${suiteId}/versions/1`)
+      .expect(200);
+    expect(version.body.cases.map((item: { key: string }) => item.key)).toEqual(
+      [`task-${used}`],
+    );
+
+    // Nothing usable, a person's command, invalid fields: refused, no suite left.
+    const none = command({ name: 'None', taskIds: [running] });
+    await deliver(none);
+    const fromPerson = command({ name: 'Person', taskIds: [used] }, 'user');
+    await deliver(fromPerson);
+    const invalid = command({ name: '', taskIds: ['x'] });
+    await deliver(invalid);
+    for (const [event, code] of [
+      [none, 'SUITE_VERSION_INVALID'],
+      [fromPerson, 'FORBIDDEN'],
+      [invalid, 'VALIDATION_FAILED'],
+    ] as const) {
+      const [rejected] = await answers(
+        'suite.create-from-tasks-rejected',
+        event.eventId,
+      );
+      expect(rejected.payload).toMatchObject({ code });
+    }
+    const suites = await admin.get(base).expect(200);
+    expect(
+      suites.body.items.map((item: { name: string }) => item.name),
+    ).toEqual(['Opportunity']);
   });
 });

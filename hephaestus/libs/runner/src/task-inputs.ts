@@ -7,7 +7,8 @@ import type {
   TasksService,
 } from '@hephaestus/tasks';
 
-import type { AgentInputFile } from './agent-runtime.js';
+import type { AgentInputFile, ArtifactSink } from './agent-runtime.js';
+import type { CurationTools, SkillCuration } from './skill-curation.js';
 import { FileStore, FileStoreError } from './file-store.js';
 import { RunnerFailure } from './runner.errors.js';
 import { fileNameOf } from './sandbox-files.js';
@@ -53,7 +54,18 @@ export class TaskInputs {
       'pinnedContext' | 'briefForPrompt'
     >,
     private readonly scaffolds?: TaskScaffolds,
+    private readonly curation?: SkillCuration,
   ) {}
+
+  /** A curator's tools, for a version with `skill_curation` (`SkillCuration`). */
+  curationFor(
+    task: TaskResponse,
+    capabilities: readonly string[] | undefined,
+    executionId: string,
+    sink: ArtifactSink,
+  ): CurationTools | null {
+    return this.curation?.forRun(task, capabilities, executionId, sink) ?? null;
+  }
 
   /**
    * The task's scaffold, written into its sandbox before the agent runs

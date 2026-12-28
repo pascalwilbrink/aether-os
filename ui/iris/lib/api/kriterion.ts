@@ -160,6 +160,19 @@ export const createSuiteVersion = (
     },
   );
 
+/** A new version of tasks' briefs (Kriterion reads them from Hephaestus). */
+export const createSuiteVersionFromTasks = (
+  token: string,
+  organizationId: string,
+  suiteId: string,
+  body: KriterionSchema<"SuiteVersionFromTasksRequest">,
+) =>
+  kriterion<KriterionSchema<"SuiteVersionFromTasksResponse">>(
+    `${suitesOf(organizationId)}/${suiteId}/versions/from-tasks`,
+    token,
+    { method: "POST", body },
+  );
+
 // --- Evaluations ---
 
 export function listEvaluations(
@@ -320,6 +333,8 @@ export function summarizeAgentOutcomes(
     agentId?: string;
     agentVersionId?: string;
     projectId?: string;
+    /** Only outcomes reading this skill, and its agent versions' outcomes without it. */
+    skill?: string;
     from?: string;
     to?: string;
   },

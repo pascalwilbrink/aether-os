@@ -17,7 +17,8 @@ import {
   type Sandbox,
   type SandboxRelease,
 } from './sandbox-provisioner.js';
-import type { AgentInputFile } from './agent-runtime.js';
+import type { AgentInputFile, ArtifactSink } from './agent-runtime.js';
+import type { CurationTools } from './skill-curation.js';
 import { TaskInputs } from './task-inputs.js';
 import { TaskTokens } from './task-tokens.js';
 
@@ -132,6 +133,21 @@ export class ExecutionPreparer {
     checkout: Checkout | null,
   ): Promise<ApiTypes.ExecutionScaffold | null> {
     return this.inputs.scaffold(task, token, sandbox, checkout);
+  }
+
+  /** A curator's tools for the run, or null (`TaskInputs.curationFor`). */
+  curation(
+    task: TaskResponse,
+    agentVersion: AgentVersion,
+    executionId: string,
+    sink: ArtifactSink,
+  ): CurationTools | null {
+    return this.inputs.curationFor(
+      task,
+      agentVersion.capabilities,
+      executionId,
+      sink,
+    );
   }
 
   /** The task with its brief as given, for the agent's prompt (`TaskInputs.forPrompt`). */

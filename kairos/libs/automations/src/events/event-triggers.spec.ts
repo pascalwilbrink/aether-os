@@ -133,7 +133,12 @@ describe('the catalogue', () => {
       'work-execution.completed',
     ]);
     expect(subscriptions.seshat).toContain('knowledge-item.accepted');
-    expect(subscriptions.kriterion).toEqual(['evaluation.completed']);
+    expect(subscriptions.kriterion).toEqual([
+      'evaluation.completed',
+      'skill-opportunity.detected',
+      'skill-version.struggling',
+    ]);
+    expect(subscriptions.agora).toContain('skill-candidate.evaluated');
   });
 
   it('reads fields as text and leaves out missing ones', () => {

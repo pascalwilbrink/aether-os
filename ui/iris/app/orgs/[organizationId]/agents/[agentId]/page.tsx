@@ -24,7 +24,7 @@ import {
   listModelKeys,
   listOllamaModels,
 } from "@/lib/api/pylon";
-import { getOrganization } from "@/lib/api/polis";
+import { getOrganization, listProjects } from "@/lib/api/polis";
 import { listPolicySets } from "@/lib/api/themis";
 import { requireOrganization } from "@/lib/auth/current";
 import {
@@ -38,7 +38,11 @@ import { config } from "@/lib/config";
 import { formatTime } from "@/lib/tasks";
 
 import { ArchiveButton, PublishButton, VersionForm } from "../agent-forms";
-import { deleteRoutineTokenAction, setRoutineTokenAction } from "../actions";
+import {
+  deleteRoutineTokenAction,
+  setRoutineTokenAction,
+  setTrialAction,
+} from "../actions";
 import {
   deleteAgentModelKeyAction,
   setAgentBudgetAction,
@@ -74,6 +78,7 @@ async function AgentDetails({ params }: Props) {
     toolServers,
     skills,
     policySets,
+    projects,
   ] = await Promise.all([
     getOrganization(token, organizationId),
     getAgent(token, organizationId, agentId),
@@ -88,7 +93,15 @@ async function AgentDetails({ params }: Props) {
       unstable_rethrow(error);
       return null;
     }),
+    // Where a draft on trial can be evaluated (each project's Evaluations page).
+    listProjects(token, organizationId).catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    }),
   ]);
+  const activeProjects = (projects?.items ?? []).filter(
+    (project) => project.status === "active",
+  );
   const ref = { organizationId, agentId };
   const [latest] = versions.items;
   // The organization's Ollama server's models, to choose from (none when it
@@ -175,6 +188,7 @@ async function AgentDetails({ params }: Props) {
                   open={version.id === (published ?? latest).id}
                   publish={agent.status === "active" && canPublish(version)}
                   agent={ref}
+                  projects={activeProjects}
                   pinName={pinNames.get(version.policySetVersionId ?? "")}
                 />
               </li>
@@ -248,12 +262,15 @@ function VersionDetails({
   open,
   publish,
   agent,
+  projects,
   pinName,
 }: {
   version: AgentVersion;
   open: boolean;
   publish: boolean;
   agent: { organizationId: string; agentId: string };
+  /** Projects whose Evaluations pages can run a draft on trial. */
+  projects: { id: string; name: string }[];
   /** The pinned version's set, when it's still its set's published one. */
   pinName?: string;
 }) {
@@ -325,7 +342,35 @@ function VersionDetails({
           </Fact>
         </dl>
         {publish ? (
-          <PublishButton version={{ ...agent, versionId: version.id }} />
+          <div className="flex flex-wrap items-start gap-2">
+            <PublishButton version={{ ...agent, versionId: version.id }} />
+            {isRoutine(version) ? null : (
+              <ActionButton
+                action={setTrialAction.bind(null, {
+                  ...agent,
+                  versionId: version.id,
+                  open: version.trial?.status !== "open",
+                })}
+                label={
+                  version.trial?.status === "open"
+                    ? "Close trial"
+                    : "Evaluate this draft"
+                }
+                pendingLabel={
+                  version.trial?.status === "open" ? "Closing…" : "Opening…"
+                }
+              />
+            )}
+          </div>
+        ) : null}
+        {publish && version.trial?.status === "open" ? (
+          <TrialNote
+            organizationId={agent.organizationId}
+            agentId={agent.agentId}
+            versionId={version.id}
+            openedAt={version.trial.openedAt}
+            projects={projects}
+          />
         ) : null}
       </div>
     </details>
@@ -543,5 +588,45 @@ async function RoutineSection({
         </p>
       </div>
     </section>
+  );
+}
+
+/** A draft on trial: where to evaluate it (docs/skill-evolution.md, Trial versions). */
+function TrialNote({
+  organizationId,
+  agentId,
+  versionId,
+  openedAt,
+  projects,
+}: {
+  organizationId: string;
+  agentId: string;
+  versionId: string;
+  openedAt: string;
+  projects: { id: string; name: string }[];
+}) {
+  const query = `?agentVersion=${encodeURIComponent(`${agentId}@${versionId}`)}`;
+  return (
+    <div className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+      <p>
+        On trial since {formatTime(openedAt)}: Kriterion&apos;s evaluations can
+        run this draft, nothing else does. Compare it with the published version
+        on a suite before publishing it.
+      </p>
+      {projects.length > 0 ? (
+        <p className="mt-1 flex flex-wrap gap-x-3">
+          <span className="text-zinc-500">Evaluate it in</span>
+          {projects.map((project) => (
+            <Link
+              key={project.id}
+              href={`/orgs/${organizationId}/projects/${project.id}/evaluations${query}`}
+              className="underline"
+            >
+              {project.name}
+            </Link>
+          ))}
+        </p>
+      ) : null}
+    </div>
   );
 }

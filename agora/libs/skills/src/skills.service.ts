@@ -56,6 +56,7 @@ export class SkillsService {
   async create(
     organizationId: string,
     dto: ApiTypes.CreateSkillRequest,
+    provenance?: ApiTypes.SkillVersionProvenance,
   ): Promise<ApiTypes.SkillResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const checked = this.check(dto.files, dto.name);
@@ -92,6 +93,7 @@ export class SkillsService {
       checked,
       by,
       now,
+      provenance,
     );
     await this.insertVersion(version);
     skill.revision += 1;
@@ -157,6 +159,7 @@ export class SkillsService {
     organizationId: string,
     skillId: string,
     dto: ApiTypes.CreateSkillVersionRequest,
+    provenance?: ApiTypes.SkillVersionProvenance,
   ): Promise<ApiTypes.SkillVersionResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const skill = await this.load(organizationId, skillId, true);
@@ -173,6 +176,7 @@ export class SkillsService {
       checked,
       this.access.principal().sub,
       now,
+      provenance,
     );
     await this.insertVersion(version);
     skill.latestVersion = version.version;
@@ -216,8 +220,106 @@ export class SkillsService {
   }
 
   /**
-   * For a new agent version: each skill at most once, and every enabled one
-   * an active skill of the organization with that version
+   * Deprecates a version (../docs/skill-evolution.md): new agent versions
+   * can't choose it, those that pinned it keep running it. Idempotent.
+   */
+  @Transactional()
+  async deprecateVersion(
+    organizationId: string,
+    skillId: string,
+    version: number,
+  ): Promise<ApiTypes.SkillVersionResponse> {
+    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    const skill = await this.load(organizationId, skillId, true);
+    const entity = await this.withFiles({ skillId, version });
+    if (!entity) {
+      throw new NotFoundException(
+        `Version ${version} of skill ${skillId} not found.`,
+      );
+    }
+    if (entity.status !== 'deprecated') {
+      entity.status = 'deprecated';
+      entity.deprecatedAt = new Date();
+      await this.versions.update(entity.id, {
+        status: entity.status,
+        deprecatedAt: entity.deprecatedAt,
+      });
+      skill.revision += 1;
+      skill.updatedAt = entity.deprecatedAt;
+      await this.skills.save(skill);
+      await this.events.emit({
+        eventType: 'skill-version.deprecated',
+        aggregateId: skill.id,
+        aggregateVersion: skill.revision,
+        organizationId,
+        payload: { skillId, skillVersionId: entity.id, version },
+      });
+    }
+    return this.mapper.toVersionResponse(entity, true);
+  }
+
+  /** The suite its candidates are compared on (`PUT …/evaluation`). */
+  @Transactional()
+  async setEvaluation(
+    organizationId: string,
+    skillId: string,
+    evaluation: ApiTypes.SkillEvaluation,
+  ): Promise<ApiTypes.SkillResponse> {
+    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    const skill = await this.load(organizationId, skillId, true);
+    skill.evaluationSuiteId = evaluation.suiteId;
+    skill.updatedAt = new Date();
+    await this.skills.save(skill);
+    return this.mapper.toResponse(skill);
+  }
+
+  /**
+   * What a candidate improves (`skillId`) or names (`name`): the skill, and
+   * whether a new skill's name is taken already.
+   */
+  async candidateSubject(
+    organizationId: string,
+    subject: { skillId?: string; name?: string },
+  ): Promise<{ skill: SkillEntity | null; nameTaken: boolean }> {
+    if (subject.skillId) {
+      return {
+        skill: await this.load(organizationId, subject.skillId),
+        nameTaken: false,
+      };
+    }
+    const nameTaken = await this.skills.exists({
+      where: { organizationId, name: subject.name },
+    });
+    return { skill: null, nameTaken };
+  }
+
+  /** The organization's skill with this name (its ID and status), or null. */
+  async byName(
+    organizationId: string,
+    name: string,
+  ): Promise<{ id: string; name: string; status: string } | null> {
+    const skill = await this.skills.findOneBy({ organizationId, name });
+    return skill
+      ? { id: skill.id, name: skill.name, status: skill.status }
+      : null;
+  }
+
+  /** A skill's target suite, null for none or an unknown skill. */
+  async evaluationSuiteOf(
+    organizationId: string,
+    skillId: string | null,
+  ): Promise<string | null> {
+    if (!skillId) return null;
+    const skill = await this.skills.findOne({
+      where: { organizationId, id: skillId },
+    });
+    return skill?.evaluationSuiteId ?? null;
+  }
+
+  /**
+   * For a new agent version: each skill at most once, every enabled one an
+   * active skill of the organization with that version, not deprecated, and
+   * no candidate's revision (only Agora's trial versions pin one)
    * (`SKILL_INVALID`).
    */
   async assertChoosable(
@@ -226,6 +328,12 @@ export class SkillsService {
   ): Promise<void> {
     const names = configured.map((skill) => skill.name);
     const repeated = names.find((name, i) => names.indexOf(name) !== i);
+    const candidate = configured.find((skill) => skill.candidate);
+    if (candidate) {
+      throw new SkillInvalidError(
+        `Skill ${candidate.name} names a candidate: only a candidate's trial version pins one.`,
+      );
+    }
     if (repeated) {
       throw new SkillInvalidError(
         `Skill ${repeated} is listed more than once in skills.`,
@@ -255,6 +363,20 @@ export class SkillsService {
           `Skill ${chosen.name} has no version ${chosen.version} (its latest is ${skill.latestVersion}).`,
         );
       }
+    }
+    const deprecated = await this.versions.find({
+      select: { name: true, version: true },
+      where: enabled.map((chosen) => ({
+        organizationId,
+        name: chosen.name,
+        version: Number(chosen.version),
+        status: 'deprecated' as const,
+      })),
+    });
+    if (deprecated.length > 0) {
+      throw new SkillInvalidError(
+        `Version ${deprecated[0].version} of skill ${deprecated[0].name} is deprecated: choose another one.`,
+      );
     }
   }
 

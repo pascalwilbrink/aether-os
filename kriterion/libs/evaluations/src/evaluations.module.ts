@@ -7,6 +7,7 @@ import { JudgementsModule } from '@kriterion/judgements';
 import { SuitesModule } from '@kriterion/suites';
 import { TenancyModule } from '@kriterion/tenancy';
 
+import { ComparisonCommands } from './comparison-commands.js';
 import { ComparisonProgress } from './comparison-progress.js';
 import { EvaluationComparisonEntity } from './evaluation-comparison.entity.js';
 import { EvaluationComparisonMapper } from './evaluation-comparison.mapper.js';
@@ -53,6 +54,7 @@ import {
     EvaluationCosts,
     EvaluationCostMonitor,
     ComparisonProgress,
+    ComparisonCommands,
     EvaluationComparisonsService,
     EvaluationComparisonMapper,
     {

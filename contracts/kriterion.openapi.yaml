@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.5.0
+  version: 0.7.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -636,6 +636,49 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/suites/{suiteId}/versions/from-tasks:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SuiteId"
+    post:
+      tags: [suites]
+      operationId: createSuiteVersionFromTasks
+      x-permission: "`org:evaluator:write`"
+      description: |
+        A new version of an active suite whose cases are tasks' briefs and
+        acceptance criteria (../docs/skill-evolution.md, Suite from tasks),
+        read from Hephaestus with Kriterion's own token: each case keyed
+        `task-<taskId>`, its `sourceTaskId` the task, `manual` checks and
+        the criteria a deliverable implies left out (Hephaestus adds those
+        again), `judge` checks pinned as for any version. Tasks that are
+        still running, excluded, or needed input files, a repository, a
+        scaffold, pinned knowledge or untrusted inputs are skipped, each
+        with why. None left is `SUITE_VERSION_INVALID`; Hephaestus not
+        answering is `503`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuiteVersionFromTasksRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuiteVersionFromTasksResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/suites/{suiteId}/versions/{version}:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1002,6 +1045,10 @@ paths:
         - name: origin
           in: query
           schema: { $ref: "#/components/schemas/OutcomeOrigin" }
+        - name: skill
+          in: query
+          description: A skill's name; the outcomes that read a version of it (with `groupBy=skill_version`, see there).
+          schema: { type: string, minLength: 1, maxLength: 64 }
         - name: from
           in: query
           description: Finished at or after; 12 weeks ago by default.
@@ -1598,6 +1645,12 @@ components:
           minItems: 1
           maxItems: 50
           items: { $ref: "#/components/schemas/CaseCriterion" }
+        sourceTaskId:
+          type: string
+          format: uuid
+          description: |
+            The Hephaestus task this case was made from (`…/versions/from-tasks`),
+            so a comparison can hold out a candidate's evidence (`heldOutTaskIds`).
     SuiteVersionRequest:
       type: object
       additionalProperties: false
@@ -1623,6 +1676,68 @@ components:
           items: { $ref: "#/components/schemas/SuiteCase" }
         createdBy: { type: string }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
+    SuiteVersionFromTasksRequest:
+      type: object
+      additionalProperties: false
+      required: [taskIds]
+      properties:
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          description: The organization's tasks to make cases of, in this order.
+          items: { type: string, format: uuid }
+        exclude:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: Tasks never to make a case of (a candidate's evidence), here or in the kept cases.
+          items: { type: string, format: uuid }
+        keepCases:
+          type: boolean
+          default: false
+          description: Start from the latest version's cases (a case made from the same task again is replaced).
+    SuiteCaseSkipped:
+      type: object
+      required: [taskId, reason]
+      properties:
+        taskId: { type: string, format: uuid }
+        reason:
+          type: string
+          enum:
+            [
+              excluded,
+              not_found,
+              unfinished,
+              input_files,
+              repository,
+              scaffold,
+              context,
+              untrusted_inputs,
+              no_criteria,
+            ]
+          description: |
+            `unfinished`: still running; `input_files`, `repository`, `scaffold`,
+            `context`, `untrusted_inputs`: it needed what a case can't carry;
+            `no_criteria`: nothing left to check once `manual` checks and the
+            deliverables' own are left out.
+    SuiteVersionFromTasksResponse:
+      type: object
+      required: [version, used, skipped]
+      properties:
+        version: { $ref: "#/components/schemas/SuiteVersionResponse" }
+        used:
+          type: array
+          items:
+            type: object
+            required: [taskId, caseKey]
+            properties:
+              taskId: { type: string, format: uuid }
+              caseKey: { type: string }
+        skipped:
+          type: array
+          items: { $ref: "#/components/schemas/SuiteCaseSkipped" }
     SuiteVersionPage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"
@@ -1965,6 +2080,14 @@ components:
           description: Caps the whole comparison, half for each side (see `EvaluationRequest`).
           allOf:
             - $ref: "#/components/schemas/Usd"
+        heldOutTaskIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: |
+            Tasks whose cases (`sourceTaskId`) aren't run: what a candidate
+            was learned from. Every case held out is `SUITE_VERSION_INVALID`.
+          items: { type: string, format: uuid }
     ComparisonVerdict:
       type: string
       enum: [better, worse, no_clear_difference, too_few]
@@ -2043,6 +2166,7 @@ components:
           candidateEvaluationId,
           serviceAccountId,
           repetitions,
+          heldOutCaseKeys,
           status,
           verdicts,
           maxCostUsd,
@@ -2065,6 +2189,10 @@ components:
         candidateEvaluationId: { type: string, format: uuid }
         serviceAccountId: { type: string, format: uuid }
         repetitions: { type: integer, minimum: 1 }
+        heldOutCaseKeys:
+          type: array
+          description: The suite version's cases not run because they were made from a held-out task.
+          items: { type: string }
         status: { $ref: "#/components/schemas/EvaluationStatus" }
         verdicts:
           description: Null until both evaluations complete.
@@ -2157,8 +2285,14 @@ components:
     # ---------- outcomes ----------
     OutcomeGrouping:
       type: string
-      enum: [none, agent_version, week, template, project]
+      enum: [none, agent_version, week, template, project, skill_version]
       default: none
+      description: |
+        `skill_version`: a group per skill version read (`name@version`), an
+        outcome reading several in each of theirs, and `null` for outcomes
+        reading none; with `skill`, only that skill's versions, and `null`
+        holds the outcomes of the same agent versions that didn't read it
+        (what was observed beside it, not what the skill caused).
     OutcomeOrigin:
       type: string
       description: How the task came to be; `evaluation` for Kriterion's own.
@@ -2270,7 +2404,7 @@ components:
       required: [key, measures]
       properties:
         key:
-          description: The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template).
+          description: The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), a skill version (`name@version`), or null (`none`, tasks not from a template, or reading no skill).
           oneOf: [{ type: string }, { type: "null" }]
         measures: { $ref: "#/components/schemas/OutcomeMeasures" }
     OutcomeSummaryResponse:

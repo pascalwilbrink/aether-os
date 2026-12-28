@@ -51,6 +51,29 @@ export class ExecutionEventsService {
     return [...names];
   }
 
+  /**
+   * A task's latest activity across its executions, oldest first, for a
+   * curator's evidence: what the runner and the agent did, already
+   * shortened and redacted when recorded.
+   */
+  async recentForTask(
+    taskId: string,
+    limit: number,
+  ): Promise<{ type: string; toolName: string | null; message: string }[]> {
+    const rows = await this.events
+      .createQueryBuilder('event')
+      .innerJoin('executions', 'execution', 'execution.id = event.execution_id')
+      .select('event.type', 'type')
+      .addSelect('event.tool_name', 'toolName')
+      .addSelect('event.message', 'message')
+      .where('execution.task_id = :taskId', { taskId })
+      .orderBy('execution.number', 'DESC')
+      .addOrderBy('event.sequence', 'DESC')
+      .limit(limit)
+      .getRawMany<{ type: string; toolName: string | null; message: string }>();
+    return rows.reverse();
+  }
+
   /** An execution's activity log, to record into. */
   activityFor(executionId: string): ExecutionActivity {
     return new ExecutionActivity(
