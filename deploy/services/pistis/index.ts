@@ -107,7 +107,7 @@ export const { url } = await deployService({
     {
       id: 'synaxis',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'platform:manage', 'files:manage'],
       secretPath: 'platform/pistis-clients/synaxis',
     },
     {
