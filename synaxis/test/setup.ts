@@ -10,6 +10,8 @@ process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 // Tests drive the stream's poller themselves (MeetingChangesService.poll).
 process.env.MEETING_STREAM_POLL_MS = '0';
+// Tests run the bots' dispatcher and media collector themselves (tick()).
+process.env.BOT_DISPATCH_POLL_MS = '0';
 process.env.PISTIS_CLIENT_SECRET = 'not-used-polis-is-faked';
 process.env.POLIS_URL = 'http://polis.invalid';
 process.env.NODE_ENV = 'test';

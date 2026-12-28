@@ -17,7 +17,10 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  PROXENOS_SUBSCRIPTIONS,
 } from '@synaxis/core';
+import { BotsModule } from '@synaxis/bots';
+import { MediaModule } from '@synaxis/media';
 import { MeetingsModule } from '@synaxis/meetings';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (server.ts).
@@ -32,6 +35,22 @@ import { MeetingsModule } from '@synaxis/meetings';
       checks: (config: ConfigService<Env, true>) => [
         serviceCheck('pistis', config.get('PISTIS_ISSUER', { infer: true })),
         serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
+        ...(config.get('PROXENOS_URL', { infer: true })
+          ? [
+              serviceCheck(
+                'proxenos',
+                config.get('PROXENOS_URL', { infer: true })!,
+              ),
+            ]
+          : []),
+        ...(config.get('LOCULUS_URL', { infer: true })
+          ? [
+              serviceCheck(
+                'loculus',
+                config.get('LOCULUS_URL', { infer: true })!,
+              ),
+            ]
+          : []),
       ],
     }),
     // Its own events to synaxis.events through the outbox; Polis's access
@@ -43,6 +62,8 @@ import { MeetingsModule } from '@synaxis/meetings';
         polis: [
           ...new Set([...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS]),
         ],
+        // Recall.ai's bots, through Proxenos.
+        proxenos: [...PROXENOS_SUBSCRIPTIONS],
       },
       rabbitmq: {
         inject: [ConfigService],
@@ -85,6 +106,8 @@ import { MeetingsModule } from '@synaxis/meetings';
       },
     }),
     MeetingsModule,
+    BotsModule,
+    MediaModule,
   ],
 })
 export class AppModule {}

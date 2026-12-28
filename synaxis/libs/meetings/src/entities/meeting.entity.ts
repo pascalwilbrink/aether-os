@@ -10,6 +10,7 @@ import {
 import type { ApiTypes } from '@synaxis/core';
 
 import type { MeetingStatus, Retention } from '../domain/index.js';
+import { BotEntity } from './bot.entity.js';
 import { MeetingChannelEntity } from './meeting-channel.entity.js';
 import { MeetingParticipantEntity } from './meeting-participant.entity.js';
 
@@ -100,6 +101,10 @@ export class MeetingEntity {
 
   @OneToMany(() => MeetingChannelEntity, (c) => c.meeting, { cascade: true })
   channels: Relation<MeetingChannelEntity>[];
+
+  /** The bots sent into its calls; written by the bots' own service only. */
+  @OneToMany(() => BotEntity, (b) => b.meeting)
+  bots: Relation<BotEntity>[];
 
   @Column({ type: 'text' })
   createdBy: string;

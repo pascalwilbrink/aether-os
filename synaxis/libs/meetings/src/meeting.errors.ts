@@ -53,3 +53,36 @@ export class MeetingLimitError extends DomainError {
     super(`A meeting has at most ${limit} ${what}.`, 'MEETING_LIMIT');
   }
 }
+
+export class MeetingProviderUnavailableError extends DomainError {
+  constructor(detail: string) {
+    super(detail, 'MEETING_PROVIDER_UNAVAILABLE');
+  }
+}
+
+export class BotAlreadyActiveError extends DomainError {
+  constructor(channelId: string) {
+    super(
+      `A notes bot is already on its way to, or in, call ${channelId}.`,
+      'BOT_ALREADY_ACTIVE',
+    );
+  }
+}
+
+export class RecordingNotAvailableError extends DomainError {
+  constructor(recordingId: string) {
+    super(
+      `Recording ${recordingId} has no file to download.`,
+      'RECORDING_NOT_AVAILABLE',
+    );
+  }
+}
+
+export class SpeakerParticipantInvalidError extends DomainError {
+  constructor(participantId: string) {
+    super(
+      `${participantId} is not one of the meeting's participants.`,
+      'SPEAKER_PARTICIPANT_INVALID',
+    );
+  }
+}

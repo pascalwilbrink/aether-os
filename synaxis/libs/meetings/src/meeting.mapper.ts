@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { ApiTypes, SynaxisEventPayloads } from '@synaxis/core';
 
 import type {
+  BotEntity,
   MeetingChannelEntity,
   MeetingEntity,
   MeetingParticipantEntity,
@@ -39,6 +40,13 @@ export class MeetingMapper {
       channels: [...entity.channels]
         .sort((a, b) => a.id.localeCompare(b.id))
         .map((channel) => this.channel(channel)),
+      bots: [...(entity.bots ?? [])]
+        .sort(
+          (a, b) =>
+            b.createdAt.getTime() - a.createdAt.getTime() ||
+            b.id.localeCompare(a.id),
+        )
+        .map((bot) => this.bot(bot)),
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
@@ -73,6 +81,24 @@ export class MeetingMapper {
       sessionId: entity.sessionId,
       startedAt: iso(entity.startedAt),
       endedAt: iso(entity.endedAt),
+    };
+  }
+
+  bot(entity: BotEntity): ApiTypes.Bot {
+    return {
+      id: entity.id,
+      meetingId: entity.meetingId,
+      channelId: entity.channelId,
+      purpose: entity.purpose,
+      capabilities: entity.capabilities,
+      displayName: entity.displayName,
+      provider: entity.provider,
+      status: entity.status,
+      failure: entity.failure,
+      statusSince: entity.statusSince.toISOString(),
+      createdBy: entity.createdBy,
+      createdAt: entity.createdAt.toISOString(),
+      version: entity.version,
     };
   }
 

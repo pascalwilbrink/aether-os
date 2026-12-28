@@ -54,7 +54,11 @@ export const MAX_PARTICIPANTS = 200;
 /** Channels a meeting has at most. */
 export const MAX_CHANNELS = 5;
 
-const RELATIONS = { participants: true, channels: true } as const;
+const RELATIONS = {
+  participants: true,
+  channels: true,
+  bots: true,
+} as const;
 
 export interface ListMeetingsQuery {
   projectId?: string;
@@ -145,6 +149,38 @@ export class MeetingsService {
     return this.mapper.toResponse(entity);
   }
 
+  /**
+   * The meeting whole, once the caller may read it (or change it, and its
+   * organization and project accept writes): for its bots and media.
+   */
+  async readable(
+    organizationId: string,
+    meetingId: string,
+    kind: 'read' | 'write' = 'read',
+  ): Promise<MeetingEntity> {
+    const entity = await this.find(organizationId, meetingId);
+    this.access.assertCanOnMeeting(entity, kind);
+    if (kind === 'write') await this.access.assertAcceptsWrites(entity);
+    return entity;
+  }
+
+  /** The meeting whole, without a caller: for the bots' dispatcher and events. */
+  async load(meetingId: string): Promise<MeetingEntity | null> {
+    return this.meetings.findOne({
+      where: { id: meetingId },
+      relations: RELATIONS,
+    });
+  }
+
+  /**
+   * Writes the meeting as it is now to its stream (a bot, a recording or a
+   * transcript changed it), in the caller's transaction; its version stays.
+   */
+  async recordChange(meetingId: string): Promise<void> {
+    const entity = await this.load(meetingId);
+    if (entity) await this.changes.record(this.mapper.toResponse(entity));
+  }
+
   /** 404 unless the caller may read it; for its stream. */
   async assertReadable(organizationId: string, meetingId: string) {
     await this.get(organizationId, meetingId);
@@ -206,6 +242,7 @@ export class MeetingsService {
       idempotencyKey: idempotencyKey ?? null,
       participants: [],
       channels: [],
+      bots: [],
       createdBy: subject,
       createdAt: now,
       updatedAt: now,

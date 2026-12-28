@@ -8,6 +8,6 @@ export async function resetDatabase(
   await app
     .get(DataSource)
     .query(
-      'TRUNCATE meetings, meeting_participants, meeting_channels, meeting_settings, meeting_changes, outbox, inbox, access_changes, rate_limit_windows',
+      'TRUNCATE meetings, bots, recordings, transcripts, transcript_speakers, transcript_segments, attendance, meeting_participants, meeting_channels, meeting_settings, meeting_changes, outbox, inbox, access_changes, rate_limit_windows',
     );
 }

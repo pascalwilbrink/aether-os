@@ -269,7 +269,8 @@ const DEV_CLIENTS = [
     platform_permissions: ['platform:read', 'files:manage'],
   },
   // Synaxis's own token (client credentials): organizations, projects,
-  // persons, departments and teams from Polis.
+  // persons, departments and teams from Polis; meeting bots through
+  // Proxenos; recordings and transcripts in Loculus.
   {
     client_id: 'synaxis',
     client_secret: 'synaxis-dev-secret',
@@ -277,7 +278,10 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    // platform:manage: sending and calling back Recall.ai's bots through
+    // Proxenos; files:manage: recordings and transcripts, organization
+    // files in Loculus.
+    platform_permissions: ['platform:read', 'platform:manage', 'files:manage'],
   },
   // The platform's OPA (client credentials, its oauth2 credentials):
   // pulling the policy bundle from Themis.

@@ -2,3 +2,8 @@ export * from './domain/index.js';
 export * from './entities/index.js';
 export * from './meeting-changes.service.js';
 export * from './meetings.module.js';
+export * from './meeting-access.service.js';
+export * from './meeting-settings.service.js';
+export * from './meeting.errors.js';
+export * from './meeting.mapper.js';
+export * from './meetings.service.js';

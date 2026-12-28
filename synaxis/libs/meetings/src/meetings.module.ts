@@ -4,11 +4,17 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TenancyModule } from '@synaxis/tenancy';
 
 import {
+  AttendanceEntity,
+  BotEntity,
   MeetingChangeEntity,
   MeetingChannelEntity,
   MeetingEntity,
   MeetingParticipantEntity,
   MeetingSettingsEntity,
+  RecordingEntity,
+  TranscriptEntity,
+  TranscriptSegmentEntity,
+  TranscriptSpeakerEntity,
 } from './entities/index.js';
 import { MeetingAccess } from './meeting-access.service.js';
 import { MeetingChangesService } from './meeting-changes.service.js';
@@ -28,6 +34,12 @@ import { MeetingsService } from './meetings.service.js';
       MeetingChannelEntity,
       MeetingSettingsEntity,
       MeetingChangeEntity,
+      BotEntity,
+      RecordingEntity,
+      TranscriptEntity,
+      TranscriptSpeakerEntity,
+      TranscriptSegmentEntity,
+      AttendanceEntity,
     ]),
   ],
   controllers: [
@@ -42,6 +54,12 @@ import { MeetingsService } from './meetings.service.js';
     MeetingSettingsService,
     MeetingsService,
   ],
-  exports: [MeetingChangesService],
+  exports: [
+    MeetingAccess,
+    MeetingChangesService,
+    MeetingMapper,
+    MeetingSettingsService,
+    MeetingsService,
+  ],
 })
 export class MeetingsModule {}

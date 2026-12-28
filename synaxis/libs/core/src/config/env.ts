@@ -25,7 +25,27 @@ export const zEnv = z.object({
   RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(600),
   /** Polis's API: organizations, projects, persons, departments and teams (with Synaxis's own token). */
   POLIS_URL: z.url({ protocol: /^https?$/ }),
-  /** Synaxis's own client at Pistis (client credentials, `platform:read`). */
+  /**
+   * Proxenos's API: the meeting bots Synaxis sends (Recall.ai), with its own
+   * token (`platform:read`, `platform:manage`). Without it no bot is sent
+   * (`MEETING_PROVIDER_UNAVAILABLE`).
+   */
+  PROXENOS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * Loculus's API: recordings and transcripts as the organization's own
+   * files (its own token, `files:manage`). Without it bots' media isn't
+   * fetched.
+   */
+  LOCULUS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** How often each instance's dispatcher looks at bots due (ms); 0 turns it off (tests). */
+  BOT_DISPATCH_POLL_MS: z.coerce.number().int().nonnegative().default(5000),
+  /** The largest recording or transcript fetched from a provider, in bytes. */
+  MEETING_MEDIA_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(4 * 1024 * 1024 * 1024),
+  /** Synaxis's own client at Pistis (client credentials: `platform:read`, `platform:manage`, `files:manage`). */
   PISTIS_CLIENT_ID: z.string().min(1).default('synaxis'),
   PISTIS_CLIENT_SECRET: z.string().min(16),
   /** How often each instance reads new meeting changes for its streams (ms); 0 turns the poller off (tests). */

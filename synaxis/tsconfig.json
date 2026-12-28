@@ -40,6 +40,18 @@
       ],
       "@synaxis/meetings/*": [
         "./libs/meetings/src/*"
+      ],
+      "@synaxis/bots": [
+        "./libs/bots/src/index.ts"
+      ],
+      "@synaxis/bots/*": [
+        "./libs/bots/src/*"
+      ],
+      "@synaxis/media": [
+        "./libs/media/src/index.ts"
+      ],
+      "@synaxis/media/*": [
+        "./libs/media/src/*"
       ]
     },
     "rewriteRelativeImportExtensions": true

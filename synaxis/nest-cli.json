@@ -33,6 +33,24 @@
       "compilerOptions": {
         "tsConfigPath": "libs/meetings/tsconfig.lib.json"
       }
+    },
+    "bots": {
+      "type": "library",
+      "root": "libs/bots",
+      "entryFile": "index",
+      "sourceRoot": "libs/bots/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/bots/tsconfig.lib.json"
+      }
+    },
+    "media": {
+      "type": "library",
+      "root": "libs/media",
+      "entryFile": "index",
+      "sourceRoot": "libs/media/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/media/tsconfig.lib.json"
+      }
     }
   }
 }

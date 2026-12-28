@@ -17,7 +17,11 @@ pistisClient:
   id: synaxis
   permissions:
     - platform:read
+    - platform:manage
+    - files:manage
 calls:
+  - loculus
   - polis
+  - proxenos
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/synaxis
