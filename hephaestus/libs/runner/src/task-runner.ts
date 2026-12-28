@@ -678,7 +678,10 @@ export class TaskRunner
     if (checkout.replay) {
       // A replay's commits stay here: the diff is its outcome.
       if (collected.commits && collected.headSha) {
-        const changes = await this.preparer.changes(checkout, collected.headSha);
+        const changes = await this.preparer.changes(
+          checkout,
+          collected.headSha,
+        );
         input.activity?.log(
           `Kept ${collected.commits} commit${collected.commits === 1 ? '' : 's'} as Changes (a replay pushes nothing)`,
         );
