@@ -48,6 +48,7 @@ describe("sidebar helpers", () => {
     expect(sectionOf(`${base}/evaluators/x`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/suites`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/work/x/edit`, ORG)).toBe("work");
+    expect(sectionOf(`${base}/meetings/settings`, ORG)).toBe("meetings");
     for (const page of [
       "settings",
       "budget",

@@ -1,6 +1,6 @@
 # Synaxis: meetings and conversations
 
-Status: **design** (2026-12-28). Nothing is built. Synaxis would be a new service, `@aether-os/synaxis`, port `3021`, database `synaxis`. It owns **meetings**: who meets, when, why and about what, where the talk happens (a call on Zoom, Google Meet or Teams; a room Aether-os hosts; a conversation of agents), the bots sent to them, and what's kept of them (recordings and transcripts). *Synaxis* is Greek for a gathering, an assembly.
+Status: **design** (2026-12-28); **step 1 built** (2026-12-28: meetings, participants, channels of `external_call`, the organization's settings, events and the live stream, Iris's Meetings pages; `../synaxis/CLAUDE.md`). Synaxis is a new service, `@aether-os/synaxis`, port `3021`, database `synaxis`. It owns **meetings**: who meets, when, why and about what, where the talk happens (a call on Zoom, Google Meet or Teams; a room Aether-os hosts; a conversation of agents), the bots sent to them, and what's kept of them (recordings and transcripts). *Synaxis* is Greek for a gathering, an assembly.
 
 It **replaces the Meetings section of `interaction.md`**, which put the meeting record in Proxenos: Proxenos keeps the connection to Recall.ai, and the meeting moves here (The decisions taken, below).
 
@@ -507,16 +507,16 @@ Plus Krepis's `outbox`, `inbox`, `rate_limit_windows` and the access-change tabl
 
 ## API
 
-`/v1`, UUIDs, problem details, cursors, `If-Match` on changes, `Idempotency-Key` on creation (`api.md`). The same routes under a project (`/v1/organizations/{o}/projects/{p}/meetings`, `meeting:*`) and the organization's (`/v1/organizations/{o}/meetings`, `org:meeting:*`, with `departmentId` or `teamId`), as Ergon's work.
+`/v1`, UUIDs, problem details, cursors, `If-Match` on changes, `Idempotency-Key` on creation (`api.md`). Built as Ergon's work is: one collection, `/v1/organizations/{o}/meetings`, a meeting's `projectId` deciding whether `meeting:*` in that project or `org:meeting:*` (with `departmentId` or `teamId`) applies.
 
 | Method and path (under `…/meetings`) | |
 |---|---|
 | `POST` | Create (`Idempotency-Key`): title, purpose, schedule, agenda, context, retention, participants (a council among them), channels (`{ medium: external_call, url }`). |
-| `GET` | List: `?status=`, `?from=&to=`, `?participant=me`. |
+| `GET` | List: `?projectId=` (else the organization's own), `?status=`, `?from=&to=`; soonest first. Built; `?participant=me` later. |
 | `GET /{id}`, `PUT /{id}` | Read; change (`If-Match`; not once ended). |
-| `POST /{id}/start`, `/end`, `/cancel` | Transitions. |
+| `POST /{id}/transitions` | Transitions: `{ action: start \| end \| cancel }` (built as one action endpoint, as Ergon's). |
 | `GET /{id}/stream` | SSE. |
-| `GET /{id}/participants`, `POST`, `PUT /{pid}`, `DELETE /{pid}` | Participants (removing one who joined marks them `removed`). |
+| `POST /{id}/participants`, `PUT /{pid}`, `DELETE /{pid}` | Participants, in the meeting's own answer (removing one marks them `removed`; adding them again brings them back). |
 | `GET /{id}/attendance` | Joins and leaves. |
 | `POST /{id}/channels`, `DELETE /{id}/channels/{cid}` | Add a channel (another call, a text conversation); close one. |
 | `POST /{id}/bots` | Send a bot (`202`): channel, purpose, capabilities. |
@@ -538,7 +538,8 @@ Codes: `MEETING_INVALID_TRANSITION`, `MEETING_PROVIDER_UNAVAILABLE`, `MEETING_RE
 |---|---|---|
 | `meeting.created`, `.changed`, `.cancelled` | IDs, owner, schedule, status | Mnemon, Kerykes (later) |
 | `meeting.started`, `meeting.ended` | IDs, channels, participant counts | Kairos, Mnemon |
-| `participant.added`, `.removed` | IDs, kind, role | Mnemon |
+| `meeting.participant-added`, `.participant-removed` (built under the meeting's name) | IDs, kind, role | Mnemon |
+| `meeting-settings.changed` (built) | the organization's settings | Mnemon |
 | `bot.requested`, `bot.joined`, `bot.failed`, `bot.left` | IDs, provider, reason | Kerykes (failed), Kairos, Mnemon |
 | `recording.available`, `.deleted` | IDs, medium, file ID, size | Mnemon |
 | `transcript.finalized` | IDs, file ID, the channel's medium, whether a council took part, language, speakers mapped and not | Kairos (the extraction task), Kerykes, Mnemon |
@@ -549,7 +550,7 @@ Consumed: Polis's (`organization.*`, `project.*`, `person.*`, deletion), Pistis'
 
 ## Build order
 
-1. **Meetings** (Synaxis's shell, registered everywhere: workspace, contracts, Krepis permissions, Pistis client, Faber, compose's database): meetings in a project or the organization, participants (people, guests, agents named but not run), agenda, context, channels of `external_call`, the organization's settings, the transitions, events, SSE. Iris's **Meetings** pages (a project's, and the organization's) and its meeting settings page. Useful alone as a meeting record, and everything after builds on it.
+1. **Meetings** (**built**, 2026-12-28; Synaxis's shell, registered everywhere: workspace, contracts, Krepis permissions, Pistis client, Faber, compose's database): meetings in a project or the organization, participants (people, guests, agents named but not run), agenda, context, channels of `external_call`, the organization's settings, the transitions, events, SSE. Iris's **Meetings** pages (a project's, and the organization's) and its meeting settings page. Useful alone as a meeting record, and everything after builds on it.
 2. **Recall.ai notes** (the first slice's value): Proxenos's Recall.ai connection, platform API and webhooks; Synaxis's bots, dispatcher and `ProxenosRecallBots`; attendance from Recall's participant events; the final transcript and the recordings the settings allow into Loculus (with Loculus's project files for platform services); speakers mapped where certain and by hand; deletion at Recall; `transcript.finalized` in Kairos's catalogue and the "Extract knowledge from a meeting" template (`interaction.md`); Kerykes's bot failures. Iris: send a bot, follow it live, the transcript with speakers, downloads.
 3. **Text meetings with agents and councils**: Hephaestus's sessions for meetings (several people, the platform routes, the meeting's brief), `aether_text` channels, the council as a participant with its members read from the session, the final transcript from the session. Iris: the meeting page holds the session's chat. Mostly a change to Hephaestus; Synaxis's part is small because steps 1 and 2 built the meeting around it.
 4. **Live transcripts**: Recall's real-time transcript into `live` transcripts, segments on the SSE stream, live speaker labels. The volume question (below) is answered here.

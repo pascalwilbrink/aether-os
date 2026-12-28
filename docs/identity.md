@@ -134,6 +134,8 @@ The table lives in Krepis (`permissions.ts`), with a sentence for each role and 
 | `org:secret:write` (organization-wide secrets) | org | ✓ | ✓ | | |
 | `org:knowledge:write` (organization-wide knowledge items, `knowledge.md`; Proposal) | org | ✓ | ✓ | | |
 | `org:work:read` / `org:work:write` (Ergon's work outside any project: reading it; creating, changing, assigning and moving it, `../ergon/CLAUDE.md`) | org | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
+| `org:meeting:read` / `org:meeting:write` (Synaxis's meetings outside any project, `synaxis.md`) | org | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
+| `org:meeting:settings` (the organization's meeting settings: what meetings may keep, guests, the bot's name; anyone in it reads them) | org | ✓ | ✓ | | |
 | `org:knowledge:read` / `:draft` / `:review` (Episteme's governed knowledge: reading it; drafting and submitting versions; deciding reviews, people only, `../episteme/CLAUDE.md`) | org | ✓ / ✓ / ✓ | ✓ / ✓ / ✓ | ✓ / ✓ / ✓ | ✓ / / |
 | `org:knowledge:publish` / `:govern` (publishing and archiving, people only; stewards, scopes and metadata) | org | ✓ / ✓ | ✓ / ✓ | / | / |
 
@@ -165,7 +167,7 @@ The organization-wide variants carry an `org:` prefix in code, so every permissi
 | `model:invoke` (model calls and embeddings through Pylon, `pylon.md`; used by task tokens) | project | ✓ | ✓ | ✓ | |
 | `session:use` (copilot, voice and council sessions, `interaction.md`, `councils.md`) | project | ✓ | ✓ | ✓ | ✓ |
 | `work:read` / `work:write` (a project's work items in Ergon: reading them; creating, changing, assigning and moving them, `../ergon/CLAUDE.md`) | project | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
-| `meeting:read` / `meeting:manage` (the meeting agent, `interaction.md`; Proposal) | project | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
+| `meeting:read` / `meeting:manage` (a project's meetings in Synaxis: reading them and following them live; scheduling, changing, starting, ending, participants and calls, `synaxis.md`) | project | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |
 
 Approval is gated only by `task:approve`: every principal holding it in the task's project can approve that task, with two rules:
 

@@ -50,6 +50,7 @@ export type SidebarSection =
   | "home"
   | "inbox"
   | "work"
+  | "meetings"
   | "knowledge"
   | "projects"
   | "agents"
@@ -71,6 +72,8 @@ export function sectionOf(
       return "inbox";
     case "work":
       return "work";
+    case "meetings":
+      return "meetings";
     case "knowledge":
       return "knowledge";
     case "projects":

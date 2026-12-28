@@ -2,6 +2,7 @@
 export const PROJECT_TABS = [
   { key: "tasks", label: "Tasks", path: "" },
   { key: "work", label: "Work", path: "/work" },
+  { key: "meetings", label: "Meetings", path: "/meetings" },
   { key: "sessions", label: "Sessions", path: "/sessions" },
   { key: "knowledge", label: "Knowledge", path: "/knowledge" },
   { key: "automations", label: "Automations", path: "/automations" },
