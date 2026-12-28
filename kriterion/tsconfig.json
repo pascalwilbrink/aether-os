@@ -18,47 +18,22 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": [
-      "vitest/globals",
-      "node"
-    ],
+    "types": ["vitest/globals", "node"],
     "paths": {
-      "@kriterion/core": [
-        "./libs/core/src/index.ts"
-      ],
-      "@kriterion/core/*": [
-        "./libs/core/src/*"
-      ],
-      "@kriterion/tenancy": [
-        "./libs/tenancy/src/index.ts"
-      ],
-      "@kriterion/tenancy/*": [
-        "./libs/tenancy/src/*"
-      ],
-      "@kriterion/evaluators": [
-        "./libs/evaluators/src/index.ts"
-      ],
-      "@kriterion/evaluators/*": [
-        "./libs/evaluators/src/*"
-      ],
-      "@kriterion/judgements": [
-        "./libs/judgements/src/index.ts"
-      ],
-      "@kriterion/judgements/*": [
-        "./libs/judgements/src/*"
-      ],
-      "@kriterion/suites": [
-        "./libs/suites/src/index.ts"
-      ],
-      "@kriterion/suites/*": [
-        "./libs/suites/src/*"
-      ],
-      "@kriterion/evaluations": [
-        "./libs/evaluations/src/index.ts"
-      ],
-      "@kriterion/evaluations/*": [
-        "./libs/evaluations/src/*"
-      ]
+      "@kriterion/core": ["./libs/core/src/index.ts"],
+      "@kriterion/core/*": ["./libs/core/src/*"],
+      "@kriterion/tenancy": ["./libs/tenancy/src/index.ts"],
+      "@kriterion/tenancy/*": ["./libs/tenancy/src/*"],
+      "@kriterion/evaluators": ["./libs/evaluators/src/index.ts"],
+      "@kriterion/evaluators/*": ["./libs/evaluators/src/*"],
+      "@kriterion/judgements": ["./libs/judgements/src/index.ts"],
+      "@kriterion/judgements/*": ["./libs/judgements/src/*"],
+      "@kriterion/suites": ["./libs/suites/src/index.ts"],
+      "@kriterion/suites/*": ["./libs/suites/src/*"],
+      "@kriterion/evaluations": ["./libs/evaluations/src/index.ts"],
+      "@kriterion/evaluations/*": ["./libs/evaluations/src/*"],
+      "@kriterion/outcomes": ["./libs/outcomes/src/index.ts"],
+      "@kriterion/outcomes/*": ["./libs/outcomes/src/*"]
     },
     "rewriteRelativeImportExtensions": true
   }

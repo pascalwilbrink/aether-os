@@ -60,6 +60,48 @@ export class TaskOutcomes {
     ) {
       return;
     }
+    const { executions, skills, knowledge } = await this.used(
+      organizationId,
+      taskId,
+      facts,
+    );
+    await this.events.emit({
+      eventType: 'task.outcome-recorded',
+      aggregateId: uuidv7(),
+      aggregateVersion: 1,
+      organizationId,
+      projectId: facts.projectId,
+      payload: {
+        taskId,
+        agentVersionId: facts.agentVersionId,
+        status: facts.status,
+        executions,
+        pausedSeconds: facts.pausedSeconds,
+        reviewWaitSeconds: facts.reviewWaitSeconds,
+        skills,
+        knowledge,
+      },
+    });
+  }
+
+  /**
+   * How often the agent ran, the pinned skills it read and the knowledge
+   * it used (what was pinned, then what it found and read).
+   */
+  async used(
+    organizationId: string,
+    taskId: string,
+    facts: {
+      agentId: string;
+      agentVersionId: string;
+      pinned: { itemId: string; version: number }[];
+    },
+  ): Promise<
+    Pick<
+      HephaestusEventTypes.TaskOutcomeRecorded,
+      'executions' | 'skills' | 'knowledge'
+    >
+  > {
     const [executions, read, used, version] = await Promise.all([
       this.executions.countForTask(taskId),
       this.activity.skillsReadByTask(taskId),
@@ -79,22 +121,6 @@ export class TaskOutcomes {
       use: 'pinned' as const,
     }));
     const knowledge = [...pinned, ...used].slice(0, MAX_KNOWLEDGE);
-    await this.events.emit({
-      eventType: 'task.outcome-recorded',
-      aggregateId: uuidv7(),
-      aggregateVersion: 1,
-      organizationId,
-      projectId: facts.projectId,
-      payload: {
-        taskId,
-        agentVersionId: facts.agentVersionId,
-        status: facts.status,
-        executions,
-        pausedSeconds: facts.pausedSeconds,
-        reviewWaitSeconds: facts.reviewWaitSeconds,
-        skills,
-        knowledge,
-      },
-    });
+    return { executions, skills, knowledge };
   }
 }

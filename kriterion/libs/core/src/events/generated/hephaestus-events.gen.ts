@@ -310,6 +310,113 @@ export interface TaskFeedbackWithdrawn {
 }
 
 /**
+ * Payload of `task.outcome-announced`.
+ */
+export interface TaskOutcomeAnnounced {
+  taskId: string;
+  topLevelTaskId: string;
+  parentTaskId: string | null;
+  agentId: string;
+  agentVersionId: string;
+  taskTemplateId: string | null;
+  taskTemplateVersion: number | null;
+  requestedBy: string;
+  createdAt: string;
+  status: 'succeeded' | 'failed' | 'cancelled';
+  failureReason:
+    | (
+        | 'agent_failed'
+        | 'verification_failed'
+        | 'rejected'
+        | 'timeout'
+        | 'budget_exceeded'
+        | 'infrastructure'
+        | 'subtask_failed'
+        | 'access_denied'
+        | 'policy_denied'
+        | 'scaffold_failed'
+      )
+    | null;
+  /**
+   * When it reached its final status (its latest end, for a retried task).
+   */
+  finishedAt: string;
+  verification: {
+    /**
+     * Every verification round of every execution.
+     */
+    rounds: number;
+    /**
+     * Whether the earliest round passed (no check failed); null without a round.
+     */
+    firstRoundPassed: boolean | null;
+    /**
+     * Whether any round checked anything.
+     */
+    checked: boolean;
+  };
+  agentReviews: {
+    /**
+     * The reviewing agent's reviews, `not_reviewed` left out.
+     */
+    rounds: number;
+    /**
+     * Their blocking findings.
+     */
+    blocking: number;
+  };
+  /**
+   * People's decisions on the task's drafts.
+   */
+  decisions: {
+    approvals: number;
+    rejections: number;
+    changesRequested: number;
+  };
+  /**
+   * The latest state of the task's latest opened pull request; null without one.
+   */
+  pullRequest: null | {
+    state: 'open' | 'merged' | 'closed';
+    changedAt: string;
+  };
+  /**
+   * People's ratings now (one per person).
+   */
+  feedback: {
+    good: number;
+    bad: number;
+  };
+  executions: number;
+  pausedSeconds: number;
+  reviewWaitSeconds: number;
+  /**
+   * The pinned skill versions the agent read (Mastra's `skill` and `skill_read` tools), each once.
+   */
+  skills: {
+    /**
+     * The skill's name, as the agent version pins it.
+     */
+    name: string;
+    /**
+     * The pinned version (semver).
+     */
+    version: string;
+  }[];
+  /**
+   * The knowledge the agent used (the task page's knowledge used, each item once, at its latest version), and what was pinned on the task (`use` `pinned`).
+   *
+   * @maxItems 500
+   */
+  knowledge: {
+    source: 'seshat' | 'episteme';
+    refId: string;
+    version: number | null;
+    use: 'pinned' | 'found' | 'read';
+  }[];
+}
+
+/**
  * Payload of `task.outcome-recorded`.
  */
 export interface TaskOutcomeRecorded {
@@ -464,6 +571,7 @@ export interface HephaestusEventPayloads {
   'task.failed': TaskFailed;
   'task.feedback-recorded': TaskFeedbackRecorded;
   'task.feedback-withdrawn': TaskFeedbackWithdrawn;
+  'task.outcome-announced': TaskOutcomeAnnounced;
   'task.outcome-recorded': TaskOutcomeRecorded;
   'task.paused': TaskPaused;
   'task.resumed': TaskResumed;
@@ -491,6 +599,7 @@ export const HEPHAESTUS_EVENT_TYPES = [
   'task.failed',
   'task.feedback-recorded',
   'task.feedback-withdrawn',
+  'task.outcome-announced',
   'task.outcome-recorded',
   'task.paused',
   'task.resumed',

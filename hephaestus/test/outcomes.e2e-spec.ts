@@ -345,6 +345,86 @@ describe('Outcome signals (e2e)', () => {
     expect(outcome.payload.reviewWaitSeconds).toBeLessThan(120);
   });
 
+  it("announces finished tasks' whole outcomes for the backfill, to platform operators only", async () => {
+    runtime.behaviour = () =>
+      Promise.resolve({ outcome: 'completed', summary: 'Done.' });
+    const reviewed = await task('announced-reviewed', {
+      review: { artifactKinds: ['*'] },
+    });
+    await run();
+    const [draft] = (await owner.get(`${base}/${reviewed}/artifacts`)).body
+      .items;
+    await owner
+      .post(`${base}/${reviewed}/artifacts/${draft.id}/approve`)
+      .send({})
+      .expect(200);
+    await owner
+      .put(`${base}/${reviewed}/feedback/mine`)
+      .send({ rating: 'good' })
+      .expect(200);
+    const cancelled = await task('announced-cancelled');
+    await owner.post(`${base}/${cancelled}/cancel`).send({}).expect(200);
+    // Not finished: left out.
+    runtime.behaviour = () => new Promise(() => {});
+    await task('announced-running');
+
+    const announce = (token: string, query = '') =>
+      request(app.getHttpServer())
+        .post(`/v1/task-outcomes/announce${query}`)
+        .set('authorization', `Bearer ${token}`);
+    await announce(
+      await tokens.user({ organizationId: orgId, roles: ['owner'] }),
+    ).expect(403);
+    await announce(await tokens.service('agora', ['platform:read'])).expect(
+      403,
+    );
+    const operator = await tokens.service('operator', ['platform:manage']);
+    expect(
+      (await announce(operator, `?organizationId=${MISSING_ID}`).expect(200))
+        .body,
+    ).toEqual({ announced: 0 });
+    expect((await announce(operator).expect(200)).body).toEqual({
+      announced: 2,
+    });
+
+    const announced = await published('task.outcome-announced');
+    const byTask = new Map(
+      announced.map((event) => [event.payload.taskId, event]),
+    );
+    const { agentId, agentVersionId, version } = (
+      await owner.get(`${base}/${reviewed}`)
+    ).body;
+    expect(byTask.get(reviewed)).toMatchObject({
+      aggregateId: reviewed,
+      aggregateVersion: version,
+      payload: {
+        taskId: reviewed,
+        topLevelTaskId: reviewed,
+        parentTaskId: null,
+        agentId,
+        agentVersionId,
+        taskTemplateId: null,
+        requestedBy: 'user-1',
+        status: 'succeeded',
+        failureReason: null,
+        verification: { rounds: 1, firstRoundPassed: true, checked: false },
+        agentReviews: { rounds: 0, blocking: 0 },
+        decisions: { approvals: 1, rejections: 0, changesRequested: 0 },
+        pullRequest: null,
+        feedback: { good: 1, bad: 0 },
+        executions: 1,
+        pausedSeconds: 0,
+        skills: [],
+        knowledge: [],
+      },
+    });
+    expect(byTask.get(cancelled)?.payload).toMatchObject({
+      status: 'cancelled',
+      verification: { rounds: 0, firstRoundPassed: null, checked: false },
+      executions: 0,
+    });
+  });
+
   it('records a cancelled task too', async () => {
     const taskId = await task('cancelled');
     await owner.post(`${base}/${taskId}/cancel`).send({}).expect(200);

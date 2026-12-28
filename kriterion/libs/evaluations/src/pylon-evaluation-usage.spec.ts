@@ -29,7 +29,10 @@ class FakePylon {
         JSON.stringify(
           status === 200
             ? {
-                items: url.searchParams.getAll('taskTreeId').map((id, n) => ({
+                items: [
+                  ...url.searchParams.getAll('taskTreeId'),
+                  ...url.searchParams.getAll('taskId'),
+                ].map((id, n) => ({
                   group: id,
                   modelCalls: n + 1,
                   inputTokens: 10,
@@ -73,6 +76,19 @@ describe('PylonEvaluationUsage', () => {
     pylon.requests.length = 0;
     pylon.statuses = [];
     invalidated = 0;
+  });
+
+  it("asks for tasks' own calls by task", async () => {
+    const usage = await new PylonEvaluationUsage({ baseUrl }, tokens).ownByTask(
+      ORG,
+      TASKS.slice(0, 2),
+    );
+    expect(pylon.requests).toHaveLength(1);
+    const { searchParams } = pylon.requests[0].url;
+    expect(searchParams.getAll('taskId')).toEqual(TASKS.slice(0, 2));
+    expect(searchParams.getAll('taskTreeId')).toEqual([]);
+    expect(searchParams.get('groupBy')).toBe('task');
+    expect(usage.get(TASKS[1])?.costUsd).toBe('0.01');
   });
 
   it('asks by task tree, 100 at a time, with its own token', async () => {

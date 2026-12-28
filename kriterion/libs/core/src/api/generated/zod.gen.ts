@@ -8,6 +8,7 @@ export const zDomainErrorCode = z.enum([
   'EVALUATOR_VERSION_INVALID_TRANSITION',
   'EVALUATOR_VERSION_NOT_DRAFT',
   'EVALUATOR_VERSION_NOT_USABLE',
+  'COMPARISON_COMPLETED',
   'EVALUATION_COMPLETED',
   'EVALUATION_TOO_LARGE',
   'JUDGE_MODEL_REFUSED',
@@ -249,6 +250,7 @@ export const zEvaluationResponse = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
   projectId: z.uuid(),
+  comparisonId: z.uuid().nullable(),
   suiteId: z.uuid(),
   suiteVersionId: z.uuid(),
   suiteVersion: z.int().gte(1),
@@ -324,6 +326,284 @@ export const zEvaluationResultResponse = z.object({
   finishedAt: zTimestamp.nullable(),
 });
 
+export const zEvaluationComparisonRequest = z.object({
+  suiteId: z.uuid(),
+  suiteVersion: z.int().gte(1).optional(),
+  agentId: z.uuid(),
+  baselineAgentVersionId: z.uuid(),
+  candidateAgentVersionId: z.uuid(),
+  serviceAccountId: z.uuid(),
+  repetitions: z.int().gte(1).lte(5).optional().default(1),
+  maxCostUsd: zUsd.optional(),
+});
+
+/**
+ * The candidate against the baseline. `better` / `worse` only when the
+ * test says so at 5% (see the measures); `too_few` when fewer than 6
+ * cases count, too few for any test to tell.
+ *
+ */
+export const zComparisonVerdict = z.enum([
+  'better',
+  'worse',
+  'no_clear_difference',
+  'too_few',
+]);
+
+/**
+ * A rate compared case by case with an exact two-sided sign test:
+ * each case the candidate did better on (a higher share of its
+ * repetitions) is a win, worse a loss; ties don't count.
+ *
+ */
+export const zPairedRate = z.object({
+  verdict: zComparisonVerdict,
+  cases: z.int().gte(0),
+  baseline: z.number().gte(0).lte(1).nullable(),
+  candidate: z.number().gte(0).lte(1).nullable(),
+  candidateWins: z.int().gte(0),
+  baselineWins: z.int().gte(0),
+  ties: z.int().gte(0),
+  pValue: z.number().gte(0).lte(1).nullable(),
+});
+
+/**
+ * A mean compared case by case: the mean of the candidate's minus the
+ * baseline's per case, with a 95% interval (Student's t). A verdict
+ * only when the interval excludes 0 (for rounds, fewer is better).
+ *
+ */
+export const zPairedMean = z.object({
+  verdict: zComparisonVerdict,
+  cases: z.int().gte(0),
+  baseline: z.number().nullable(),
+  candidate: z.number().nullable(),
+  difference: z.number().nullable(),
+  low: z.number().nullable(),
+  high: z.number().nullable(),
+});
+
+export const zComparisonVerdicts = z.object({
+  cases: z.int().gte(0),
+  passRate: zPairedRate,
+  firstRoundPassRate: zPairedRate,
+  meanJudgeScore: zPairedMean,
+  meanRounds: zPairedMean,
+});
+
+export const zEvaluationComparisonResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  suiteId: z.uuid(),
+  suiteVersionId: z.uuid(),
+  suiteVersion: z.int().gte(1),
+  agentId: z.uuid(),
+  baselineAgentVersionId: z.uuid(),
+  candidateAgentVersionId: z.uuid(),
+  baselineEvaluationId: z.uuid(),
+  candidateEvaluationId: z.uuid(),
+  serviceAccountId: z.uuid(),
+  repetitions: z.int().gte(1),
+  status: zEvaluationStatus,
+  verdicts: zComparisonVerdicts.nullable(),
+  maxCostUsd: zUsd.nullable(),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  completedAt: zTimestamp.nullable(),
+  cancellation: zEvaluationCancellation.nullable(),
+});
+
+/**
+ * One side of a case, over its repetitions so far.
+ */
+export const zComparisonSide = z.object({
+  results: z.int().gte(0),
+  finished: z.int().gte(0),
+  passed: z.int().gte(0),
+  verified: z.int().gte(0),
+  firstRoundPassed: z.int().gte(0),
+  meanRounds: z.number().nullable(),
+  meanJudgeScore: z.number().gte(0).lte(1).nullable(),
+});
+
+export const zComparisonCase = z.object({
+  caseKey: z.string(),
+  baseline: zComparisonSide,
+  candidate: zComparisonSide,
+  passWinner: z
+    .union([z.literal('baseline'), z.literal('candidate'), z.literal('tie')])
+    .nullable(),
+});
+
+export const zEvaluationComparisonDetail = zEvaluationComparisonResponse.and(
+  z.object({
+    baseline: zEvaluationResponse,
+    candidate: zEvaluationResponse,
+    cases: z.array(zComparisonCase),
+  }),
+);
+
+export const zOutcomeGrouping = z
+  .enum(['none', 'agent_version', 'week', 'template', 'project'])
+  .default('none');
+
+/**
+ * How the task came to be; `evaluation` for Kriterion's own.
+ */
+export const zOutcomeOrigin = z.enum([
+  'person',
+  'automation',
+  'subtask',
+  'evaluation',
+]);
+
+export const zOutcomeStatus = z.enum(['succeeded', 'failed', 'cancelled']);
+
+export const zOutcomeMeasure = z.enum([
+  'successRate',
+  'firstRoundPassRate',
+  'acceptedAsDelivered',
+  'rejectionRate',
+  'mergedRate',
+  'ratedGood',
+]);
+
+/**
+ * A proportion with its 95% interval (Wilson's); `value`, `low` and `high` null when `count` is 0.
+ */
+export const zRate = z.object({
+  hits: z.int().gte(0),
+  count: z.int().gte(0),
+  value: zScore.nullable(),
+  low: zScore.nullable(),
+  high: zScore.nullable(),
+});
+
+export const zOutcomeMeasures = z.object({
+  outcomes: z.int().gte(0),
+  succeeded: z.int().gte(0),
+  failed: z.int().gte(0),
+  cancelled: z.int().gte(0),
+  infrastructureFailures: z.int().gte(0),
+  unchecked: z.int().gte(0),
+  successRate: zRate,
+  firstRoundPassRate: zRate,
+  acceptedAsDelivered: zRate,
+  rejectionRate: zRate,
+  mergedRate: zRate,
+  ratedGood: zRate,
+  meanJudgeScore: z.number().nullable(),
+  meanVerificationRounds: z.number().nullable(),
+  medianDurationSeconds: z.number().nullable(),
+  costedOutcomes: z.int().gte(0),
+  costUsd: z.string().nullable(),
+  costPerSucceededTaskUsd: z.string().nullable(),
+  failuresByReason: z.array(
+    z.object({
+      reason: z.string(),
+      count: z.int().gte(1),
+    }),
+  ),
+});
+
+export const zOutcomeGroup = z.object({
+  key: z.string().nullable(),
+  measures: zOutcomeMeasures,
+});
+
+export const zOutcomeSummaryResponse = z.object({
+  groupBy: zOutcomeGrouping,
+  from: zTimestamp,
+  to: zTimestamp,
+  groups: z.array(zOutcomeGroup),
+});
+
+export const zComparedVersion = z.object({
+  agentVersionId: z.uuid(),
+  firstFinishedAt: zTimestamp,
+  measures: zOutcomeMeasures,
+  evaluation: z
+    .object({
+      evaluationId: z.uuid(),
+      projectId: z.uuid(),
+      suiteId: z.uuid(),
+      suiteVersionId: z.uuid(),
+      summary: zEvaluationSummary,
+    })
+    .nullable(),
+});
+
+export const zAgentVersionRegression = z.object({
+  id: z.uuid(),
+  measure: z.enum(['successRate', 'firstRoundPassRate']),
+  previousAgentVersionId: z.uuid(),
+  version: z.object({
+    hits: z.int().gte(0),
+    count: z.int().gte(0),
+  }),
+  previous: z.object({
+    hits: z.int().gte(0),
+    count: z.int().gte(0),
+  }),
+  detectedAt: z.iso.datetime(),
+});
+
+export const zVersionComparisonResponse = z.object({
+  agentId: z.uuid(),
+  version: zComparedVersion,
+  regressions: z.array(zAgentVersionRegression),
+  against: zComparedVersion.nullable(),
+  sameTemplates: z.boolean(),
+  taskTemplateIds: z.array(z.uuid()),
+  verdicts: z.array(
+    z.object({
+      measure: zOutcomeMeasure,
+      verdict: z.enum(['better', 'worse', 'no_clear_difference', 'too_few']),
+    }),
+  ),
+});
+
+export const zAgentOutcome = z.object({
+  taskId: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  topLevelTaskId: z.uuid(),
+  parentTaskId: z.uuid().nullable(),
+  agentId: z.uuid(),
+  agentVersionId: z.uuid(),
+  taskTemplateId: z.uuid().nullable(),
+  taskTemplateVersion: z.int().nullable(),
+  origin: zOutcomeOrigin,
+  status: zOutcomeStatus,
+  failureReason: z.string().nullable(),
+  cancelledBy: z.string().nullable(),
+  createdAt: zTimestamp,
+  finishedAt: zTimestamp,
+  durationSeconds: z.number().nullable(),
+  executions: z.int().nullable(),
+  verificationRounds: z.int().gte(0),
+  firstRoundPassed: z.boolean().nullable(),
+  agentReviewRounds: z.int().gte(0),
+  agentReviewBlockingFindings: z.int().gte(0),
+  review: z.enum(['none', 'approved', 'approved_after_changes', 'rejected']),
+  changesRequested: z.int().gte(0),
+  delivery: z.enum(['none', 'pull_request_open', 'merged', 'closed_unmerged']),
+  judgeScore: zScore.nullable(),
+  costUsd: z.string().nullable(),
+  feedbackGood: z.int().gte(0),
+  feedbackBad: z.int().gte(0),
+  skills: z.array(
+    z.object({
+      name: z.string(),
+      version: z.string(),
+    }),
+  ),
+  knowledgeUsed: z.int().gte(0),
+  version: z.int().gte(1),
+  updatedAt: zTimestamp,
+});
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -366,6 +646,18 @@ export const zEvaluationPage = zPageMeta.and(
 export const zEvaluationResultPage = zPageMeta.and(
   z.object({
     items: z.array(zEvaluationResultResponse),
+  }),
+);
+
+export const zEvaluationComparisonPage = zPageMeta.and(
+  z.object({
+    items: z.array(zEvaluationComparisonResponse),
+  }),
+);
+
+export const zAgentOutcomePage = zPageMeta.and(
+  z.object({
+    items: z.array(zAgentOutcome),
   }),
 );
 
@@ -428,6 +720,8 @@ export const zVersionId = z.uuid();
 export const zSuiteId = z.uuid();
 
 export const zEvaluationId = z.uuid();
+
+export const zComparisonId = z.uuid();
 
 /**
  * Page size.
@@ -829,3 +1123,117 @@ export const zListEvaluationResultsQuery = z.object({
  * In the suite's order
  */
 export const zListEvaluationResultsResponse = zEvaluationResultPage;
+
+export const zListEvaluationComparisonsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+export const zListEvaluationComparisonsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  suiteId: z.uuid().optional(),
+  agentId: z.uuid().optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListEvaluationComparisonsResponse = zEvaluationComparisonPage;
+
+export const zCreateEvaluationComparisonBody = zEvaluationComparisonRequest;
+
+export const zCreateEvaluationComparisonHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200),
+});
+
+export const zCreateEvaluationComparisonPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * Already started with this `Idempotency-Key`
+ */
+export const zCreateEvaluationComparisonResponse =
+  zEvaluationComparisonResponse;
+
+export const zGetEvaluationComparisonPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  comparisonId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetEvaluationComparisonResponse = zEvaluationComparisonDetail;
+
+export const zCancelEvaluationComparisonPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  comparisonId: z.uuid(),
+});
+
+/**
+ * Cancelled
+ */
+export const zCancelEvaluationComparisonResponse =
+  zEvaluationComparisonResponse;
+
+export const zSummarizeAgentOutcomesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zSummarizeAgentOutcomesQuery = z.object({
+  groupBy: zOutcomeGrouping.optional(),
+  agentId: z.uuid().optional(),
+  agentVersionId: z.uuid().optional(),
+  projectId: z.uuid().optional(),
+  taskTemplateId: z.uuid().optional(),
+  origin: zOutcomeOrigin.optional(),
+  from: zTimestamp.optional(),
+  to: zTimestamp.optional(),
+});
+
+/**
+ * OK
+ */
+export const zSummarizeAgentOutcomesResponse = zOutcomeSummaryResponse;
+
+export const zCompareAgentVersionsPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+});
+
+export const zCompareAgentVersionsQuery = z.object({
+  versionId: z.uuid().optional(),
+  againstVersionId: z.uuid().optional(),
+  sameTemplates: z.boolean().optional().default(true),
+  projectId: z.uuid().optional(),
+});
+
+/**
+ * OK
+ */
+export const zCompareAgentVersionsResponse = zVersionComparisonResponse;
+
+export const zListAgentOutcomesPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+export const zListAgentOutcomesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  agentId: z.uuid().optional(),
+  agentVersionId: z.uuid().optional(),
+  taskTemplateId: z.uuid().optional(),
+  status: zOutcomeStatus.optional(),
+  origin: zOutcomeOrigin.optional(),
+});
+
+/**
+ * The latest finished first
+ */
+export const zListAgentOutcomesResponse = zAgentOutcomePage;

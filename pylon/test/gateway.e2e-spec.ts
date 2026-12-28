@@ -107,6 +107,10 @@ describe('Model calls (e2e)', () => {
     expect(await usage(`?taskTreeId=${other}`)).toMatchObject([
       { modelCalls: 0 },
     ]);
+    // A task's own calls (agent outcomes), not its subtasks'.
+    expect(
+      await usage(`?taskId=${TASK_ID}&taskId=${other}&groupBy=task`),
+    ).toMatchObject([{ group: TASK_ID, modelCalls: 1, costUsd: '0.000096' }]);
   });
 
   it('streams an answer back as it comes, and meters the stream', async () => {

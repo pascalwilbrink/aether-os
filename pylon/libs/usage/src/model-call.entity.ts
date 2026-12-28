@@ -24,6 +24,7 @@ import type { KeySource } from '@pylon/keys';
 @Index('ix_model_calls_project_id_created_at', ['projectId', 'createdAt'])
 @Index('ix_model_calls_agent_id_created_at', ['agentId', 'createdAt'])
 @Index('ix_model_calls_task_tree_id', ['taskTreeId'])
+@Index('ix_model_calls_task_id', ['taskId'])
 @Index('ix_model_calls_session_id', ['sessionId'])
 export class ModelCallEntity {
   @PrimaryColumn({ type: 'uuid' })

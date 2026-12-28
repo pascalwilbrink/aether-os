@@ -89,7 +89,7 @@ The routes Hephaestus serves today, moved unchanged. Iris calls Pylon for them (
 - `GET /v1/models`, plus their management with `platform:manage` (`models.md`, Models).
 - `…/model-keys` for organizations and agents, and `…/ollama/models` (`models.md`, Keys).
 - `…/budget` on organizations, projects and agents, and task trees (below).
-- Usage: `GET /v1/organizations/{organizationId}/usage` (`org:read`), totals by project, agent, task tree or execution, for a period. Iris's budget pages and Hephaestus's execution costs read it.
+- Usage: `GET /v1/organizations/{organizationId}/usage` (`org:read`), totals by project, agent, task tree, task (`taskId`, a task's own calls without its subtasks') or execution, for a period. Iris's budget pages and Hephaestus's execution costs read it, Kriterion its evaluations' (by task tree) and its agent outcomes' (by task).
 
 Agora checks a new agent version's model against the catalogue here instead of in Hephaestus's version check. It calls `GET /v1/models?provider=…&model=…`; Hephaestus still checks the version's tools and skills.
 
@@ -124,7 +124,7 @@ Pylon checks; Hephaestus pauses.
 | `budget.exhausted` | the same, once per window | Iris |
 | `budget.changed` | `budgetId`, `scope`, `scopeId`, `limitUsd` | Hephaestus (checks its paused tasks at once) |
 
-Pylon publishes no per-call events: a task's cost is read with the usage API when it's shown, and Kriterion gets costs from Hephaestus's `task.outcome-recorded`, which reads them from Pylon.
+Pylon publishes no per-call events: a task's cost is read with the usage API when it's shown, and Kriterion reads its agent outcomes' cost from it by task, about a minute after each task finished (`docs/outcomes.md`).
 
 ## Observability
 

@@ -4,6 +4,7 @@ import type {
   EpistemeEvents,
   ErgonEvents,
   InitiumEvents,
+  KriterionEvents,
   HephaestusEvents,
   KairosEvents,
   PylonEvents,
@@ -22,6 +23,7 @@ type Kairos = KairosEvents.KairosEventPayloads;
 type Episteme = EpistemeEvents.EpistemeEventPayloads;
 type Initium = InitiumEvents.InitiumEventPayloads;
 type Archeion = ArcheionEvents.ArcheionEventPayloads;
+type Kriterion = KriterionEvents.KriterionEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -191,6 +193,10 @@ export function planFor(
     case 'initium.plan-application.stopped':
       return planApplicationStopped(
         event as DomainEvent<Initium['plan-application.stopped']>,
+      );
+    case 'kriterion.agent-version.regression-detected':
+      return agentRegression(
+        event as DomainEvent<Kriterion['agent-version.regression-detected']>,
       );
     case 'archeion.catalog-share.offered':
       return catalogShareOffered(
@@ -853,6 +859,45 @@ function organizationDeletionRequested(
     render: () => ({
       title: 'Your organization is being deleted',
       body: `An owner asked for the organization to be deleted. Its work has stopped, and everything it holds will be deleted ${when}. Until then any owner can keep it, in the organization's Settings.`,
+    }),
+  };
+}
+
+const REGRESSED_AT: Record<string, string> = {
+  successRate: 'succeeds less often',
+  firstRoundPassRate: 'passes its checks first time less often',
+};
+
+const percentOf = ({ hits, count }: { hits: number; count: number }) =>
+  `${count ? Math.round((hits / count) * 100) : 0}% (n = ${count})`;
+
+/**
+ * An agent's latest version does clearly worse on real tasks than the one
+ * before it (Kriterion's `agent-version.regression-detected`,
+ * docs/outcomes.md): the organization's owners and admins
+ * (`org:insights:read`), once per version and measure, emailed, linked to
+ * the agent's Outcomes page. Going back to the earlier version stays a
+ * person's decision. Numbers only: Kerykes knows no agent's name.
+ */
+function agentRegression(
+  event: DomainEvent<Kriterion['agent-version.regression-detected']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { agentId, agentVersionId, measure, version, previous } = event.payload;
+  return {
+    type: 'agent_regression',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'org:insights:read' },
+    link: `/orgs/${organizationId}/agents/${agentId}/outcomes`,
+    groupKey: `agent-regression:${agentVersionId}:${measure}`,
+    email: true,
+    render: () => ({
+      title: "An agent's new version is doing worse",
+      body: `An agent's latest version ${REGRESSED_AT[measure] ?? 'does worse'} on real tasks than the version before it: ${percentOf(version)} against ${percentOf(previous)}, a difference beyond chance. Look at its outcomes; publishing the earlier version again is up to you.`,
     }),
   };
 }

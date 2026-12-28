@@ -43,6 +43,7 @@ describe("SIDEBAR", () => {
       "/councils",
       "/capabilities",
       "/evaluations",
+      "/agent-quality",
       "/knowledge",
       "/vocabulary",
       "/taxonomy",

@@ -10,6 +10,9 @@ process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 // Tests run the relay themselves (OutboxRelay.relayBatch).
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 process.env.EVALUATION_COST_INTERVAL_MS = '0';
+process.env.OUTCOME_PRUNE_INTERVAL_MS = '0';
+process.env.REGRESSION_CHECK_INTERVAL_MS = '0';
+process.env.OUTCOME_COST_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 // Polis is a fake in every test app (test/fake-polis.ts); these only satisfy
 // the configuration, as is Pylon (judges are a FakeJudge, test/fake-judge.ts).

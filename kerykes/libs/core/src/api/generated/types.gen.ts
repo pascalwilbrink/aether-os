@@ -39,7 +39,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * `person-account.deleted`: delete the person or keep it); and for its
  * owners, `organization_deletion_requested` (an owner asked for the
  * organization to be deleted, Polis's
- * `organization.deletion-requested`: when, and how to keep it).
+ * `organization.deletion-requested`: when, and how to keep it); and
+ * for its owners and admins, `agent_regression` (an agent's latest
+ * version does clearly worse on real tasks than the one before it,
+ * Kriterion's `agent-version.regression-detected`).
  *
  */
 export type NotificationType =
@@ -61,7 +64,8 @@ export type NotificationType =
   | 'plan_application_stopped'
   | 'catalog_share_offered'
   | 'person_account_deleted'
-  | 'organization_deletion_requested';
+  | 'organization_deletion_requested'
+  | 'agent_regression';
 
 export type NotificationResponse = {
   id: string;

@@ -61,6 +61,8 @@ const ORGANIZATION_PERMISSIONS = {
   'org:knowledge:govern': ['owner', 'admin'],
   // The organization's audit log in Mnemon (docs/audit.md): reading it.
   'org:audit:read': ['owner', 'admin'],
+  // Agent outcomes across the organization in Kriterion (docs/outcomes.md).
+  'org:insights:read': ['owner', 'admin'],
   // Templates and starter kits in Archeion (docs/archeion.md): every member
   // reads the catalog, members write drafts, owners and admins publish.
   'org:template:read': ['owner', 'admin', 'member', 'viewer'],
@@ -262,6 +264,8 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
   'org:knowledge:govern':
     'Manage governed knowledge’s stewards, scopes and metadata.',
   'org:audit:read': 'Read the organization’s audit log.',
+  'org:insights:read':
+    'Read how the organization’s agents are doing across its projects.',
   'org:template:read': 'Read the organization’s templates and starter kits.',
   'org:template:write':
     'Create templates and starter kits and write their draft versions.',

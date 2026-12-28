@@ -12,6 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `stored-value.ts`: `useStoredValue` / `storeValue`, a value remembered in the browser (`localStorage`) as React state that follows other tabs, through `useSyncExternalStore`.
 - `form.tsx`: the form styles (`inputClass`, `buttonClass`, `secondaryButtonClass`) and `FormError`.
 - `icons.tsx`: the line icons (24×24, stroked with the current colour), no icon library.
+- `charts.tsx`: small charts as plain SVG, no chart library: `TrendChart` (rates per period on one 0–100% axis, at most two series in the first two categorical colours (blue `#257de0`, orange `#f47230`; their dark-mode steps), a legend and names at the line ends, shaded periods with few data, labelled markers, a native tooltip on every point with a hit target larger than the mark, and a table view) and `Sparkline` (a trend in a row: gray, its latest point blue); `plotPoints` and `linePath` tested in `charts.test.ts`.
 
 Iris's own components (task briefs, plan cards, editors, status badges for its statuses, the public shell) stay in Iris: what knows about a service's data or an app's pages doesn't belong here.
 

@@ -250,7 +250,7 @@ export interface paths {
         };
         /**
          * @description What model calls cost and used, in total or per group, filtered by
-         *     project, agent, task tree, session, executions and time. Calls a provider
+         *     project, agent, task tree, task, session, executions and time. Calls a provider
          *     didn't report tokens for count as 0 tokens; unpriced calls as no cost.
          */
         get: operations["getUsage"];
@@ -829,7 +829,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        UsageGroup: "project" | "agent" | "task_tree" | "execution" | "session" | "model";
+        UsageGroup: "project" | "agent" | "task_tree" | "task" | "execution" | "session" | "model";
         UsageTotals: {
             modelCalls: number;
             /** @description Every input token, cache reads and writes included. */
@@ -841,7 +841,7 @@ export interface components {
             costUsd: components["schemas"]["Usd"] | null;
         };
         UsageItem: components["schemas"]["UsageTotals"] & {
-            /** @description The group's key: a project, agent, task tree, execution or session ID, or `provider/model`; null without `groupBy`. */
+            /** @description The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`. */
             group: string | null;
         };
         UsageResponse: {
@@ -1381,6 +1381,8 @@ export interface operations {
                 agentId?: string;
                 /** @description Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion). */
                 taskTreeId?: string[];
+                /** @description Up to 100, repeated (`?taskId=…&taskId=…`); a task's own calls, without its subtasks' (Kriterion's agent outcomes). */
+                taskId?: string[];
                 /** @description A session's calls (Hephaestus's sessions, `../docs/interaction.md`). */
                 sessionId?: string;
                 /** @description Up to 100, repeated (`?executionId=…&executionId=…`). */

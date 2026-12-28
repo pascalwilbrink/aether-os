@@ -70,6 +70,11 @@ export const INITIUM_SUBSCRIPTIONS = ['plan-application.stopped'] as const;
 /** Archeion's events that need people: a template or starter kit offered by another organization (docs/archeion.md, Sharing between organizations). */
 export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
 
+/** Kriterion's events that need people: an agent version doing clearly worse than the one before (docs/outcomes.md). */
+export const KRITERION_SUBSCRIPTIONS = [
+  'agent-version.regression-detected',
+] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -86,7 +91,7 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
       ],
     }),
     // Consumes Polis's, Hephaestus's, Pylon's, Ergon's, Kairos's and
-    // Episteme's, Initium's and Archeion's events (kerykes.<producer>-events: inbox, retries,
+    // Episteme's, Initium's, Archeion's and Kriterion's events (kerykes.<producer>-events: inbox, retries,
     // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
@@ -106,6 +111,7 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
         episteme: EPISTEME_SUBSCRIPTIONS,
         initium: INITIUM_SUBSCRIPTIONS,
         archeion: ARCHEION_SUBSCRIPTIONS,
+        kriterion: KRITERION_SUBSCRIPTIONS,
         // Erased accounts: their notifications and preferences go.
         pistis: ['user.deleted'],
       },

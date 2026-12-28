@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -64,6 +64,7 @@ channels:
       taskFeedbackWithdrawn:
         { $ref: "#/components/messages/taskFeedbackWithdrawn" }
       taskOutcomeRecorded: { $ref: "#/components/messages/taskOutcomeRecorded" }
+      taskOutcomeAnnounced: { $ref: "#/components/messages/taskOutcomeAnnounced" }
       sessionStarted: { $ref: "#/components/messages/sessionStarted" }
       sessionEnded: { $ref: "#/components/messages/sessionEnded" }
       deliberationRoundConcluded:
@@ -113,6 +114,7 @@ operations:
       - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackRecorded"
       - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackWithdrawn"
       - $ref: "#/channels/hephaestusEvents/messages/taskOutcomeRecorded"
+      - $ref: "#/channels/hephaestusEvents/messages/taskOutcomeAnnounced"
       - $ref: "#/channels/hephaestusEvents/messages/sessionStarted"
       - $ref: "#/channels/hephaestusEvents/messages/sessionEnded"
       - $ref: "#/channels/hephaestusEvents/messages/deliberationRoundConcluded"
@@ -312,6 +314,16 @@ components:
             properties:
               eventType: { const: task.feedback-withdrawn }
               payload: { $ref: "#/components/schemas/TaskFeedbackWithdrawn" }
+    taskOutcomeAnnounced:
+      name: task.outcome-announced
+      summary: "A finished task's whole outcome as Hephaestus knows it now (docs/outcomes.md, the backfill): one per finished task when a platform operator asks (`POST /v1/task-outcomes/announce`), for Kriterion to count tasks that finished before it followed Hephaestus's events. On the task's aggregate at its current version (the task doesn't change). Everything the outcome is folded from up to `occurredAt`: Kriterion takes it whole and leaves out the events about the task from before it. IDs and numbers only."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: task.outcome-announced }
+              payload: { $ref: "#/components/schemas/TaskOutcomeAnnounced" }
     taskOutcomeRecorded:
       name: task.outcome-recorded
       summary: What only Hephaestus knows about a task that reached a final state (docs/outcomes.md), for Kriterion's outcomes; published right after `task.succeeded`, `task.failed` or `task.cancelled`, in the same transaction; its own aggregate (a new UUID, version 1; a retried task that ends again sends another, the latest by `occurredAt` counting). IDs and numbers only.
@@ -709,6 +721,129 @@ components:
           description: The rating withdrawn.
           type: string
           enum: [good, bad]
+    TaskOutcomeAnnounced:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          taskId,
+          topLevelTaskId,
+          parentTaskId,
+          agentId,
+          agentVersionId,
+          taskTemplateId,
+          taskTemplateVersion,
+          requestedBy,
+          createdAt,
+          status,
+          failureReason,
+          finishedAt,
+          verification,
+          agentReviews,
+          decisions,
+          pullRequest,
+          feedback,
+          executions,
+          pausedSeconds,
+          reviewWaitSeconds,
+          skills,
+          knowledge,
+        ]
+      properties:
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
+        parentTaskId:
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        taskTemplateId:
+          oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }]
+        taskTemplateVersion: { type: [integer, "null"], minimum: 1 }
+        requestedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [succeeded, failed, cancelled]
+        failureReason:
+          oneOf: [{ $ref: "#/components/schemas/TaskFailureReason" }, { type: "null" }]
+        finishedAt:
+          type: string
+          format: date-time
+          description: When it reached its final status (its latest end, for a retried task).
+        verification:
+          type: object
+          additionalProperties: false
+          required: [rounds, firstRoundPassed, checked]
+          properties:
+            rounds: { type: integer, minimum: 0, description: Every verification round of every execution. }
+            firstRoundPassed:
+              type: [boolean, "null"]
+              description: Whether the earliest round passed (no check failed); null without a round.
+            checked: { type: boolean, description: Whether any round checked anything. }
+        agentReviews:
+          type: object
+          additionalProperties: false
+          required: [rounds, blocking]
+          properties:
+            rounds: { type: integer, minimum: 0, description: "The reviewing agent's reviews, `not_reviewed` left out." }
+            blocking: { type: integer, minimum: 0, description: Their blocking findings. }
+        decisions:
+          type: object
+          additionalProperties: false
+          required: [approvals, rejections, changesRequested]
+          description: People's decisions on the task's drafts.
+          properties:
+            approvals: { type: integer, minimum: 0 }
+            rejections: { type: integer, minimum: 0 }
+            changesRequested: { type: integer, minimum: 0 }
+        pullRequest:
+          description: The latest state of the task's latest opened pull request; null without one.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [state, changedAt]
+              properties:
+                state: { type: string, enum: [open, merged, closed] }
+                changedAt: { type: string, format: date-time }
+        feedback:
+          type: object
+          additionalProperties: false
+          required: [good, bad]
+          description: People's ratings now (one per person).
+          properties:
+            good: { type: integer, minimum: 0 }
+            bad: { type: integer, minimum: 0 }
+        executions: { type: integer, minimum: 0 }
+        pausedSeconds: { type: integer, minimum: 0 }
+        reviewWaitSeconds: { type: integer, minimum: 0 }
+        skills:
+          type: array
+          description: The pinned skill versions the agent read (Mastra's `skill` and `skill_read` tools), each once.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, version]
+            properties:
+              name:
+                type: string
+                description: The skill's name, as the agent version pins it.
+              version:
+                type: string
+                description: The pinned version (semver).
+        knowledge:
+          type: array
+          description: The knowledge the agent used (the task page's knowledge used, each item once, at its latest version), and what was pinned on the task (`use` `pinned`).
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, refId, version, use]
+            properties:
+              source: { type: string, enum: [seshat, episteme] }
+              refId: { $ref: "#/components/schemas/Uuid" }
+              version: { type: [integer, "null"], minimum: 1 }
+              use: { type: string, enum: [pinned, found, read] }
     TaskOutcomeRecorded:
       type: object
       additionalProperties: false

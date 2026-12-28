@@ -344,7 +344,13 @@ export type BudgetCheckResponse = {
 };
 
 export type UsageGroup =
-  'project' | 'agent' | 'task_tree' | 'execution' | 'session' | 'model';
+  | 'project'
+  | 'agent'
+  | 'task_tree'
+  | 'task'
+  | 'execution'
+  | 'session'
+  | 'model';
 
 export type UsageTotals = {
   modelCalls: number;
@@ -363,7 +369,7 @@ export type UsageTotals = {
 
 export type UsageItem = UsageTotals & {
   /**
-   * The group's key: a project, agent, task tree, execution or session ID, or `provider/model`; null without `groupBy`.
+   * The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`.
    */
   group: string | null;
 };
@@ -1287,6 +1293,10 @@ export type GetUsageData = {
      * Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion).
      */
     taskTreeId?: Array<string>;
+    /**
+     * Up to 100, repeated (`?taskId=…&taskId=…`); a task's own calls, without its subtasks' (Kriterion's agent outcomes).
+     */
+    taskId?: Array<string>;
     /**
      * A session's calls (Hephaestus's sessions, `../docs/interaction.md`).
      */

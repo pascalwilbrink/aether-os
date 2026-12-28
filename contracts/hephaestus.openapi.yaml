@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.44.0
+  version: 0.45.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -45,6 +45,34 @@ tags:
   - name: routines
 
 paths:
+  /v1/task-outcomes/announce:
+    post:
+      tags: [tasks]
+      operationId: announceTaskOutcomes
+      x-permission: "`platform:manage` (platform operators)"
+      description: |
+        Publishes `task.outcome-announced` for every finished task
+        (succeeded, failed or cancelled), oldest first, or only an
+        organization's (`organizationId`): each task's whole outcome as
+        Hephaestus knows it now. The backfill for Kriterion's agent outcomes
+        (docs/outcomes.md), which counts tasks that finished before it
+        followed Hephaestus's events; the tasks don't change. Kriterion
+        takes each whole, so running it again is harmless.
+      parameters:
+        - name: organizationId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "200":
+          description: The events are in the outbox
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskOutcomeAnnouncementResponse" }
+
   /v1/organizations/{organizationId}/agent-version-checks:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1904,6 +1932,15 @@ components:
       required: [token]
       properties:
         token: { type: string, minLength: 8, maxLength: 1000 }
+    TaskOutcomeAnnouncementResponse:
+      type: object
+      additionalProperties: false
+      required: [announced]
+      properties:
+        announced:
+          type: integer
+          minimum: 0
+          description: How many finished tasks were announced.
     RoutineCredentialResponse:
       type: object
       required: [routineId, configured, hint, updatedAt]

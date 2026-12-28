@@ -15,6 +15,7 @@ export type SidebarIconName =
   | "council"
   | "puzzle"
   | "flask"
+  | "target"
   | "rocket"
   | "book"
   | "tag"
@@ -66,6 +67,8 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Councils", icon: "council", path: "/councils" },
       { label: "Capabilities", icon: "puzzle", path: "/capabilities" },
       { label: "Evaluations", icon: "flask", path: "/evaluations" },
+      // Kriterion's outcomes: whether each agent's versions are getting better.
+      { label: "Agent quality", icon: "target", path: "/agent-quality" },
       { label: "Deployments", icon: "rocket" },
     ],
   },

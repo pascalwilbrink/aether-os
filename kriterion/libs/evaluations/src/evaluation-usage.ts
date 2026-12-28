@@ -18,4 +18,13 @@ export abstract class EvaluationUsage {
     organizationId: string,
     taskIds: readonly string[],
   ): Promise<Map<string, TaskUsage>>;
+
+  /**
+   * Each task's own calls, without its subtasks' (agent outcomes); a task
+   * without calls is left out.
+   */
+  abstract ownByTask(
+    organizationId: string,
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskUsage>>;
 }

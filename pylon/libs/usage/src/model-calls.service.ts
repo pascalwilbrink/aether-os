@@ -33,6 +33,7 @@ export interface UsageFilters {
   projectId?: string;
   agentId?: string;
   taskTreeIds?: string[];
+  taskIds?: string[];
   executionIds?: string[];
   sessionId?: string;
   from?: Date;
@@ -45,6 +46,7 @@ const GROUPS: Record<ApiTypes.UsageGroup, string> = {
   project: 'call.project_id::text',
   agent: 'call.agent_id::text',
   task_tree: 'call.task_tree_id::text',
+  task: 'call.task_id::text',
   execution: 'call.execution_id::text',
   session: 'call.session_id::text',
   model: `call.provider || '/' || call.model`,
@@ -139,6 +141,11 @@ export class ModelCallsService {
     if (filters.taskTreeIds?.length) {
       query.andWhere('call.taskTreeId IN (:...taskTreeIds)', {
         taskTreeIds: filters.taskTreeIds,
+      });
+    }
+    if (filters.taskIds?.length) {
+      query.andWhere('call.taskId IN (:...taskIds)', {
+        taskIds: filters.taskIds,
       });
     }
     if (filters.sessionId) {

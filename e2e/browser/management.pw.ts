@@ -35,6 +35,8 @@ let page: Page;
 let organizationId = '';
 /** The onboarding's project's ID, from Iris's address once it's opened. */
 let projectId = '';
+/** The council's chair, an agent made through Agora's API. */
+let chairId = '';
 
 test.beforeAll(async ({ browser }) => {
   const operator = await clientToken(
@@ -255,6 +257,7 @@ test('puts together a council of two agents and archives it (Councils)', async (
     await call('POST', `${agents}/${agent.id}/versions/${version.id}/publish`, {
       token,
     });
+    if (name.startsWith('Chair')) chairId = agent.id;
   }
 
   await page.goto(atlas('/councils'));
@@ -294,6 +297,18 @@ test('puts together a council of two agents and archives it (Councils)', async (
   await expect(
     page.getByText('Archived', { exact: true }).first(),
   ).toBeVisible();
+});
+
+test('lists the agents without finished tasks yet (Agent quality)', async () => {
+  await page.goto(atlas('/agent-quality'));
+  await expect(
+    page.getByRole('heading', { name: 'Agent quality' }),
+  ).toBeVisible();
+  const chair = page.getByRole('row').filter({ hasText: `Chair ${run}` });
+  await expect(chair).toContainText('No finished tasks');
+  await expect(
+    chair.getByRole('link', { name: `Chair ${run}` }),
+  ).toHaveAttribute('href', iris(`/agents/${chairId}/outcomes`));
 });
 
 test('turns the verified email requirement off and on (Settings)', async () => {
@@ -453,6 +468,26 @@ test('writes a workflow step by step and publishes it (Workflows)', async () => 
   await expect(page.getByLabel('Definition (JSON)')).toHaveValue(
     /"type": "wait"/,
   );
+});
+
+test("opens an agent's outcomes from its page (Outcomes)", async () => {
+  await page.goto(iris(`/agents/${chairId}`));
+  await page.getByRole('link', { name: 'Outcomes' }).click();
+  await expect(page).toHaveURL(iris(`/agents/${chairId}/outcomes`));
+  await expect(page.getByRole('heading', { name: 'Outcomes' })).toBeVisible();
+  // The owner sees the whole organization's: nothing has finished yet.
+  await expect(
+    page.getByText('No version has finished tasks yet.'),
+  ).toBeVisible();
+  // Exact: the sidebar and the copilot have their own "project" controls.
+  await page
+    .getByLabel('Project', { exact: true })
+    .selectOption({ label: project.name });
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await expect(page).toHaveURL(
+    iris(`/agents/${chairId}/outcomes?projectId=${projectId}`),
+  );
+  await expect(page.getByText('No finished tasks yet.')).toBeVisible();
 });
 
 test('sends the pages Atlas owns to Atlas', async () => {

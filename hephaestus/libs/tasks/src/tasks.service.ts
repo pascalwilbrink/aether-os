@@ -70,6 +70,28 @@ export const MAX_PLAN_REVISIONS = 2;
 /** How often a reviewing agent may send work back, unless the task says. */
 const DEFAULT_AGENT_REVIEW_ROUNDS = 2;
 
+/** A finished task, as its outcome needs it (`finishedForOutcomes`). */
+export interface FinishedTaskFacts {
+  taskId: string;
+  organizationId: string;
+  projectId: string;
+  topLevelTaskId: string;
+  parentTaskId: string | null;
+  agentId: string;
+  agentVersionId: string;
+  taskTemplateId: string | null;
+  taskTemplateVersion: number | null;
+  requestedBy: string;
+  createdAt: Date;
+  status: 'succeeded' | 'failed' | 'cancelled';
+  failureReason: TaskFailureReason | null;
+  finishedAt: Date;
+  pausedSeconds: number;
+  reviewWaitSeconds: number;
+  pinned: { itemId: string; version: number }[];
+  version: number;
+}
+
 /**
  * Tasks and subtasks (docs/tasks.md): created with an idempotency key, the
  * agent version pinned, `dependsOn` within one tree; their lifecycle is
@@ -895,6 +917,50 @@ export class TasksService {
       reviewWaitSeconds: task.reviewWaitSeconds,
       pinned: task.context.map(({ itemId, version }) => ({ itemId, version })),
     };
+  }
+
+  /**
+   * Finished tasks after `after` (by ID), for the outcomes' backfill
+   * (docs/outcomes.md): what each outcome needs from the task. No caller,
+   * no access check (a platform operator's route).
+   */
+  async finishedForOutcomes(
+    after: string | null,
+    limit: number,
+    organizationId?: string,
+  ): Promise<FinishedTaskFacts[]> {
+    const query = this.tasks
+      .createQueryBuilder('task')
+      .where("task.status IN ('succeeded', 'failed', 'cancelled')")
+      .orderBy('task.id', 'ASC')
+      .take(limit);
+    if (after) query.andWhere('task.id > :after', { after });
+    if (organizationId) {
+      query.andWhere('task.organization_id = :organizationId', {
+        organizationId,
+      });
+    }
+    const entities = await query.getMany();
+    return entities.map((task) => ({
+      taskId: task.id,
+      organizationId: task.organizationId,
+      projectId: task.projectId,
+      topLevelTaskId: task.topLevelTaskId,
+      parentTaskId: task.parentTaskId,
+      agentId: task.agentId,
+      agentVersionId: task.agentVersionId,
+      taskTemplateId: task.taskTemplateId,
+      taskTemplateVersion: task.taskTemplateVersion,
+      requestedBy: task.requestedBy,
+      createdAt: task.createdAt,
+      status: task.status as 'succeeded' | 'failed' | 'cancelled',
+      failureReason: task.failureReason,
+      finishedAt: task.finishedAt ?? task.statusSince,
+      pausedSeconds: task.pausedSeconds,
+      reviewWaitSeconds: task.reviewWaitSeconds,
+      pinned: task.context.map(({ itemId, version }) => ({ itemId, version })),
+      version: task.version,
+    }));
   }
 
   /** A task's status, for the runner (no tenancy check); null if unknown. */

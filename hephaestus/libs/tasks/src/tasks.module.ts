@@ -89,6 +89,7 @@ import { TaskFeedbackService } from './feedback/task-feedback.service.js';
     TaskContextSource,
     EvaluatorPins,
     ScaffoldPins,
+    TaskFeedbackService,
   ],
 })
 export class TasksModule {}

@@ -29,7 +29,7 @@ Why not one memory system: the lifecycles differ (skills are versioned releases,
 | 1 | Project knowledge, document ingestion, retrieval | Agents share persistent project context | `knowledge.md` |
 | 2 | Execution history and feedback capture | The factory collects learning signals | below |
 | 3 | Skill registry and manual skill creation | Agents use reusable skills | `skills.md` (largely built, in Hephaestus; moves to Agora) |
-| 4 | Automated extraction, evaluation and publishing | The factory improves through experience | `skills.md`, `knowledge.md` |
+| 4 | Automated extraction, evaluation and publishing | The factory improves through experience | `skill-evolution.md` (design), `knowledge.md` |
 
 The first milestone is deliberately simple: **create a project, upload documents, add facts and decisions, and make them searchable by every authorized agent.** Learning comes after that.
 

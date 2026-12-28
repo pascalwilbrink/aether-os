@@ -5,6 +5,10 @@ export type EvaluatorVersionRequest = Schemas["EvaluatorVersionRequest"];
 export type SuiteVersionRequest = Schemas["SuiteVersionRequest"];
 export type SuiteCase = Schemas["SuiteCase"];
 export type EvaluationRequest = Schemas["EvaluationRequest"];
+export type ComparisonRequest = Schemas["EvaluationComparisonRequest"];
+export type ComparisonVerdict = Schemas["ComparisonVerdict"];
+export type PairedRate = Schemas["PairedRate"];
+export type PairedMean = Schemas["PairedMean"];
 export type EvaluationStatus = Schemas["EvaluationStatus"];
 export type EvaluationResultStatus = Schemas["EvaluationResultStatus"];
 type EvaluatorVersion = Schemas["EvaluatorVersionResponse"];
@@ -208,6 +212,110 @@ export function evaluationFromForm(
     request.maxCostUsd = maxCost;
   }
   return { request };
+}
+
+/**
+ * A comparison from its form: an evaluation's fields with two agent
+ * versions (`baselineVersion`, `candidateVersion`, each `agentId@versionId`)
+ * of one agent.
+ */
+export function comparisonFromForm(
+  fields: Fields,
+): { request: ComparisonRequest } | { error: string } {
+  const [baselineAgentId, baselineAgentVersionId] = value(
+    fields,
+    "baselineVersion",
+  ).split("@");
+  const [candidateAgentId, candidateAgentVersionId] = value(
+    fields,
+    "candidateVersion",
+  ).split("@");
+  if (!baselineAgentId || !baselineAgentVersionId)
+    return { error: "Choose the version to compare against." };
+  if (!candidateAgentId || !candidateAgentVersionId)
+    return { error: "Choose the version to judge." };
+  if (baselineAgentId !== candidateAgentId)
+    return { error: "Compare two versions of the same agent." };
+  if (baselineAgentVersionId === candidateAgentVersionId)
+    return { error: "Choose two different versions." };
+  const parsed = evaluationFromForm({
+    ...fields,
+    agentVersion: `${baselineAgentId}@${baselineAgentVersionId}`,
+  });
+  if ("error" in parsed) return parsed;
+  const { suiteId, suiteVersion, agentId, serviceAccountId } = parsed.request;
+  const { repetitions, maxCostUsd } = parsed.request;
+  return {
+    request: {
+      suiteId,
+      ...(suiteVersion ? { suiteVersion } : {}),
+      agentId,
+      baselineAgentVersionId,
+      candidateAgentVersionId,
+      serviceAccountId,
+      repetitions,
+      ...(maxCostUsd ? { maxCostUsd } : {}),
+    },
+  };
+}
+
+const MEASURES = {
+  passRate: {
+    better: "passes more often than",
+    worse: "passes less often than",
+    same: "how often they pass",
+  },
+  firstRoundPassRate: {
+    better: "passes on the first round more often than",
+    worse: "passes on the first round less often than",
+    same: "how often they pass on the first round",
+  },
+  meanJudgeScore: {
+    better: "is scored higher by the judges than",
+    worse: "is scored lower by the judges than",
+    same: "the judges' scores",
+  },
+  meanRounds: {
+    better: "needs fewer rounds than",
+    worse: "needs more rounds than",
+    same: "how many rounds they need",
+  },
+} as const;
+
+export type ComparedMeasure = keyof typeof MEASURES;
+
+/** A verdict on its own, for a list: the candidate against the baseline. */
+export const verdictLabel = (verdict: ComparisonVerdict) =>
+  ({
+    better: "passes more often",
+    worse: "passes less often",
+    no_clear_difference: "no clear difference",
+    too_few: "too few cases to tell",
+  })[verdict];
+
+/**
+ * A measure's verdict in words, the candidate against the baseline:
+ * "Version 8 passes more often than version 7: 100% against 50% (6 cases)."
+ */
+export function comparisonSentence(
+  measure: ComparedMeasure,
+  paired: PairedRate | PairedMean,
+  candidate: string,
+  baseline: string,
+): string {
+  const words = MEASURES[measure];
+  const show = (n: number | null) =>
+    n === null ? "–" : measure === "meanRounds" ? n.toFixed(1) : percent(n);
+  const figures = `${show(paired.candidate)} against ${show(paired.baseline)} (${paired.cases} ${paired.cases === 1 ? "case" : "cases"})`;
+  switch (paired.verdict) {
+    case "better":
+    case "worse":
+      return `${candidate} ${words[paired.verdict]} ${baseline}: ${figures}.`;
+    case "no_clear_difference":
+      return `No clear difference in ${words.same}: ${figures}.`;
+    default:
+      return `Too few cases to tell ${words.same}: ${figures}; it takes at least 6.`;
+  }
 }
 
 const EVALUATION_STATUS: Record<

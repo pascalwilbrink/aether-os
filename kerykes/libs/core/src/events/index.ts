@@ -24,3 +24,5 @@ export type * as ArcheionEvents from './generated/archeion-events.gen.js';
 
 /** Pistis's events: erased accounts (../contracts/pistis.asyncapi.yaml). */
 export type * as PistisEvents from './generated/pistis-events.gen.js';
+/** Kriterion's events: an agent version doing clearly worse than the one before (../contracts/kriterion.asyncapi.yaml). */
+export type * as KriterionEvents from './generated/kriterion-events.gen.js';

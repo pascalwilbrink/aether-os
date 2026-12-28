@@ -13,6 +13,9 @@ import type {
   AcquireWorkspaceData,
   AcquireWorkspaceErrors,
   AcquireWorkspaceResponses,
+  AnnounceTaskOutcomesData,
+  AnnounceTaskOutcomesErrors,
+  AnnounceTaskOutcomesResponses,
   ApproveArtifactData,
   ApproveArtifactErrors,
   ApproveArtifactResponses,
@@ -213,6 +216,33 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Publishes `task.outcome-announced` for every finished task
+ * (succeeded, failed or cancelled), oldest first, or only an
+ * organization's (`organizationId`): each task's whole outcome as
+ * Hephaestus knows it now. The backfill for Kriterion's agent outcomes
+ * (docs/outcomes.md), which counts tasks that finished before it
+ * followed Hephaestus's events; the tasks don't change. Kriterion
+ * takes each whole, so running it again is harmless.
+ *
+ */
+export const announceTaskOutcomes = <ThrowOnError extends boolean = false>(
+  options?: Options<AnnounceTaskOutcomesData, ThrowOnError>,
+): RequestResult<
+  AnnounceTaskOutcomesResponses,
+  AnnounceTaskOutcomesErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    AnnounceTaskOutcomesResponses,
+    AnnounceTaskOutcomesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/task-outcomes/announce',
+    ...options,
+  });
 
 /**
  * Whether an agent version's tools are choosable in the organization,

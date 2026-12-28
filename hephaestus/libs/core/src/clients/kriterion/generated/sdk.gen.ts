@@ -15,9 +15,18 @@ import type {
   ArchiveSuiteData,
   ArchiveSuiteErrors,
   ArchiveSuiteResponses,
+  CancelEvaluationComparisonData,
+  CancelEvaluationComparisonErrors,
+  CancelEvaluationComparisonResponses,
   CancelEvaluationData,
   CancelEvaluationErrors,
   CancelEvaluationResponses,
+  CompareAgentVersionsData,
+  CompareAgentVersionsErrors,
+  CompareAgentVersionsResponses,
+  CreateEvaluationComparisonData,
+  CreateEvaluationComparisonErrors,
+  CreateEvaluationComparisonResponses,
   CreateEvaluationData,
   CreateEvaluationErrors,
   CreateEvaluationResponses,
@@ -39,6 +48,9 @@ import type {
   DeprecateEvaluatorVersionData,
   DeprecateEvaluatorVersionErrors,
   DeprecateEvaluatorVersionResponses,
+  GetEvaluationComparisonData,
+  GetEvaluationComparisonErrors,
+  GetEvaluationComparisonResponses,
   GetEvaluationData,
   GetEvaluationErrors,
   GetEvaluationResponses,
@@ -60,6 +72,12 @@ import type {
   GetSuiteVersionData,
   GetSuiteVersionErrors,
   GetSuiteVersionResponses,
+  ListAgentOutcomesData,
+  ListAgentOutcomesErrors,
+  ListAgentOutcomesResponses,
+  ListEvaluationComparisonsData,
+  ListEvaluationComparisonsErrors,
+  ListEvaluationComparisonsResponses,
   ListEvaluationResultsData,
   ListEvaluationResultsErrors,
   ListEvaluationResultsResponses,
@@ -81,6 +99,9 @@ import type {
   PublishEvaluatorVersionData,
   PublishEvaluatorVersionErrors,
   PublishEvaluatorVersionResponses,
+  SummarizeAgentOutcomesData,
+  SummarizeAgentOutcomesErrors,
+  SummarizeAgentOutcomesResponses,
   UpdateEvaluatorData,
   UpdateEvaluatorErrors,
   UpdateEvaluatorResponses,
@@ -691,5 +712,190 @@ export const listEvaluationResults = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results',
+    ...options,
+  });
+
+/**
+ * The project's comparisons, newest first.
+ */
+export const listEvaluationComparisons = <ThrowOnError extends boolean = false>(
+  options: Options<ListEvaluationComparisonsData, ThrowOnError>,
+): RequestResult<
+  ListEvaluationComparisonsResponses,
+  ListEvaluationComparisonsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListEvaluationComparisonsResponses,
+    ListEvaluationComparisonsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons',
+    ...options,
+  });
+
+/**
+ * Runs a version of an active suite against two versions of one agent
+ * at once (`../docs/skill-evolution.md`, A paired comparison): two
+ * evaluations with the same repetitions, their tasks sent case by
+ * case, the baseline's and the candidate's side by side, so both meet
+ * the same models, tool servers and time of day. Each evaluation is
+ * an ordinary one (`comparisonId` set), at most 100 tasks
+ * (`EVALUATION_TOO_LARGE`); `maxCostUsd` caps the comparison, half
+ * for each. When both complete, Kriterion judges the candidate per
+ * case against the baseline (`verdicts`) and publishes
+ * `evaluation-comparison.completed`. Cancelling either evaluation, or
+ * one reaching its cost limit, cancels the comparison and the other.
+ *
+ * Idempotent per `Idempotency-Key`: a repeated key in the organization
+ * returns the comparison it started (`200`).
+ *
+ */
+export const createEvaluationComparison = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CreateEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  CreateEvaluationComparisonResponses,
+  CreateEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateEvaluationComparisonResponses,
+    CreateEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The comparison with its cases side by side, as far as they've run
+ * (at most 100 per side, so not paginated). `verdicts` are null until
+ * both evaluations complete.
+ *
+ */
+export const getEvaluationComparison = <ThrowOnError extends boolean = false>(
+  options: Options<GetEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  GetEvaluationComparisonResponses,
+  GetEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetEvaluationComparisonResponses,
+    GetEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}',
+    ...options,
+  });
+
+/**
+ * Cancels a running comparison and both its evaluations (as
+ * cancelling an evaluation does). Idempotent for a cancelled one; a
+ * completed one can't be cancelled (`COMPARISON_COMPLETED`).
+ *
+ */
+export const cancelEvaluationComparison = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CancelEvaluationComparisonData, ThrowOnError>,
+): RequestResult<
+  CancelEvaluationComparisonResponses,
+  CancelEvaluationComparisonErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelEvaluationComparisonResponses,
+    CancelEvaluationComparisonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel',
+    ...options,
+  });
+
+/**
+ * The measures of the outcomes that match, in groups (`groupBy`;
+ * `none`, one group). Weeks are ISO weeks (UTC), keyed by their
+ * Monday; the other groups by the ID, a template's `null` for tasks
+ * not from one. Outcomes from Kriterion's own evaluations count only
+ * when `origin=evaluation` asks for them. At most 200 groups: weeks
+ * oldest first, the rest most outcomes first.
+ *
+ */
+export const summarizeAgentOutcomes = <ThrowOnError extends boolean = false>(
+  options: Options<SummarizeAgentOutcomesData, ThrowOnError>,
+): RequestResult<
+  SummarizeAgentOutcomesResponses,
+  SummarizeAgentOutcomesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    SummarizeAgentOutcomesResponses,
+    SummarizeAgentOutcomesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agent-outcomes/summary',
+    ...options,
+  });
+
+/**
+ * Two versions of the agent side by side (production outcomes only):
+ * by default the version whose outcomes started last and the one
+ * before it. Each measure is called `better`, `worse`,
+ * `no_clear_difference` or `too_few` (fewer than 20 on either side):
+ * better or worse only when the intervals don't overlap (a lower
+ * rejection rate is better). The success rate leaves out
+ * infrastructure failures here. With `sameTemplates` (the default),
+ * only tasks from templates both versions ran count, when each has at
+ * least 20 such outcomes; otherwise all, and `sameTemplates` is false.
+ * Each version's latest completed evaluation on a suite version both
+ * were evaluated on is beside it. No outcomes at all is a 404.
+ *
+ */
+export const compareAgentVersions = <ThrowOnError extends boolean = false>(
+  options: Options<CompareAgentVersionsData, ThrowOnError>,
+): RequestResult<
+  CompareAgentVersionsResponses,
+  CompareAgentVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    CompareAgentVersionsResponses,
+    CompareAgentVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/version-comparison',
+    ...options,
+  });
+
+/**
+ * The project's outcomes, the latest finished first (IDs and figures; Iris links each to its task). Evaluations' only with `origin=evaluation`.
+ */
+export const listAgentOutcomes = <ThrowOnError extends boolean = false>(
+  options: Options<ListAgentOutcomesData, ThrowOnError>,
+): RequestResult<
+  ListAgentOutcomesResponses,
+  ListAgentOutcomesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListAgentOutcomesResponses,
+    ListAgentOutcomesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/agent-outcomes',
     ...options,
   });

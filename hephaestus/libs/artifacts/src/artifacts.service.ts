@@ -23,6 +23,7 @@ import {
   type ArtifactStatus,
   type FileContent,
   type PullRequestContent,
+  type VerificationContent,
   type TaskPlanContent,
 } from './artifact.entity.js';
 import { ArtifactRejectedError } from './artifact.errors.js';
@@ -120,6 +121,21 @@ export const MAX_CONTENT_BYTES = 256 * 1024;
 /** Artifacts one execution may record. */
 export const MAX_ARTIFACTS_PER_EXECUTION = 50;
 
+/** `ArtifactsService.outcomeFacts`. */
+export interface ArtifactOutcomeFacts {
+  verification: {
+    rounds: number;
+    firstRoundPassed: boolean | null;
+    checked: boolean;
+  };
+  decisions: {
+    approvals: number;
+    rejections: number;
+    changesRequested: number;
+  };
+  pullRequest: { state: 'open' | 'merged' | 'closed'; changedAt: Date } | null;
+}
+
 /**
  * Artifacts (docs/tasks.md, Artifacts): what tasks produce. An agent
  * records them while its execution runs (`pending`); when the execution
@@ -138,6 +154,54 @@ export class ArtifactsService {
     private readonly approvals: ApprovalPolicies,
     private readonly plans: TaskPlansService,
   ) {}
+
+  /**
+   * What a finished task's artifacts say about its outcome, for the
+   * outcomes' backfill (docs/outcomes.md): its verification rounds (the
+   * earliest one's result), people's decisions on its drafts, and its
+   * latest opened pull request's state.
+   */
+  async outcomeFacts(taskId: string): Promise<ArtifactOutcomeFacts> {
+    const artifacts = await this.artifacts.find({
+      where: { taskId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    const facts: ArtifactOutcomeFacts = {
+      verification: { rounds: 0, firstRoundPassed: null, checked: false },
+      decisions: { approvals: 0, rejections: 0, changesRequested: 0 },
+      pullRequest: null,
+    };
+    for (const artifact of artifacts) {
+      if (artifact.kind === 'verification') {
+        const { results } = artifact.body as VerificationContent;
+        facts.verification.rounds += 1;
+        if (results.length > 0) facts.verification.checked = true;
+        facts.verification.firstRoundPassed ??= results.every(
+          (result) => result.outcome !== 'failed',
+        );
+      }
+      const decision = artifact.review?.decision;
+      if (decision === 'approved') facts.decisions.approvals += 1;
+      else if (decision === 'rejected') facts.decisions.rejections += 1;
+      else if (decision === 'changes_requested') {
+        facts.decisions.changesRequested += 1;
+      }
+      if (artifact.kind === 'pull_request') {
+        const opened = (artifact.body as PullRequestContent).pullRequest;
+        if (
+          opened &&
+          (!facts.pullRequest ||
+            artifact.updatedAt >= facts.pullRequest.changedAt)
+        ) {
+          facts.pullRequest = {
+            state: opened.state,
+            changedAt: artifact.updatedAt,
+          };
+        }
+      }
+    }
+    return facts;
+  }
 
   /**
    * Records an artifact for a running execution (the caller checks that it

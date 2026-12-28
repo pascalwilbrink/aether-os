@@ -11,6 +11,7 @@ import {
 } from '@kriterion/core';
 import { JudgementsService } from '@kriterion/judgements';
 
+import { ComparisonProgress } from './comparison-progress.js';
 import { EvaluationCancellations } from './evaluation-cancellations.js';
 import { EvaluationResultEntity } from './evaluation-result.entity.js';
 import { EvaluationEntity } from './evaluation.entity.js';
@@ -28,6 +29,8 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.awaiting-review',
 ];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Kriterion's `sub` as the sender of its commands: the tasks' `requestedBy`. */
 const KRITERION = 'kriterion';
 
@@ -42,7 +45,8 @@ type Final = Extract<
  * handler's transaction). Events about tasks no evaluation asked for are
  * ignored. A result's first final status stays; every change refreshes
  * the evaluation's summary, and the last result to finish completes it
- * (`evaluation.completed`).
+ * (`evaluation.completed`), and a comparison's second side to complete
+ * completes it (`ComparisonProgress`).
  */
 @Injectable()
 export class EvaluationProgress {
@@ -54,6 +58,7 @@ export class EvaluationProgress {
     private readonly judgements: JudgementsService,
     private readonly events: KriterionEvents,
     private readonly cancellations: EvaluationCancellations,
+    private readonly comparisons: ComparisonProgress,
   ) {}
 
   @OnDomainEvent('hephaestus.task.created')
@@ -225,6 +230,7 @@ export class EvaluationProgress {
           summary: evaluation.summary,
         },
       });
+      await this.comparisons.sideCompleted(evaluation);
     }
     return evaluation;
   }
@@ -234,7 +240,8 @@ export class EvaluationProgress {
     organizationId: string | null,
     idempotencyKey: string,
   ): Promise<EvaluationResultEntity | null> {
-    if (!organizationId) return null;
+    // A result's ID; any other task's key (a person's own) needn't be a UUID.
+    if (!organizationId || !UUID.test(idempotencyKey)) return null;
     return this.results.findOne({
       where: { id: idempotencyKey, organizationId },
       lock: { mode: 'pessimistic_write' },

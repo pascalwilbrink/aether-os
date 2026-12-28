@@ -463,6 +463,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The project's comparisons, newest first. */
+        get: operations["listEvaluationComparisons"];
+        put?: never;
+        /**
+         * @description Runs a version of an active suite against two versions of one agent
+         *     at once (`../docs/skill-evolution.md`, A paired comparison): two
+         *     evaluations with the same repetitions, their tasks sent case by
+         *     case, the baseline's and the candidate's side by side, so both meet
+         *     the same models, tool servers and time of day. Each evaluation is
+         *     an ordinary one (`comparisonId` set), at most 100 tasks
+         *     (`EVALUATION_TOO_LARGE`); `maxCostUsd` caps the comparison, half
+         *     for each. When both complete, Kriterion judges the candidate per
+         *     case against the baseline (`verdicts`) and publishes
+         *     `evaluation-comparison.completed`. Cancelling either evaluation, or
+         *     one reaching its cost limit, cancels the comparison and the other.
+         *
+         *     Idempotent per `Idempotency-Key`: a repeated key in the organization
+         *     returns the comparison it started (`200`).
+         */
+        post: operations["createEvaluationComparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The comparison with its cases side by side, as far as they've run
+         *     (at most 100 per side, so not paginated). `verdicts` are null until
+         *     both evaluations complete.
+         */
+        get: operations["getEvaluationComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/evaluation-comparisons/{comparisonId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancels a running comparison and both its evaluations (as
+         *     cancelling an evaluation does). Idempotent for a cancelled one; a
+         *     completed one can't be cancelled (`COMPARISON_COMPLETED`).
+         */
+        post: operations["cancelEvaluationComparison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/agent-outcomes/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The measures of the outcomes that match, in groups (`groupBy`;
+         *     `none`, one group). Weeks are ISO weeks (UTC), keyed by their
+         *     Monday; the other groups by the ID, a template's `null` for tasks
+         *     not from one. Outcomes from Kriterion's own evaluations count only
+         *     when `origin=evaluation` asks for them. At most 200 groups: weeks
+         *     oldest first, the rest most outcomes first.
+         */
+        get: operations["summarizeAgentOutcomes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/agents/{agentId}/version-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Two versions of the agent side by side (production outcomes only):
+         *     by default the version whose outcomes started last and the one
+         *     before it. Each measure is called `better`, `worse`,
+         *     `no_clear_difference` or `too_few` (fewer than 20 on either side):
+         *     better or worse only when the intervals don't overlap (a lower
+         *     rejection rate is better). The success rate leaves out
+         *     infrastructure failures here. With `sameTemplates` (the default),
+         *     only tasks from templates both versions ran count, when each has at
+         *     least 20 such outcomes; otherwise all, and `sameTemplates` is false.
+         *     Each version's latest completed evaluation on a suite version both
+         *     were evaluated on is beside it. No outcomes at all is a 404.
+         */
+        get: operations["compareAgentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/agent-outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The project's outcomes, the latest finished first (IDs and figures; Iris links each to its task). Evaluations' only with `origin=evaluation`. */
+        get: operations["listAgentOutcomes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -500,7 +664,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "EVALUATOR_ARCHIVED" | "EVALUATOR_VERSION_CONFLICT" | "EVALUATOR_VERSION_INVALID_TRANSITION" | "EVALUATOR_VERSION_NOT_DRAFT" | "EVALUATOR_VERSION_NOT_USABLE" | "EVALUATION_COMPLETED" | "EVALUATION_TOO_LARGE" | "JUDGE_MODEL_REFUSED" | "ORGANIZATION_SUSPENDED" | "SUITE_ARCHIVED" | "SUITE_VERSION_INVALID";
+        DomainErrorCode: "EVALUATOR_ARCHIVED" | "EVALUATOR_VERSION_CONFLICT" | "EVALUATOR_VERSION_INVALID_TRANSITION" | "EVALUATOR_VERSION_NOT_DRAFT" | "EVALUATOR_VERSION_NOT_USABLE" | "COMPARISON_COMPLETED" | "EVALUATION_COMPLETED" | "EVALUATION_TOO_LARGE" | "JUDGE_MODEL_REFUSED" | "ORGANIZATION_SUSPENDED" | "SUITE_ARCHIVED" | "SUITE_VERSION_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -815,6 +979,11 @@ export interface components {
             organizationId: string;
             /** Format: uuid */
             projectId: string;
+            /**
+             * Format: uuid
+             * @description The comparison it's a side of, if any.
+             */
+            comparisonId: string | null;
             /** Format: uuid */
             suiteId: string;
             /** Format: uuid */
@@ -900,6 +1069,319 @@ export interface components {
         };
         EvaluationResultPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["EvaluationResultResponse"][];
+        };
+        EvaluationComparisonRequest: {
+            /** Format: uuid */
+            suiteId: string;
+            /** @description The suite's latest version if left out. */
+            suiteVersion?: number;
+            /** Format: uuid */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description The version compared against, usually the published one.
+             */
+            baselineAgentVersionId: string;
+            /**
+             * Format: uuid
+             * @description The version judged; not the baseline.
+             */
+            candidateAgentVersionId: string;
+            /**
+             * Format: uuid
+             * @description The Pistis service account both sides' tasks run as.
+             */
+            serviceAccountId: string;
+            /** @default 1 */
+            repetitions: number;
+            /** @description Caps the whole comparison, half for each side (see `EvaluationRequest`). */
+            maxCostUsd?: components["schemas"]["Usd"];
+        };
+        /**
+         * @description The candidate against the baseline. `better` / `worse` only when the
+         *     test says so at 5% (see the measures); `too_few` when fewer than 6
+         *     cases count, too few for any test to tell.
+         * @enum {string}
+         */
+        ComparisonVerdict: "better" | "worse" | "no_clear_difference" | "too_few";
+        /**
+         * @description A rate compared case by case with an exact two-sided sign test:
+         *     each case the candidate did better on (a higher share of its
+         *     repetitions) is a win, worse a loss; ties don't count.
+         */
+        PairedRate: {
+            verdict: components["schemas"]["ComparisonVerdict"];
+            /** @description Cases counted. */
+            cases: number;
+            baseline: number | null;
+            candidate: number | null;
+            candidateWins: number;
+            baselineWins: number;
+            ties: number;
+            pValue: number | null;
+        };
+        /**
+         * @description A mean compared case by case: the mean of the candidate's minus the
+         *     baseline's per case, with a 95% interval (Student's t). A verdict
+         *     only when the interval excludes 0 (for rounds, fewer is better).
+         */
+        PairedMean: {
+            verdict: components["schemas"]["ComparisonVerdict"];
+            cases: number;
+            baseline: number | null;
+            candidate: number | null;
+            difference: number | null;
+            low: number | null;
+            high: number | null;
+        };
+        ComparisonVerdicts: {
+            /** @description Cases both sides ran (results neither rejected nor cancelled). */
+            cases: number;
+            passRate: components["schemas"]["PairedRate"];
+            firstRoundPassRate: components["schemas"]["PairedRate"];
+            meanJudgeScore: components["schemas"]["PairedMean"];
+            meanRounds: components["schemas"]["PairedMean"];
+        };
+        EvaluationComparisonResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            suiteId: string;
+            /** Format: uuid */
+            suiteVersionId: string;
+            suiteVersion: number;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            baselineAgentVersionId: string;
+            /** Format: uuid */
+            candidateAgentVersionId: string;
+            /** Format: uuid */
+            baselineEvaluationId: string;
+            /** Format: uuid */
+            candidateEvaluationId: string;
+            /** Format: uuid */
+            serviceAccountId: string;
+            repetitions: number;
+            status: components["schemas"]["EvaluationStatus"];
+            /** @description Null until both evaluations complete. */
+            verdicts: components["schemas"]["ComparisonVerdicts"] | null;
+            maxCostUsd: components["schemas"]["Usd"] | null;
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            completedAt: components["schemas"]["Timestamp"] | null;
+            cancellation: components["schemas"]["EvaluationCancellation"] | null;
+        };
+        /** @description One side of a case, over its repetitions so far. */
+        ComparisonSide: {
+            results: number;
+            /** @description Results that ran to an end (neither pending, running, rejected nor cancelled). */
+            finished: number;
+            /** @description Succeeded or awaiting review. */
+            passed: number;
+            verified: number;
+            firstRoundPassed: number;
+            meanRounds: number | null;
+            meanJudgeScore: number | null;
+        };
+        ComparisonCase: {
+            caseKey: string;
+            baseline: components["schemas"]["ComparisonSide"];
+            candidate: components["schemas"]["ComparisonSide"];
+            /** @description Which side passed a higher share of its finished repetitions; null until both have finished one. */
+            passWinner: ("baseline" | "candidate" | "tie") | null;
+        };
+        EvaluationComparisonDetail: components["schemas"]["EvaluationComparisonResponse"] & {
+            /** @description The baseline's evaluation. */
+            baseline: components["schemas"]["EvaluationResponse"];
+            /** @description The candidate's evaluation. */
+            candidate: components["schemas"]["EvaluationResponse"];
+            /** @description In the suite's order. */
+            cases: components["schemas"]["ComparisonCase"][];
+        };
+        EvaluationComparisonPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["EvaluationComparisonResponse"][];
+        };
+        /**
+         * @default none
+         * @enum {string}
+         */
+        OutcomeGrouping: "none" | "agent_version" | "week" | "template" | "project";
+        /**
+         * @description How the task came to be; `evaluation` for Kriterion's own.
+         * @enum {string}
+         */
+        OutcomeOrigin: "person" | "automation" | "subtask" | "evaluation";
+        /** @enum {string} */
+        OutcomeStatus: "succeeded" | "failed" | "cancelled";
+        /** @enum {string} */
+        OutcomeMeasure: "successRate" | "firstRoundPassRate" | "acceptedAsDelivered" | "rejectionRate" | "mergedRate" | "ratedGood";
+        /** @description A proportion with its 95% interval (Wilson's); `value`, `low` and `high` null when `count` is 0. */
+        Rate: {
+            hits: number;
+            count: number;
+            value: components["schemas"]["Score"] | null;
+            low: components["schemas"]["Score"] | null;
+            high: components["schemas"]["Score"] | null;
+        };
+        OutcomeMeasures: {
+            outcomes: number;
+            succeeded: number;
+            failed: number;
+            cancelled: number;
+            infrastructureFailures: number;
+            /** @description Outcomes with no check beyond finishing (no acceptance criteria, no review, no rating). */
+            unchecked: number;
+            /** @description Succeeded of succeeded and failed (a cancelled task doesn't count). */
+            successRate: components["schemas"]["Rate"];
+            /** @description Of the tasks verified, those whose first round passed every check. */
+            firstRoundPassRate: components["schemas"]["Rate"];
+            /** @description Of the tasks a person reviewed, approved without changes requested. */
+            acceptedAsDelivered: components["schemas"]["Rate"];
+            /** @description Of the tasks a person reviewed, rejected. */
+            rejectionRate: components["schemas"]["Rate"];
+            /** @description Of the pull requests merged or closed, merged. */
+            mergedRate: components["schemas"]["Rate"];
+            /** @description Good of the ratings people gave (sparse; never the headline). */
+            ratedGood: components["schemas"]["Rate"];
+            meanJudgeScore: number | null;
+            meanVerificationRounds: number | null;
+            /** @description Created to finished, without the time paused or waiting for a review. */
+            medianDurationSeconds: number | null;
+            /** @description Outcomes whose cost is known (read from Pylon about a minute after the task finished; not those whose model has no price). */
+            costedOutcomes: number;
+            /** @description What the costed outcomes' tasks cost together, their own model calls without their subtasks' (US dollars, a decimal string); null with none. */
+            costUsd: string | null;
+            /** @description `costUsd` over the costed outcomes that succeeded: what a success costs, failures included; null without one. */
+            costPerSucceededTaskUsd: string | null;
+            failuresByReason: {
+                reason: string;
+                count: number;
+            }[];
+        };
+        OutcomeGroup: {
+            /** @description The agent version's, template's or project's ID, the week's Monday (`YYYY-MM-DD`), or null (`none`, or tasks not from a template). */
+            key: string | null;
+            measures: components["schemas"]["OutcomeMeasures"];
+        };
+        OutcomeSummaryResponse: {
+            groupBy: components["schemas"]["OutcomeGrouping"];
+            from: components["schemas"]["Timestamp"];
+            to: components["schemas"]["Timestamp"];
+            groups: components["schemas"]["OutcomeGroup"][];
+        };
+        ComparedVersion: {
+            /** Format: uuid */
+            agentVersionId: string;
+            firstFinishedAt: components["schemas"]["Timestamp"];
+            measures: components["schemas"]["OutcomeMeasures"];
+            /** @description Its latest completed evaluation on a suite version both versions were evaluated on. */
+            evaluation: null | {
+                /** Format: uuid */
+                evaluationId: string;
+                /** Format: uuid */
+                projectId: string;
+                /** Format: uuid */
+                suiteId: string;
+                /** Format: uuid */
+                suiteVersionId: string;
+                summary: components["schemas"]["EvaluationSummary"];
+            };
+        };
+        VersionComparisonResponse: {
+            /** Format: uuid */
+            agentId: string;
+            version: components["schemas"]["ComparedVersion"];
+            /**
+             * @description The regressions Kriterion detected for `version` (whatever
+             *     `versionId` and `againstVersionId` asked): measures on which it
+             *     did clearly worse than the version before it, as announced in
+             *     `agent-version.regression-detected`. Empty for the latest version
+             *     once a newer one has outcomes, unless that one regresses too.
+             */
+            regressions: components["schemas"]["AgentVersionRegression"][];
+            /** @description Null when the agent has outcomes of one version only. */
+            against: components["schemas"]["ComparedVersion"] | null;
+            /** @description Whether only tasks from the templates both ran count. */
+            sameTemplates: boolean;
+            taskTemplateIds: string[];
+            verdicts: {
+                measure: components["schemas"]["OutcomeMeasure"];
+                /** @enum {string} */
+                verdict: "better" | "worse" | "no_clear_difference" | "too_few";
+            }[];
+        };
+        AgentVersionRegression: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            measure: "successRate" | "firstRoundPassRate";
+            /** Format: uuid */
+            previousAgentVersionId: string;
+            /** @description The version's hits and count when it was detected. */
+            version: {
+                hits: number;
+                count: number;
+            };
+            previous: {
+                hits: number;
+                count: number;
+            };
+            /** Format: date-time */
+            detectedAt: string;
+        };
+        AgentOutcome: {
+            /** Format: uuid */
+            taskId: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            topLevelTaskId: string;
+            parentTaskId: string | null;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            agentVersionId: string;
+            taskTemplateId: string | null;
+            taskTemplateVersion: number | null;
+            origin: components["schemas"]["OutcomeOrigin"];
+            status: components["schemas"]["OutcomeStatus"];
+            failureReason: string | null;
+            cancelledBy: string | null;
+            createdAt: components["schemas"]["Timestamp"];
+            finishedAt: components["schemas"]["Timestamp"];
+            durationSeconds: number | null;
+            executions: number | null;
+            verificationRounds: number;
+            firstRoundPassed: boolean | null;
+            agentReviewRounds: number;
+            agentReviewBlockingFindings: number;
+            /** @enum {string} */
+            review: "none" | "approved" | "approved_after_changes" | "rejected";
+            changesRequested: number;
+            /** @enum {string} */
+            delivery: "none" | "pull_request_open" | "merged" | "closed_unmerged";
+            judgeScore: components["schemas"]["Score"] | null;
+            /** @description What the task's own model calls cost (Pylon, without its subtasks'), US dollars; null until it's read, or when a model has no price. */
+            costUsd: string | null;
+            feedbackGood: number;
+            feedbackBad: number;
+            skills: {
+                name: string;
+                version: string;
+            }[];
+            knowledgeUsed: number;
+            version: number;
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        AgentOutcomePage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AgentOutcome"][];
         };
         /** @description Pass as `cursor` to get the next page; `null` on the last page. */
         NextCursor: string | null;
@@ -1043,6 +1525,7 @@ export interface components {
         VersionId: string;
         SuiteId: string;
         EvaluationId: string;
+        ComparisonId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -2044,6 +2527,256 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationResultPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listEvaluationComparisons: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                suiteId?: string;
+                agentId?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Already started with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            /** @description Started */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelEvaluationComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                comparisonId: components["parameters"]["ComparisonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationComparisonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    summarizeAgentOutcomes: {
+        parameters: {
+            query?: {
+                groupBy?: components["schemas"]["OutcomeGrouping"];
+                agentId?: string;
+                agentVersionId?: string;
+                projectId?: string;
+                taskTemplateId?: string;
+                origin?: components["schemas"]["OutcomeOrigin"];
+                /** @description Finished at or after; 12 weeks ago by default. */
+                from?: components["schemas"]["Timestamp"];
+                /** @description Finished before; now by default. */
+                to?: components["schemas"]["Timestamp"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutcomeSummaryResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    compareAgentVersions: {
+        parameters: {
+            query?: {
+                versionId?: string;
+                againstVersionId?: string;
+                sameTemplates?: boolean;
+                projectId?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionComparisonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAgentOutcomes: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                agentId?: string;
+                agentVersionId?: string;
+                taskTemplateId?: string;
+                status?: components["schemas"]["OutcomeStatus"];
+                origin?: components["schemas"]["OutcomeOrigin"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest finished first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOutcomePage"];
                 };
             };
             400: components["responses"]["BadRequest"];
