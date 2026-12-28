@@ -165,6 +165,11 @@ export class ExecutionPreparer {
     return this.repositories.collect(checkout, sandbox);
   }
 
+  /** A replay's commits as text: what it changed (`Changes`). */
+  changes(checkout: Checkout, headSha: string): Promise<string> {
+    return this.repositories.changes(checkout, headSha);
+  }
+
   /** The repository at the agent's commit, in its reviewer's sandbox. */
   checkoutForReview(
     checkout: Checkout,

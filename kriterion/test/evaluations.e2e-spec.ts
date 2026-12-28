@@ -608,6 +608,59 @@ describe('Evaluations (e2e)', () => {
     });
   });
 
+  it("replays a case's repository and files in its own project, and leaves other projects' out", async () => {
+    const base = `/v1/organizations/${organizationId}/suites`;
+    const suiteId = (await admin.post(base).send({ name: 'Code' }).expect(201))
+      .body.id as string;
+    const linkId = uuidv7();
+    const fileId = uuidv7();
+    const baseCommit = 'c'.repeat(40);
+    const here = {
+      ...suiteCase('here'),
+      projectId,
+      repository: { linkId, baseCommit },
+      inputFiles: [{ fileId }],
+    };
+    const elsewhere = {
+      ...suiteCase('elsewhere'),
+      projectId: uuidv7(),
+      repository: { linkId: uuidv7(), baseCommit },
+    };
+    // A repository without its project can't be told apart.
+    const refused = await admin
+      .post(`${base}/${suiteId}/versions`)
+      .send({ cases: [{ ...here, projectId: undefined }] })
+      .expect(409);
+    expect(refused.body.detail).toContain('name its projectId');
+    await admin
+      .post(`${base}/${suiteId}/versions`)
+      .send({ cases: [here, elsewhere, suiteCase('plain')] })
+      .expect(201);
+
+    const started = await start(admin, { suiteId }).expect(201);
+    expect(started.body.leftOutCaseKeys).toEqual(['elsewhere']);
+    const tasks = (await commands()).map(
+      (command) => (command.payload as { task: Record<string, unknown> }).task,
+    );
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0]).toMatchObject({
+      title: 'Case here',
+      repository: { linkId, baseCommit },
+      inputFiles: [{ fileId }],
+    });
+    expect(tasks[1]).not.toHaveProperty('repository');
+    expect(tasks[1]).not.toHaveProperty('inputFiles');
+
+    // Only cases of other projects: nothing to run.
+    await admin
+      .post(`${base}/${suiteId}/versions`)
+      .send({ cases: [elsewhere] })
+      .expect(201);
+    expect((await start(admin, { suiteId }).expect(409)).body.code).toBe(
+      'SUITE_VERSION_INVALID',
+    );
+  });
+
   it('refuses what it cannot run', async () => {
     const { suiteId } = await suite(['a', 'b']);
     const tooLarge = await start(admin, {

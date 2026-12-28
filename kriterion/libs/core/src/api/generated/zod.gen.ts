@@ -192,6 +192,21 @@ export const zSuiteCase = z.object({
   deliverables: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
   acceptanceCriteria: z.array(zCaseCriterion).min(1).max(50),
   sourceTaskId: z.uuid().optional(),
+  projectId: z.uuid().optional(),
+  repository: z
+    .object({
+      linkId: z.uuid(),
+      baseCommit: z.string().regex(/^[0-9a-f]{40}$/),
+    })
+    .optional(),
+  inputFiles: z
+    .array(
+      z.object({
+        fileId: z.uuid(),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 
 export const zSuiteVersionRequest = z.object({
@@ -283,6 +298,7 @@ export const zEvaluationResponse = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
   projectId: z.uuid(),
+  leftOutCaseKeys: z.array(z.string()),
   comparisonId: z.uuid().nullable(),
   suiteId: z.uuid(),
   suiteVersionId: z.uuid(),

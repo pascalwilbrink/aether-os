@@ -284,6 +284,33 @@ export type SuiteCase = {
    *
    */
   sourceTaskId?: string;
+  /**
+   * The project whose repository and files the case uses (the source
+   * task's). Required with `repository` or `inputFiles`: such a case runs
+   * only in evaluations of this project, and is left out of others
+   * (`EvaluationResponse.leftOutCaseKeys`).
+   *
+   */
+  projectId?: string;
+  /**
+   * A replay (`../docs/skill-evolution.md`, Cases with repositories and
+   * input files): Hephaestus checks the repository out at `baseCommit`
+   * and pushes nothing; the diff is the task's `Changes`.
+   *
+   */
+  repository?: {
+    /**
+     * A repository link of the case's project (Proxenos).
+     */
+    linkId: string;
+    baseCommit: string;
+  };
+  /**
+   * Files of the case's project in Loculus, given to its tasks as the source task's were.
+   */
+  inputFiles?: Array<{
+    fileId: string;
+  }>;
 };
 
 export type SuiteVersionRequest = {
@@ -322,7 +349,10 @@ export type SuiteCaseSkipped = {
   taskId: string;
   /**
    * `unfinished`: still running; `input_files`, `repository`, `scaffold`,
-   * `context`, `untrusted_inputs`: it needed what a case can't carry;
+   * `context`, `untrusted_inputs`: it needed what a case can't carry
+   * (a repository only when Hephaestus has no commit it started from:
+   * it never ran in a sandbox); a task's input files and its repository
+   * at that commit are carried (`SuiteCase.repository`, `inputFiles`);
    * `no_criteria`: nothing left to check once `manual` checks and the
    * deliverables' own are left out.
    *
@@ -438,6 +468,10 @@ export type EvaluationResponse = {
   id: string;
   organizationId: string;
   projectId: string;
+  /**
+   * The suite version's cases not run because they use another project's repository or files (`SuiteCase.projectId`).
+   */
+  leftOutCaseKeys: Array<string>;
   /**
    * The comparison it's a side of, if any.
    */

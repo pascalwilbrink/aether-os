@@ -459,10 +459,13 @@ export class ExecutionsService {
     return (await this.artifacts.record(source, input)).id;
   }
 
-  /** Records the pushed commits as a `pull_request` artifact (Hephaestus's own). */
+  /**
+   * Records the pushed commits as a `pull_request` artifact (Hephaestus's
+   * own), or a replay's as its `Changes`.
+   */
   async recordPullRequest(
     source: ArtifactSource,
-    input: NewPullRequest,
+    input: NewPullRequest | NewArtifact,
   ): Promise<string> {
     return (await this.artifacts.record(source, input)).id;
   }
@@ -587,6 +590,13 @@ export class ExecutionsService {
     repository: ApiTypes.ExecutionRepository,
   ): Promise<void> {
     await this.executions.update({ id: executionId }, { repository });
+    const execution = await this.executions.findOne({
+      where: { id: executionId },
+      select: { id: true, taskId: true },
+    });
+    if (execution) {
+      await this.tasks.recordStartCommit(execution.taskId, repository.baseSha);
+    }
   }
 
   /** What the task's scaffold wrote (docs/archeion.md, Scaffolds on tasks). */

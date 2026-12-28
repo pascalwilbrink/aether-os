@@ -179,6 +179,23 @@ function VersionDetails({
             <p className="whitespace-pre-wrap text-zinc-600 dark:text-zinc-400">
               {entry.description}
             </p>
+            {entry.repository || entry.inputFiles?.length ? (
+              <p className="text-xs text-zinc-500">
+                {entry.repository ? (
+                  <>
+                    Replays its repository at{" "}
+                    <code>{entry.repository.baseCommit.slice(0, 12)}</code>
+                  </>
+                ) : null}
+                {entry.repository && entry.inputFiles?.length
+                  ? ", with "
+                  : null}
+                {entry.inputFiles?.length
+                  ? `${entry.repository ? "" : "With "}${entry.inputFiles.length} input file${entry.inputFiles.length === 1 ? "" : "s"}`
+                  : null}
+                ; runs only in its project&apos;s evaluations.
+              </p>
+            ) : null}
             <ul className="list-disc pl-5 text-zinc-600 dark:text-zinc-400">
               {entry.acceptanceCriteria.map((criterion) => (
                 <li key={criterion.key}>

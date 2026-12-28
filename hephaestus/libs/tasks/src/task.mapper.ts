@@ -25,6 +25,8 @@ export interface NewTask {
   status: TaskStatus;
   /** The repository link it works in: the request's, else the parent's. */
   repositoryLinkId: string | null;
+  /** A replay's commit: the request's, else the parent's. */
+  repositoryBaseCommit: string | null;
   /** Set when it comes from a template. */
   template?: TaskTemplateOrigin;
   /** The knowledge pinned on it, at the versions it got. */
@@ -85,6 +87,8 @@ export class TaskMapper {
         ...task.brief.deliverableCriteria,
       ],
       repositoryLinkId: task.repositoryLinkId,
+      repositoryBaseCommit: task.repositoryBaseCommit,
+      repositoryStartCommit: null,
       concurrencyKey: task.dto.concurrency?.key ?? null,
       concurrencyPolicy: task.dto.concurrency?.policy ?? null,
       concurrencyGroup: task.dto.concurrencyLimit?.group ?? null,
@@ -168,7 +172,12 @@ export class TaskMapper {
       reviewRound: entity.reviewRound,
       acceptanceCriteria: entity.acceptanceCriteria,
       repository: entity.repositoryLinkId
-        ? { linkId: entity.repositoryLinkId }
+        ? {
+            linkId: entity.repositoryLinkId,
+            ...(entity.repositoryBaseCommit
+              ? { baseCommit: entity.repositoryBaseCommit }
+              : {}),
+          }
         : null,
       concurrency:
         entity.concurrencyKey && entity.concurrencyPolicy

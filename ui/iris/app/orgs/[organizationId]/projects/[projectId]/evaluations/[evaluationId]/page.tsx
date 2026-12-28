@@ -119,6 +119,23 @@ async function Evaluation({ params }: Props) {
               {stopped}
             </p>
           ) : null}
+          {evaluation.leftOutCaseKeys.length > 0 ? (
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Left out:{" "}
+              {evaluation.leftOutCaseKeys.length === 1
+                ? "1 case uses"
+                : `${evaluation.leftOutCaseKeys.length} cases use`}{" "}
+              another project&apos;s repository or files, so it runs only in
+              that project (
+              {evaluation.leftOutCaseKeys.map((key, index) => (
+                <span key={key}>
+                  {index > 0 ? ", " : null}
+                  <code className="text-xs">{key}</code>
+                </span>
+              ))}
+              ).
+            </p>
+          ) : null}
         </div>
         {evaluation.status === "running" ? (
           <ActionButton

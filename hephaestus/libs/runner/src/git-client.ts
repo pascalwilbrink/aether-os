@@ -89,6 +89,58 @@ export class GitClient {
     );
   }
 
+  /**
+   * Makes `sha` the clone's detached `HEAD` (a replay's commit), fetching it
+   * from the remote when the cloned branch doesn't have it (GitHub serves a
+   * commit it has by its ID, a pull request's too).
+   */
+  async checkoutCommit(
+    directory: string,
+    url: string,
+    sha: string,
+    auth?: GitAuth,
+  ): Promise<void> {
+    try {
+      await this.revParse(directory, sha);
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      await this.run(['fetch', '--quiet', '--no-tags', url, sha], {
+        cwd: directory,
+        auth,
+      });
+    }
+    await this.run(['checkout', '--quiet', '--detach', sha], {
+      cwd: directory,
+    });
+  }
+
+  /**
+   * The changes from `from` to `to`: `git diff --stat` and the patch, cut
+   * after `maxBytes` (a replay's `Changes`).
+   */
+  async diff(
+    directory: string,
+    from: string,
+    to: string,
+    maxBytes: number,
+  ): Promise<{ text: string; truncated: boolean }> {
+    const stat = await this.run(['diff', '--stat', from, to], {
+      cwd: directory,
+    });
+    const patch = await this.run(['diff', '--no-color', from, to], {
+      cwd: directory,
+    });
+    const whole = `${stat.trimEnd()}\n\n${patch}`;
+    const bytes = Buffer.from(whole, 'utf8');
+    if (bytes.length <= maxBytes) {
+      return { text: whole, truncated: false };
+    }
+    return {
+      text: bytes.subarray(0, maxBytes).toString('utf8'),
+      truncated: true,
+    };
+  }
+
   /** The paths that differ between two commits. */
   async changedPaths(
     directory: string,

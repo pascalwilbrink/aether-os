@@ -226,12 +226,20 @@ export class EvaluationsService {
     const heldOutCaseKeys = run.cases
       .filter((item) => item.sourceTaskId && heldOut.has(item.sourceTaskId))
       .map((item) => item.key);
+    // A case with another project's repository or files can't run here.
+    const leftOutCaseKeys = run.cases
+      .filter((item) => item.projectId && item.projectId !== projectId)
+      .map((item) => item.key);
     const cases = run.cases.filter(
-      (item) => !heldOutCaseKeys.includes(item.key),
+      (item) =>
+        !heldOutCaseKeys.includes(item.key) &&
+        !leftOutCaseKeys.includes(item.key),
     );
     if (cases.length === 0) {
       throw new SuiteVersionInvalidError([
-        `Every case of suite version ${run.version} was made from a held-out task.`,
+        leftOutCaseKeys.length > 0
+          ? `Every case of suite version ${run.version} was made from a held-out task or uses another project's repository or files.`
+          : `Every case of suite version ${run.version} was made from a held-out task.`,
       ]);
     }
     const tasks = cases.length * first.repetitions;
@@ -254,7 +262,7 @@ export class EvaluationsService {
           this.access.principal().sub,
           now,
         ),
-        { comparisonId },
+        { comparisonId, leftOutCaseKeys },
       ),
     );
     for (const evaluation of evaluations) {
@@ -388,6 +396,10 @@ export function taskFor(
     ...(suiteCase.constraints ? { constraints: suiteCase.constraints } : {}),
     ...(suiteCase.deliverables ? { deliverables: suiteCase.deliverables } : {}),
     acceptanceCriteria: suiteCase.acceptanceCriteria,
+    ...(suiteCase.repository ? { repository: suiteCase.repository } : {}),
+    ...(suiteCase.inputFiles?.length
+      ? { inputFiles: suiteCase.inputFiles }
+      : {}),
     agentId: dto.agentId,
     agentVersionId: dto.agentVersionId,
     serviceAccountId: dto.serviceAccountId,

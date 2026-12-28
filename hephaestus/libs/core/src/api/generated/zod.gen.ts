@@ -346,7 +346,8 @@ export const zTaskInputFile = z.object({
 });
 
 export const zTaskRepository = z.object({
-    linkId: z.uuid()
+    linkId: z.uuid(),
+    baseCommit: z.string().regex(/^[0-9a-f]{40}$/).optional()
 });
 
 /**
@@ -598,6 +599,10 @@ export const zTaskBriefResponse = z.object({
     constraints: z.array(zTaskItem),
     deliverables: z.array(zTaskDeliverable),
     acceptanceCriteria: z.array(zAcceptanceCriterion),
+    replay: z.object({
+        repository: zTaskRepository.nullable(),
+        inputFiles: z.array(zTaskInputFile)
+    }),
     needs: z.array(z.enum([
         'input_files',
         'repository',

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -1651,6 +1651,35 @@ components:
           description: |
             The Hephaestus task this case was made from (`…/versions/from-tasks`),
             so a comparison can hold out a candidate's evidence (`heldOutTaskIds`).
+        projectId:
+          type: string
+          format: uuid
+          description: |
+            The project whose repository and files the case uses (the source
+            task's). Required with `repository` or `inputFiles`: such a case runs
+            only in evaluations of this project, and is left out of others
+            (`EvaluationResponse.leftOutCaseKeys`).
+        repository:
+          type: object
+          additionalProperties: false
+          required: [linkId, baseCommit]
+          description: |
+            A replay (`../docs/skill-evolution.md`, Cases with repositories and
+            input files): Hephaestus checks the repository out at `baseCommit`
+            and pushes nothing; the diff is the task's `Changes`.
+          properties:
+            linkId: { type: string, format: uuid, description: "A repository link of the case's project (Proxenos)." }
+            baseCommit: { type: string, pattern: "^[0-9a-f]{40}$" }
+        inputFiles:
+          type: array
+          maxItems: 20
+          description: Files of the case's project in Loculus, given to its tasks as the source task's were.
+          items:
+            type: object
+            additionalProperties: false
+            required: [fileId]
+            properties:
+              fileId: { type: string, format: uuid }
     SuiteVersionRequest:
       type: object
       additionalProperties: false
@@ -1719,7 +1748,10 @@ components:
             ]
           description: |
             `unfinished`: still running; `input_files`, `repository`, `scaffold`,
-            `context`, `untrusted_inputs`: it needed what a case can't carry;
+            `context`, `untrusted_inputs`: it needed what a case can't carry
+            (a repository only when Hephaestus has no commit it started from:
+            it never ran in a sandbox); a task's input files and its repository
+            at that commit are carried (`SuiteCase.repository`, `inputFiles`);
             `no_criteria`: nothing left to check once `manual` checks and the
             deliverables' own are left out.
     SuiteVersionFromTasksResponse:
@@ -1876,11 +1908,16 @@ components:
           costCheckedAt,
           cancellation,
           comparisonId,
+          leftOutCaseKeys,
         ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
+        leftOutCaseKeys:
+          type: array
+          description: The suite version's cases not run because they use another project's repository or files (`SuiteCase.projectId`).
+          items: { type: string }
         comparisonId:
           type: [string, "null"]
           format: uuid

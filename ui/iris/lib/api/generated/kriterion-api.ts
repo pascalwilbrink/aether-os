@@ -926,6 +926,32 @@ export interface components {
              *     so a comparison can hold out a candidate's evidence (`heldOutTaskIds`).
              */
             sourceTaskId?: string;
+            /**
+             * Format: uuid
+             * @description The project whose repository and files the case uses (the source
+             *     task's). Required with `repository` or `inputFiles`: such a case runs
+             *     only in evaluations of this project, and is left out of others
+             *     (`EvaluationResponse.leftOutCaseKeys`).
+             */
+            projectId?: string;
+            /**
+             * @description A replay (`../docs/skill-evolution.md`, Cases with repositories and
+             *     input files): Hephaestus checks the repository out at `baseCommit`
+             *     and pushes nothing; the diff is the task's `Changes`.
+             */
+            repository?: {
+                /**
+                 * Format: uuid
+                 * @description A repository link of the case's project (Proxenos).
+                 */
+                linkId: string;
+                baseCommit: string;
+            };
+            /** @description Files of the case's project in Loculus, given to its tasks as the source task's were. */
+            inputFiles?: {
+                /** Format: uuid */
+                fileId: string;
+            }[];
         };
         SuiteVersionRequest: {
             /** @description Keys are unique. */
@@ -959,7 +985,10 @@ export interface components {
             taskId: string;
             /**
              * @description `unfinished`: still running; `input_files`, `repository`, `scaffold`,
-             *     `context`, `untrusted_inputs`: it needed what a case can't carry;
+             *     `context`, `untrusted_inputs`: it needed what a case can't carry
+             *     (a repository only when Hephaestus has no commit it started from:
+             *     it never ran in a sandbox); a task's input files and its repository
+             *     at that commit are carried (`SuiteCase.repository`, `inputFiles`);
              *     `no_criteria`: nothing left to check once `manual` checks and the
              *     deliverables' own are left out.
              * @enum {string}
@@ -1048,6 +1077,8 @@ export interface components {
             organizationId: string;
             /** Format: uuid */
             projectId: string;
+            /** @description The suite version's cases not run because they use another project's repository or files (`SuiteCase.projectId`). */
+            leftOutCaseKeys: string[];
             /**
              * Format: uuid
              * @description The comparison it's a side of, if any.

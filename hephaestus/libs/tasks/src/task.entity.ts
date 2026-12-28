@@ -172,6 +172,21 @@ export class TaskEntity {
   repositoryLinkId: string | null;
 
   /**
+   * A replay's commit (`TaskRepository.baseCommit`): the task starts from it
+   * and nothing is pushed. Its own or its parent's.
+   */
+  @Column({ type: 'text', nullable: true })
+  repositoryBaseCommit: string | null;
+
+  /**
+   * The commit its first checkout started from (an execution's
+   * `repository.baseSha`): what a replay of it starts from
+   * (`briefOf`'s `replay`).
+   */
+  @Column({ type: 'text', nullable: true })
+  repositoryStartCommit: string | null;
+
+  /**
    * Its concurrency key and policy (docs/tasks.md, Concurrency), on a
    * top-level task: with `queue`, it isn't started while an older
    * unfinished task of its project has the same key.

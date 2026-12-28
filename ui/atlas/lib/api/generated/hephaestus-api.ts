@@ -1768,6 +1768,18 @@ export interface components {
              * @description A repository link of the task's project (Proxenos). Checked when the task runs.
              */
             linkId: string;
+            /**
+             * @description A replay (`../docs/skill-evolution.md`, Cases with repositories
+             *     and input files): the task starts from this commit, not from the
+             *     task tree's branch or the default branch, and its commits are
+             *     never pushed. They're kept as a `text` artifact, `Changes`, the
+             *     diff from this commit (primary unless the agent marked another),
+             *     so verification and judges see the work and nothing reaches the
+             *     repository. Only on a top-level task; its subtasks start from the
+             *     same commit. Kriterion's cases made from tasks that worked in a
+             *     repository send the commit those tasks started from.
+             */
+            baseCommit?: string;
         };
         AcceptanceCriterionRequest: {
             key: string;
@@ -2074,7 +2086,20 @@ export interface components {
             deliverables: components["schemas"]["TaskDeliverable"][];
             /** @description Every criterion, its `source` saying where it came from (a deliverable's are implied again by the deliverable). */
             acceptanceCriteria: components["schemas"]["AcceptanceCriterion"][];
-            /** @description What the task had that a brief alone doesn't carry. */
+            /**
+             * @description What a case needs to do the task again in its project: the
+             *     repository at the commit its first execution started from, and its
+             *     input files (Loculus files of its project).
+             */
+            replay: {
+                repository: components["schemas"]["TaskRepository"] | null;
+                inputFiles: components["schemas"]["TaskInputFile"][];
+            };
+            /**
+             * @description What the task had that neither the brief nor `replay` carries:
+             *     `repository` only when no execution recorded the commit it started
+             *     from (it never ran in a sandbox, or a routine ran it).
+             */
             needs: ("input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
         };
         TaskResponse: {

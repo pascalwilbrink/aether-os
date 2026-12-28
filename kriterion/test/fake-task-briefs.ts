@@ -38,6 +38,7 @@ export class FakeTaskBriefs extends TaskBriefs {
           source: 'task',
         },
       ],
+      replay: { repository: null, inputFiles: [] },
       needs: [],
       ...extra,
     } as HephaestusApi.TaskBriefResponse);
