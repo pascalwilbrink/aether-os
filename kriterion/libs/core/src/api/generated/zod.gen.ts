@@ -376,6 +376,9 @@ export const zOutcomeMeasures = z.object({
   meanJudgeScore: z.number().nullable(),
   meanVerificationRounds: z.number().nullable(),
   medianDurationSeconds: z.number().nullable(),
+  costedOutcomes: z.int().gte(0),
+  costUsd: z.string().nullable(),
+  costPerSucceededTaskUsd: z.string().nullable(),
   failuresByReason: z.array(
     z.object({
       reason: z.string(),
@@ -467,6 +470,7 @@ export const zAgentOutcome = z.object({
   changesRequested: z.int().gte(0),
   delivery: z.enum(['none', 'pull_request_open', 'merged', 'closed_unmerged']),
   judgeScore: zScore.nullable(),
+  costUsd: z.string().nullable(),
   feedbackGood: z.int().gte(0),
   feedbackBad: z.int().gte(0),
   skills: z.array(

@@ -200,6 +200,45 @@ export class OutcomesService {
     };
   }
 
+  /**
+   * Finished outcomes whose cost is still to read, finished before
+   * `before` (their calls metered by then), oldest first.
+   */
+  async costsPending(
+    before: Date,
+    limit: number,
+  ): Promise<{ taskId: string; organizationId: string }[]> {
+    const rows: { task_id: string; organization_id: string }[] =
+      await this.outcomes.query(
+        `SELECT task_id, organization_id FROM task_outcomes
+          WHERE status IS NOT NULL AND cost_checked_at IS NULL
+            AND finished_at < $1
+          ORDER BY finished_at LIMIT $2`,
+        [before, limit],
+      );
+    return rows.map((row) => ({
+      taskId: row.task_id,
+      organizationId: row.organization_id,
+    }));
+  }
+
+  /**
+   * Records the cost read at `checkedAt`, unless the task finished again
+   * after `before`, the round's cutoff (a retry: read on a later round).
+   */
+  async recordCost(
+    taskId: string,
+    costUsd: string | null,
+    checkedAt: Date,
+    before: Date,
+  ): Promise<void> {
+    await this.outcomes.query(
+      `UPDATE task_outcomes SET cost_usd = $2, cost_checked_at = $3
+        WHERE task_id = $1 AND cost_checked_at IS NULL AND finished_at < $4`,
+      [taskId, costUsd, checkedAt, before],
+    );
+  }
+
   /** The agents whose counted outcomes changed since then, with their organization. */
   async agentsChangedSince(
     since: Date,

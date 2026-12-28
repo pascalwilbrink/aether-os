@@ -1025,6 +1025,12 @@ export interface components {
             meanVerificationRounds: number | null;
             /** @description Created to finished, without the time paused or waiting for a review. */
             medianDurationSeconds: number | null;
+            /** @description Outcomes whose cost is known (read from Pylon about a minute after the task finished; not those whose model has no price). */
+            costedOutcomes: number;
+            /** @description What the costed outcomes' tasks cost together, their own model calls without their subtasks' (US dollars, a decimal string); null with none. */
+            costUsd: string | null;
+            /** @description `costUsd` over the costed outcomes that succeeded: what a success costs, failures included; null without one. */
+            costPerSucceededTaskUsd: string | null;
             failuresByReason: {
                 reason: string;
                 count: number;
@@ -1135,6 +1141,8 @@ export interface components {
             /** @enum {string} */
             delivery: "none" | "pull_request_open" | "merged" | "closed_unmerged";
             judgeScore: components["schemas"]["Score"] | null;
+            /** @description What the task's own model calls cost (Pylon, without its subtasks'), US dollars; null until it's read, or when a model has no price. */
+            costUsd: string | null;
             feedbackGood: number;
             feedbackBad: number;
             skills: {

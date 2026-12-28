@@ -350,7 +350,7 @@ paths:
       x-permission: "`org:read`, or `platform:read`"
       description: |
         What model calls cost and used, in total or per group, filtered by
-        project, agent, task tree, session, executions and time. Calls a provider
+        project, agent, task tree, task, session, executions and time. Calls a provider
         didn't report tokens for count as 0 tokens; unpriced calls as no cost.
       parameters:
         - name: projectId
@@ -365,6 +365,14 @@ paths:
           in: query
           required: false
           description: Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion).
+          schema:
+            type: array
+            maxItems: 100
+            items: { type: string, format: uuid }
+        - name: taskId
+          in: query
+          required: false
+          description: Up to 100, repeated (`?taskId=…&taskId=…`); a task's own calls, without its subtasks' (Kriterion's agent outcomes).
           schema:
             type: array
             maxItems: 100
@@ -1497,7 +1505,7 @@ components:
             - type: "null"
     UsageGroup:
       type: string
-      enum: [project, agent, task_tree, execution, session, model]
+      enum: [project, agent, task_tree, task, execution, session, model]
     UsageTotals:
       type: object
       required:
@@ -1530,7 +1538,7 @@ components:
           required: [group]
           properties:
             group:
-              description: "The group's key: a project, agent, task tree, execution or session ID, or `provider/model`; null without `groupBy`."
+              description: "The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`."
               type: [string, "null"]
     UsageResponse:
       type: object

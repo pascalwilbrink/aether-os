@@ -96,12 +96,29 @@ export interface MeasureRow {
   mean_judge_score: number | string | null;
   mean_rounds: number | string | null;
   median_duration: number | string | null;
+  costed?: number | string;
+  costed_succeeded?: number | string;
+  cost_usd?: string | null;
 }
 
 const n = (value: number | string | null | undefined): number =>
   value === null || value === undefined ? 0 : Number(value);
 const orNull = (value: number | string | null | undefined): number | null =>
   value === null || value === undefined ? null : Number(value);
+
+/** A total (dollars, a decimal string) over the successes, to the millionth; null without one. */
+export function perSuccess(
+  total: string | null | undefined,
+  succeeded: number,
+): string | null {
+  if (total === null || total === undefined || succeeded === 0) return null;
+  const [whole, fraction = ''] = total.split('.');
+  const micros =
+    BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, '0').slice(0, 6));
+  const each = (micros + BigInt(succeeded) / 2n) / BigInt(succeeded);
+  const digits = each.toString().padStart(7, '0');
+  return `${digits.slice(0, -6)}.${digits.slice(-6)}`;
+}
 
 export function measuresOf(
   row: MeasureRow,
@@ -123,6 +140,9 @@ export function measuresOf(
     meanJudgeScore: orNull(row.mean_judge_score),
     meanVerificationRounds: orNull(row.mean_rounds),
     medianDurationSeconds: orNull(row.median_duration),
+    costedOutcomes: n(row.costed),
+    costUsd: row.cost_usd ?? null,
+    costPerSucceededTaskUsd: perSuccess(row.cost_usd, n(row.costed_succeeded)),
     failuresByReason: failures,
   };
 }

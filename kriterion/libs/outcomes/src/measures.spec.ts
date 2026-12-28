@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_ROW, measuresOf, rate, verdict } from './measures.js';
+import {
+  EMPTY_ROW,
+  measuresOf,
+  perSuccess,
+  rate,
+  verdict,
+} from './measures.js';
 
 describe('rate', () => {
   it('has no value or interval without anything to count', () => {
@@ -84,5 +90,19 @@ describe('measuresOf', () => {
     expect(measures.failuresByReason).toEqual([
       { reason: 'timeout', count: 6 },
     ]);
+  });
+});
+
+describe('perSuccess', () => {
+  it('divides a total among the successes, to the millionth of a dollar', () => {
+    expect(perSuccess('1.000000', 3)).toBe('0.333333');
+    expect(perSuccess('2.000000', 3)).toBe('0.666667');
+    expect(perSuccess('12.5', 2)).toBe('6.250000');
+    expect(perSuccess('0.000001', 4)).toBe('0.000000');
+  });
+
+  it('has none without a total or a success', () => {
+    expect(perSuccess(null, 3)).toBeNull();
+    expect(perSuccess('1.000000', 0)).toBeNull();
   });
 });

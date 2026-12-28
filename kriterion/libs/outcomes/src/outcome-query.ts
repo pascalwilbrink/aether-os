@@ -90,5 +90,8 @@ export function measureColumns(withoutInfrastructure = false): string {
     avg(verification_rounds) FILTER (WHERE verification_rounds > 0) AS mean_rounds,
     percentile_cont(0.5) WITHIN GROUP (
       ORDER BY greatest(0, extract(epoch FROM finished_at - created_at) - paused_seconds - review_wait_seconds)
-    ) FILTER (WHERE created_at IS NOT NULL) AS median_duration`;
+    ) FILTER (WHERE created_at IS NOT NULL) AS median_duration,
+    count(*) FILTER (WHERE cost_usd IS NOT NULL) AS costed,
+    count(*) FILTER (WHERE cost_usd IS NOT NULL AND status = 'succeeded') AS costed_succeeded,
+    sum(cost_usd)::numeric(18, 6)::text AS cost_usd`;
 }

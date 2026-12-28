@@ -5,9 +5,14 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { EventInbox, type DomainEvent } from '@aether-os/krepis';
 
-import { OutcomePruner, RegressionMonitor } from '@kriterion/outcomes';
+import {
+  OutcomeCostCollector,
+  OutcomePruner,
+  RegressionMonitor,
+} from '@kriterion/outcomes';
 
 import { asMember, createApp, type Client } from './app.js';
+import type { FakeUsage } from './fake-usage.js';
 import { outboxEvents } from './outbox.js';
 
 const DAY = 86_400_000;
@@ -23,6 +28,7 @@ describe('Agent outcomes (e2e)', () => {
   let summary: string;
   let comparison: string;
   let list: string;
+  let usage: FakeUsage;
 
   beforeEach(async () => {
     organizationId = uuidv7();
@@ -32,7 +38,7 @@ describe('Agent outcomes (e2e)', () => {
     summary = `/v1/organizations/${organizationId}/agent-outcomes/summary`;
     comparison = `/v1/organizations/${organizationId}/agents/${agentId}/version-comparison`;
     list = `/v1/organizations/${organizationId}/projects/${projectId}/agent-outcomes`;
-    ({ app } = await createApp());
+    ({ app, usage } = await createApp());
     admin = await asMember(app, organizationId, ['admin']);
   });
 
@@ -479,6 +485,61 @@ describe('Agent outcomes (e2e)', () => {
         .expect(200)
     ).body;
     expect(reversed.regressions).toEqual([]);
+  });
+
+  it("records each finished task's own cost, once it has settled, and sums it", async () => {
+    const version = uuidv7();
+    const [cheap, dear, failed, unpriced, idle] = await finishedTasks(
+      version,
+      5,
+      2,
+      new Date(Date.now() - 3_600_000),
+    );
+    usage.spend(cheap, '0.100000');
+    usage.spend(dear, '0.400000');
+    usage.spend(failed, '0.500000');
+    usage.spend(unpriced, null);
+    void idle; // no calls: it cost nothing
+    const collector = app.get(OutcomeCostCollector);
+    const costs = async () =>
+      (await admin.get(`${list}?agentVersionId=${version}`).expect(200)).body
+        .items as { taskId: string; costUsd: string | null }[];
+    // Finished within the settling time: not read yet.
+    await collector.tick(new Date(Date.now() - 3_600_000));
+    expect((await costs()).every((outcome) => outcome.costUsd === null)).toBe(
+      true,
+    );
+    expect(await collector.tick()).toBeGreaterThanOrEqual(5);
+    expect(await collector.tick()).toBe(0);
+
+    const outcomes = await costs();
+    const costOf = (taskId: string) =>
+      outcomes.find((outcome) => outcome.taskId === taskId)?.costUsd;
+    expect(costOf(cheap)).toBe('0.100000');
+    expect(costOf(unpriced)).toBeNull();
+    expect(costOf(idle)).toBe('0.000000');
+
+    const measures = (
+      await admin.get(`${summary}?agentVersionId=${version}`).expect(200)
+    ).body.groups[0].measures;
+    expect(measures).toMatchObject({
+      costedOutcomes: 4,
+      costUsd: '1.000000',
+      // Both successes were costed: $1 for two.
+      costPerSucceededTaskUsd: '0.500000',
+    });
+
+    // A retry's later end: read again.
+    usage.spend(failed, '0.900000');
+    await succeeded(failed, new Date(Date.now() - 120_000));
+    expect(await collector.tick()).toBe(1);
+    const again = (
+      await admin.get(`${summary}?agentVersionId=${version}`).expect(200)
+    ).body.groups[0].measures;
+    expect(again).toMatchObject({
+      costUsd: '1.400000',
+      costPerSucceededTaskUsd: '0.466667',
+    });
   });
 
   it('tells nothing when the newer version is better, or there are too few', async () => {

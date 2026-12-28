@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -1834,6 +1834,9 @@ components:
           meanJudgeScore,
           meanVerificationRounds,
           medianDurationSeconds,
+          costedOutcomes,
+          costUsd,
+          costPerSucceededTaskUsd,
           failuresByReason,
         ]
       properties:
@@ -1869,6 +1872,16 @@ components:
         medianDurationSeconds:
           description: Created to finished, without the time paused or waiting for a review.
           oneOf: [{ type: number }, { type: "null" }]
+        costedOutcomes:
+          type: integer
+          minimum: 0
+          description: Outcomes whose cost is known (read from Pylon about a minute after the task finished; not those whose model has no price).
+        costUsd:
+          description: What the costed outcomes' tasks cost together, their own model calls without their subtasks' (US dollars, a decimal string); null with none.
+          oneOf: [{ type: string }, { type: "null" }]
+        costPerSucceededTaskUsd:
+          description: "`costUsd` over the costed outcomes that succeeded: what a success costs, failures included; null without one."
+          oneOf: [{ type: string }, { type: "null" }]
         failuresByReason:
           type: array
           items:
@@ -1998,6 +2011,7 @@ components:
           changesRequested,
           delivery,
           judgeScore,
+          costUsd,
           feedbackGood,
           feedbackBad,
           skills,
@@ -2035,6 +2049,9 @@ components:
           type: string
           enum: [none, pull_request_open, merged, closed_unmerged]
         judgeScore: { oneOf: [{ $ref: "#/components/schemas/Score" }, { type: "null" }] }
+        costUsd:
+          description: What the task's own model calls cost (Pylon, without its subtasks'), US dollars; null until it's read, or when a model has no price.
+          oneOf: [{ type: string }, { type: "null" }]
         feedbackGood: { type: integer, minimum: 0 }
         feedbackBad: { type: integer, minimum: 0 }
         skills:

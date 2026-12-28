@@ -31,6 +31,7 @@ import {
   type OutcomeMeasure,
 } from "@/lib/outcomes";
 import { formatTime } from "@/lib/tasks";
+import { dollars } from "@/lib/evaluations";
 
 type Props = PageProps<"/orgs/[organizationId]/agents/[agentId]/outcomes">;
 
@@ -345,6 +346,17 @@ function Overall({ measures }: { measures: OutcomeMeasures | undefined }) {
             {measures.meanJudgeScore === null
               ? "–"
               : measures.meanJudgeScore.toFixed(2)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-zinc-600 dark:text-zinc-400">Cost per success</dt>
+          <dd className="tabular-nums">
+            {dollars(measures.costPerSucceededTaskUsd)}
+            {measures.costedOutcomes < measures.outcomes ? (
+              <span className="ml-1 text-xs text-zinc-500">
+                ({measures.costedOutcomes} of {measures.outcomes} costed)
+              </span>
+            ) : null}
           </dd>
         </div>
         <div>

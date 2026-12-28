@@ -6,6 +6,11 @@ import type { Env } from '@kriterion/core';
 import { EvaluationsModule } from '@kriterion/evaluations';
 import { JudgementsModule } from '@kriterion/judgements';
 
+import {
+  OUTCOME_COSTS,
+  OutcomeCostCollector,
+  type OutcomeCosts,
+} from './outcome-cost-collector.js';
 import { OutcomeFolder } from './outcome-folder.js';
 import {
   OUTCOME_RETENTION,
@@ -39,6 +44,15 @@ import { TaskOutcomeMapper } from './task-outcome.mapper.js';
     OutcomePruner,
     RegressionsService,
     RegressionMonitor,
+    OutcomeCostCollector,
+    {
+      provide: OUTCOME_COSTS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): OutcomeCosts => ({
+        intervalMs: config.get('OUTCOME_COST_INTERVAL_MS', { infer: true }),
+        settleMs: config.get('OUTCOME_COST_SETTLE_MS', { infer: true }),
+      }),
+    },
     {
       provide: REGRESSION_CHECKS,
       inject: [ConfigService],
@@ -58,6 +72,11 @@ import { TaskOutcomeMapper } from './task-outcome.mapper.js';
       }),
     },
   ],
-  exports: [OutcomesService, OutcomePruner, RegressionMonitor],
+  exports: [
+    OutcomesService,
+    OutcomePruner,
+    RegressionMonitor,
+    OutcomeCostCollector,
+  ],
 })
 export class OutcomesModule {}

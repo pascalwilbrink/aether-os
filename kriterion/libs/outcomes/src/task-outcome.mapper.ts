@@ -36,6 +36,7 @@ export class TaskOutcomeMapper {
       changesRequested: entity.changesRequested,
       delivery: entity.delivery,
       judgeScore: entity.judgeScore,
+      costUsd: entity.costUsd,
       feedbackGood: Math.max(0, entity.feedbackGood),
       feedbackBad: Math.max(0, entity.feedbackBad),
       skills: entity.skills,

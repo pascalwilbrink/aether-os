@@ -7,3 +7,4 @@ export * from './measures.js';
 export * from './agent-version-regression.entity.js';
 export * from './regressions.service.js';
 export * from './regression-monitor.js';
+export * from './outcome-cost-collector.js';

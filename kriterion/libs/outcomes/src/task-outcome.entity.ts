@@ -55,6 +55,9 @@ export interface OutcomeKnowledge {
 ])
 // Retention.
 @Index('ix_task_outcomes_updated_at', ['updatedAt'])
+@Index('ix_task_outcomes_cost_pending', ['finishedAt'], {
+  where: '"status" IS NOT NULL AND "cost_checked_at" IS NULL',
+})
 export class TaskOutcomeEntity {
   @PrimaryColumn({ type: 'uuid', primaryKeyConstraintName: 'PK_task_outcomes' })
   taskId: string;
@@ -158,6 +161,17 @@ export class TaskOutcomeEntity {
 
   @Column({ type: 'double precision', nullable: true })
   judgeScore: number | null;
+
+  /**
+   * What the task's own model calls cost (Pylon, without its subtasks'),
+   * US dollars; null before it's read or when a call's model has no price.
+   */
+  @Column({ type: 'numeric', precision: 18, scale: 6, nullable: true })
+  costUsd: string | null;
+
+  /** When the cost was read (`OutcomeCostCollector`); null: still to read. */
+  @Column({ type: 'timestamptz', nullable: true })
+  costCheckedAt: Date | null;
 
   /** Counted from recorded and withdrawn ratings, so briefly below 0 out of order. */
   @Column({ type: 'integer', default: 0 })

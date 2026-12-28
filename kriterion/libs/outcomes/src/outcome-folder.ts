@@ -214,6 +214,8 @@ export class OutcomeFolder {
       outcome.cancelledBy = cancelledBy;
       outcome.finishedAt = at;
       outcome.judgeScore = judgeScore;
+      // A later end (a retry) may have cost more: read it again.
+      outcome.costCheckedAt = null;
     });
   }
 

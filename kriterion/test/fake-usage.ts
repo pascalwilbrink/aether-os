@@ -24,6 +24,13 @@ export class FakeUsage extends EvaluationUsage {
     });
   }
 
+  ownByTask(
+    organizationId: string,
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskUsage>> {
+    return this.byTask(organizationId, taskIds);
+  }
+
   byTask(
     _organizationId: string,
     taskIds: readonly string[],

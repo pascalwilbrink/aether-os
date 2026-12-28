@@ -49,6 +49,10 @@ export const zEnv = z.object({
   OUTCOME_PRUNE_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
   // How often agents' latest versions are checked for regressions against
   // the version before (docs/outcomes.md; 0: never, as in tests).
+  // How often finished tasks' cost is read from Pylon for their outcomes
+  // (0: never, as in tests), and how long after a task finished.
+  OUTCOME_COST_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
+  OUTCOME_COST_SETTLE_MS: z.coerce.number().int().min(0).default(60_000),
   REGRESSION_CHECK_INTERVAL_MS: z.coerce.number().int().min(0).default(900_000),
 });
 

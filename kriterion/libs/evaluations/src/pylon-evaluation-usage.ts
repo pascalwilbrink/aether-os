@@ -22,7 +22,7 @@ export interface PylonUsageOptions {
 const BATCH = 100;
 
 /**
- * `EvaluationUsage` from Pylon's `GET …/usage?groupBy=task_tree` with
+ * `EvaluationUsage` from Pylon's `GET …/usage?groupBy=task_tree` (and `groupBy=task` for a task's own calls) with
  * Kriterion's own token (`platform:read`, which Pylon's usage takes from
  * platform services), the generated client. A refused token is renewed
  * once; anything but a 2xx is `UsageUnavailableError`.
@@ -46,14 +46,32 @@ export class PylonEvaluationUsage extends EvaluationUsage {
     });
   }
 
-  async byTask(
+  byTask(
     organizationId: string,
     taskIds: readonly string[],
+  ): Promise<Map<string, TaskUsage>> {
+    return this.collect(taskIds, (batch) =>
+      this.fetch(organizationId, { taskTreeId: batch, groupBy: 'task_tree' }),
+    );
+  }
+
+  ownByTask(
+    organizationId: string,
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskUsage>> {
+    return this.collect(taskIds, (batch) =>
+      this.fetch(organizationId, { taskId: batch, groupBy: 'task' }),
+    );
+  }
+
+  private async collect(
+    taskIds: readonly string[],
+    fetchBatch: (batch: string[]) => Promise<PylonApi.UsageItem[]>,
   ): Promise<Map<string, TaskUsage>> {
     const usage = new Map<string, TaskUsage>();
     for (let start = 0; start < taskIds.length; start += BATCH) {
       const batch = taskIds.slice(start, start + BATCH);
-      for (const item of await this.fetch(organizationId, batch)) {
+      for (const item of await fetchBatch(batch)) {
         if (item.group === null) continue;
         usage.set(item.group, {
           modelCalls: item.modelCalls,
@@ -68,7 +86,11 @@ export class PylonEvaluationUsage extends EvaluationUsage {
 
   private async fetch(
     organizationId: string,
-    taskTreeIds: string[],
+    query: {
+      taskTreeId?: string[];
+      taskId?: string[];
+      groupBy: 'task_tree' | 'task';
+    },
   ): Promise<PylonApi.UsageItem[]> {
     let refreshed = false;
     for (;;) {
@@ -77,7 +99,7 @@ export class PylonEvaluationUsage extends EvaluationUsage {
         answer = await PylonApi.getUsage({
           client: this.client,
           path: { organizationId },
-          query: { taskTreeId: taskTreeIds, groupBy: 'task_tree' },
+          query,
         });
       } catch (error) {
         throw this.unavailable(fetchFailure(error));
