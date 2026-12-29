@@ -397,6 +397,7 @@ build:
         'Wrote deploy/platform/index.ts',
         'Wrote deploy/platform/BOOTSTRAP.md',
         'Wrote deploy/platform/RESTORE.md',
+        'Wrote deploy/platform/drill.sh',
         'Wrote deploy/services/gamma/Pulumi.yaml',
         'Wrote deploy/services/gamma/index.ts',
       ]);
@@ -406,6 +407,7 @@ build:
         'platform/index.ts',
         'platform/BOOTSTRAP.md',
         'platform/RESTORE.md',
+        'platform/drill.sh',
         'services/gamma/Pulumi.yaml',
         'services/gamma/index.ts',
       ]) {
@@ -416,7 +418,7 @@ build:
       printed = [];
       await run(['generate']);
       expect(printed.every((line) => line.endsWith('is current'))).toBe(true);
-      expect(printed).toHaveLength(7);
+      expect(printed).toHaveLength(8);
 
       printed = [];
       await run(['check']);

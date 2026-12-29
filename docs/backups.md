@@ -1,6 +1,6 @@
 # Backups and restore
 
-Status: **design** (2026-12-29); **steps 1 and 2 built** (Postgres, Loculus's files and OpenBao's snapshots backed up on both of Faber's targets, `RESTORE.md` written by `faber generate`), not yet run against a real deployment. **(Proposal)** marks what to confirm.
+Status: **design** (2026-12-29); **steps 1 to 3 built** (Postgres, Loculus's files and OpenBao's snapshots backed up on both of Faber's targets, `RESTORE.md` and the drill's script `drill.sh` written by `faber generate`), not yet run against a real deployment. **(Proposal)** marks what to confirm.
 
 How a deployment of Aether-os keeps copies of what it can't rebuild, and how a person brings it back. Read with `../faber/CLAUDE.md` (the platform Faber deploys), `deletion.md` (what erasure promises) and `events.md` (the outbox and inbox a restore relies on).
 
@@ -29,7 +29,7 @@ How a deployment of Aether-os keeps copies of what it can't rebuild, and how a p
 | **OpenBao** (step 2, Proposal) | Its storage is **integrated storage** (Raft, one node) on both targets, so a consistent snapshot can be taken while it runs: `bao operator raft snapshot save` **hourly**, moved to the bucket's `openbao/` and kept for the retention period. The snapshot signs in with a policy that may read only `sys/storage/raft/snapshot` (`openbao-snapshot`, made by BOOTSTRAP.md): on Kubernetes a CronJob's own service account through Kubernetes auth, on Docker a periodic token at `platform/backups/openbao-token`. A snapshot is encrypted by OpenBao's own keys: it's useless without the unseal keys people keep offline, which is why both are needed to restore. Restoring: a fresh OpenBao, initialized and unsealed with throwaway keys, takes the snapshot (`snapshot restore -force`) and is then unsealed with the original keys. Nothing is deployed yet, so OpenBao starts on Raft; a deployment that ran on file storage moves with `bao operator migrate` (offline, once) before taking snapshots. |
 | **RabbitMQ** | **Not backed up.** A restore starts it empty, so messages in flight at the chosen moment are lost from the broker. They aren't lost from the platform: each service's outbox keeps a published event for 7 days and each inbox remembers a handled one for 30 (Krepis), so the restore **marks the outbox rows published in the hour before the moment as unpublished**; the relays send them again and every consumer drops the ones it had already handled. |
 | **Deletions after the moment** | A restore undoes what happened after its moment, **erasures included**. Before restoring, while the damaged databases can still be read, the person lists the accounts erased (Pistis's users with `status = 'deleted'`) and organizations and projects deleted or asked to be after the moment (Polis), and re-applies them afterwards: Pistis's `DELETE /v1/users/{id}` (`platform:manage`), and the owners ask again for an organization's deletion (open question 4). An organization whose deletion was asked before the moment comes back `deleting` and is deleted when its grace period ends, as before. |
-| **Restore drills** (Proposal) | A restore that's never been tried isn't a backup. **Monthly**, and after any change to how backups are taken, a person restores the latest backup into a **separate** stack (another namespace, or another Docker host) following `RESTORE.md`, and checks it (Restore drills); the time it took is the recovery time, recorded with the date. |
+| **Restore drills** (Proposal) | A restore that's never been tried isn't a backup. **Monthly**, and after any change to how backups are taken, a person (or their scheduler) runs **`deploy/platform/drill.sh`**: it restores the newest backups into **throwaway copies beside the live platform**, never in its place, checks them (Restore drills), writes the result and the time it took (the data's recovery time) to the bucket's `drills/`, and removes the copies. **Yearly**, and after a large change, a person restores the whole platform into a separate stack following `RESTORE.md` and runs the e2e flow against it, which the script doesn't (it starts no services). |
 | **Watching** (Proposal) | A backup that silently stops is found only by a restore. CloudNativePG reports the last successful backup and WAL archive on the cluster's status; on Docker, the backup container writes `latest.json` (the time and the backup's name) to the bucket after each upload. Who's told when it's older than twice the interval is open (question 5): nothing in the platform alerts people today. |
 
 ## Restoring
@@ -50,6 +50,14 @@ Faber writes **`deploy/platform/RESTORE.md`** with `faber generate`, for the tar
 
 ## Restore drills
 
+**The script** (`deploy/platform/drill.sh`, written by `faber generate` for the target from the descriptors; Faber runs none of it): `BACKUP_PATH=<bucket>/<prefix> bash deploy/platform/drill.sh`, with `rclone`'s remote `backup` set up for the bucket (as `RESTORE.md`), `docker` or `kubectl`, and `sha256sum`.
+
+- **Postgres.** Docker: the newest base backup (or the newest at or before `DRILL_MOMENT`), unpacked into a volume of its own and started as `aether-drill-postgres` **without a network**, from the live container's image. Kubernetes: a second CloudNativePG cluster, `aether-drill`, recovered from the live cluster's Barman store (`bootstrap.recovery`, `recoveryTarget.targetTime` with a moment), archiving nothing.
+- **Every database** is there with its `migrations` table (its last migration reported), and its tables are counted beside the live ones: fewer rows are expected (what happened after the backup isn't in it), so a table with less than half the live rows, or missing, is a warning, not a failure.
+- **Loculus's files:** a sample (`DRILL_FILES_SAMPLE`, 20) of those completed an hour before the backup, read from the bucket as they were then (`--s3-version-at`) and checked against the SHA-256 the restored database holds. One missing or different fails the drill.
+- **OpenBao:** a fresh one (`aether-drill-openbao`, without a network on Docker) initialized with a throwaway key takes the newest snapshot; with `DRILL_UNSEAL_KEYS` (a file of the original keys, kept offline) it's unsealed with them, which proves the snapshot and the keys belong together. Without them, a warning.
+- **The report** (each check `PASS`, `WARN` or `FAIL`, the recovery time, the result) goes to `backup:<path>/drills/<when>.txt`; the script exits 1 when a check failed. `DRILL_KEEP=1` leaves the copies to look at.
+
 After a restore, drill or real:
 
 - every service's `/health` is `200`, and its migrations have nothing pending;
@@ -61,7 +69,7 @@ After a restore, drill or real:
 
 1. **Postgres and files on both targets** (built, Faber): `aether:backup`, the platform's backups (Barman and a `ScheduledBackup` on Kubernetes; `pg_basebackup` and an uploading container on Docker), the hourly copy of Loculus's bucket, the secret in BOOTSTRAP.md, and `RESTORE.md`. Not yet run against a real deployment.
 2. **OpenBao's snapshots** (built, Faber): integrated storage (Raft) on both targets, an hourly snapshot to the bucket with an identity allowed only that, the policy in BOOTSTRAP.md, and its restore in `RESTORE.md`. Not yet run.
-3. **Drills by script**: a restore into a separate stack and the checks above, from one command.
+3. **Drills by script** (built, Faber: `drill.sh` for each target, tested against stand-ins for `docker` and `rclone`): the backups restored into throwaway copies and the checks above, from one command. Not yet run; the whole-platform drill with the e2e flow stays a person's.
 4. **An erasure ledger**: the IDs Pistis erased and Polis deleted, written outside the databases (the backup bucket's `erasures/`), so a restore re-applies them without reading the damaged databases.
 
 ## Open questions
@@ -72,4 +80,5 @@ After a restore, drill or real:
 4. **An operator's organization deletion:** re-applying an organization deleted after the moment needs one of its owners today. Should Polis offer the operator `platform:manage` a way to delete an organization (as Pistis does for accounts)?
 5. **Alerting:** who learns that a backup is late, and how (Kerykes has no platform operators to tell; Uptime Kuma isn't deployed)?
 6. **OpenBao's recovery point** is an hour, against Postgres's five minutes on Kubernetes: a secret written in between (a provider key, a GitHub App installation's) is lost and must be entered again. More often, or acceptable?
-7. **Retention:** 35 days of daily backups, or also monthly ones kept longer (at the cost of erased data living as long)?
+7. **Drills:** the script's OpenBao step passes the original unseal keys on `bao operator unseal`'s command line, inside a throwaway container (on Docker without a network): visible to the host's process list while it runs. Acceptable, or should the drill ask for them at the terminal? On Kubernetes the drill's pods are in the platform's namespace and its network policies; a policy that keeps them from the bucket (the recovered cluster reads it) would need an exception. And who schedules the monthly drill (a CronJob, the operator's own scheduler)?
+8. **Retention:** 35 days of daily backups, or also monthly ones kept longer (at the cost of erased data living as long)?

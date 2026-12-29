@@ -32,7 +32,9 @@ import {
   LIVEKIT_RTC_TCP_PORT,
   LIVEKIT_RTC_UDP_PORT,
 } from './components/target.js';
+import { DOCKER_IMAGES } from './components/docker.js';
 import type { Descriptor } from './descriptor.js';
+import { drillScript } from './drill.js';
 import type { ServiceEnvironment } from './environment.js';
 
 /** Where the generated programs live, at the workspace's root. */
@@ -245,6 +247,18 @@ export function platformProgram(
     {
       path: 'platform/RESTORE.md',
       text: restore(target, databases, Boolean(storage)),
+    },
+    {
+      path: 'platform/drill.sh',
+      text: drillScript({
+        target,
+        databases,
+        files: Boolean(storage),
+        images: {
+          postgres: DOCKER_IMAGES.postgres,
+          openbao: DOCKER_IMAGES.openbao,
+        },
+      }),
     },
   ];
 }
@@ -658,6 +672,16 @@ function restore(
     step(
       "**Check** it: every service's `/health` answers `200`; the main tables' row counts are close to what they were; a few of Loculus's files download and match their SHA-256; a person signs in. Then tell the organizations what happened after the moment and is lost. Record the date and how long it took.",
     ),
+    '',
+    '## Drills',
+    '',
+    `Monthly, and after any change to how backups are taken, run the drill (\`drill.sh\`, beside this file): it restores the newest backups into throwaway copies beside the live platform (${docker ? 'containers named `aether-drill-*`, without a network' : 'a CloudNativePG cluster `aether-drill` recovered from the bucket, and a pod `aether-drill-openbao`'}), checks every database, a sample of Loculus's files and OpenBao's snapshot, writes the result and the time it took to the bucket's \`drills/\`, and removes the copies. It exits 1 when a check failed.`,
+    '',
+    '```bash',
+    'BACKUP_PATH=<bucket>/<prefix> DRILL_UNSEAL_KEYS=<a file with the original keys> bash deploy/platform/drill.sh',
+    '```',
+    '',
+    "It doesn't start the services: once a year, or after a large change, restore into a separate stack following the steps above, and run the e2e flow against it (`pnpm --filter @aether-os/e2e flow`).",
     '',
   );
   return lines.join('\n');
