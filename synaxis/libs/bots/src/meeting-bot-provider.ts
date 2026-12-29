@@ -8,6 +8,8 @@ export interface BotDispatch {
   botName: string;
   joinAt: Date | null;
   capabilities: ApiTypes.BotCapability[];
+  /** A bot with `live_transcript`: its live token, for the address the provider sends it to. */
+  liveToken: string | null;
 }
 
 /** A status the provider reported, in Proxenos's words. */
@@ -52,6 +54,9 @@ export class ProviderUnavailableError extends Error {}
  */
 export abstract class MeetingBotProvider {
   readonly id = 'recall' as const;
+
+  /** Whether it can send live transcripts here (Synaxis has a public address for them). */
+  abstract readonly liveTranscripts: boolean;
 
   /** Whether the organization connected an account for it. */
   abstract isConnected(organizationId: string): Promise<boolean>;

@@ -53,6 +53,7 @@ export const CAPABILITIES: { value: BotCapability; label: string }[] = [
   { value: "transcribe", label: "Transcribe" },
   { value: "record_audio", label: "Record audio" },
   { value: "record_video", label: "Record video" },
+  { value: "live_transcript", label: "Live transcript" },
 ];
 const CAPABILITY_LABEL = Object.fromEntries(
   CAPABILITIES.map(({ value, label }) => [value, label]),
@@ -67,11 +68,11 @@ export const capabilitiesLabel = (capabilities: BotCapability[]) =>
 export function capabilitiesAllowed(retention: Retention): BotCapability[] {
   switch (retention) {
     case "video":
-      return ["transcribe", "record_audio", "record_video"];
+      return ["transcribe", "record_audio", "record_video", "live_transcript"];
     case "audio":
-      return ["transcribe", "record_audio"];
+      return ["transcribe", "record_audio", "live_transcript"];
     case "transcript":
-      return ["transcribe"];
+      return ["transcribe", "live_transcript"];
   }
 }
 
@@ -132,6 +133,27 @@ const TRANSCRIPT_STATUS: Record<Transcript["status"], string> = {
 };
 export const transcriptStatusLabel = (status: Transcript["status"]) =>
   TRANSCRIPT_STATUS[status];
+
+export type LiveSegments = Schemas["LiveSegments"];
+
+/** The window event `LiveMeeting` passes a stream's `segments` events on as. */
+export const LIVE_SEGMENTS_EVENT = "iris:live-segments";
+
+/**
+ * A live transcript's segments with a delivery's added: each ordinal once
+ * (a reconnect may bring some again), in order, the last `keep` only.
+ */
+export function withLiveSegments(
+  segments: Segment[],
+  items: Segment[],
+  keep = 200,
+): Segment[] {
+  const byOrdinal = new Map(segments.map((s) => [s.ordinal, s]));
+  for (const item of items) byOrdinal.set(item.ordinal, item);
+  return [...byOrdinal.values()]
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .slice(-keep);
+}
 
 /** `1:02:03` or `2:03`, from milliseconds into the call. */
 export function offsetLabel(ms: number): string {

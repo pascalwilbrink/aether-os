@@ -30,7 +30,9 @@ export interface BotFailed {
     | 'timeout'
     | 'removed'
     | null;
-  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+  capabilities: (
+    'record_audio' | 'record_video' | 'transcribe' | 'live_transcript'
+  )[];
 }
 
 /**
@@ -62,7 +64,9 @@ export interface BotJoined {
     | 'timeout'
     | 'removed'
     | null;
-  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+  capabilities: (
+    'record_audio' | 'record_video' | 'transcribe' | 'live_transcript'
+  )[];
 }
 
 /**
@@ -94,7 +98,9 @@ export interface BotLeft {
     | 'timeout'
     | 'removed'
     | null;
-  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+  capabilities: (
+    'record_audio' | 'record_video' | 'transcribe' | 'live_transcript'
+  )[];
 }
 
 /**
@@ -126,7 +132,9 @@ export interface BotRequested {
     | 'timeout'
     | 'removed'
     | null;
-  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+  capabilities: (
+    'record_audio' | 'record_video' | 'transcribe' | 'live_transcript'
+  )[];
 }
 
 /**

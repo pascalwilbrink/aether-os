@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, type Repository } from 'typeorm';
+import { LessThan, MoreThan, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -23,6 +23,9 @@ import type { ParsedTranscript } from './recall-media.js';
 import { participantByEmail, transcriptMarkdown } from './speakers.js';
 
 const SEGMENT_BATCH = 500;
+
+/** A live transcript older than this is deleted: meetings last at most 6 hours. */
+const LIVE_MAX_AGE_MS = 12 * 3_600_000;
 
 /** A conversation's transcripts' provider: Aether-os itself. */
 export const CONVERSATION_PROVIDER = 'aether';
@@ -177,6 +180,31 @@ export class TranscriptsService {
       kind: 'final',
       provider: CONVERSATION_PROVIDER,
     });
+  }
+
+  /**
+   * Deletes a bot's live transcript, once its final one is kept or given up
+   * (docs/synaxis.md, Invariants): the live one is never the record.
+   */
+  @Transactional()
+  async discardLive(botId: string): Promise<void> {
+    const live = await this.transcripts.findOneBy({ botId, kind: 'live' });
+    if (!live) return;
+    await this.transcripts.delete(live.id);
+    await this.meetings.recordChange(live.meetingId);
+  }
+
+  /**
+   * Deletes live transcripts left behind (a bot that never finished, its
+   * media never fetched): none outlives `LIVE_MAX_AGE_MS`, longer than any
+   * meeting lasts.
+   */
+  async sweepLive(now = new Date()): Promise<number> {
+    const result = await this.transcripts.delete({
+      kind: 'live',
+      createdAt: LessThan(new Date(now.getTime() - LIVE_MAX_AGE_MS)),
+    });
+    return result.affected ?? 0;
   }
 
   /** Whether a bot's final transcript is kept already. */

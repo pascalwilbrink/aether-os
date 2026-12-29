@@ -12,9 +12,12 @@ import {
 } from '@synaxis/core';
 import {
   AttendanceEntity,
+  MeetingChannelEntity,
   MeetingsService,
+  participantOfIdentity,
   type BotEntity,
   type MeetingEntity,
+  type RoomPresence,
 } from '@synaxis/meetings';
 
 import { candidatesOf, MediaMapper } from './media.mapper.js';
@@ -30,6 +33,8 @@ export class AttendanceService {
   constructor(
     @InjectRepository(AttendanceEntity)
     private readonly attendance: Repository<AttendanceEntity>,
+    @InjectRepository(MeetingChannelEntity)
+    private readonly channels: Repository<MeetingChannelEntity>,
     private readonly meetings: MeetingsService,
     private readonly mapper: MediaMapper,
   ) {}
@@ -95,5 +100,45 @@ export class AttendanceService {
         at: entry.at,
       })),
     );
+  }
+
+  /**
+   * Records someone joining or leaving one of the meeting's rooms, as the
+   * room provider saw it: the identity Synaxis issued names the participant
+   * for certain. A room Synaxis doesn't know, or a delivery seen before,
+   * adds nothing.
+   */
+  @Transactional()
+  async recordPresence(presence: RoomPresence): Promise<boolean> {
+    const channel = await this.channels.findOneBy({
+      roomName: presence.roomName,
+      medium: 'aether_room',
+    });
+    if (!channel) return false;
+    const meeting = await this.meetings.load(channel.meetingId);
+    if (!meeting) return false;
+    const seen = await this.attendance.existsBy({
+      channelId: channel.id,
+      speakerKey: presence.identity,
+      action: presence.action,
+      at: presence.at,
+    });
+    if (seen) return false;
+    const named = participantOfIdentity(presence.identity);
+    const participant = meeting.participants.find((p) => p.id === named);
+    await this.attendance.insert({
+      id: uuidv7(),
+      organizationId: meeting.organizationId,
+      meetingId: meeting.id,
+      channelId: channel.id,
+      botId: null,
+      participantId: participant?.id ?? null,
+      speakerKey: presence.identity,
+      name: (participant?.displayName ?? presence.name).slice(0, 200),
+      action: presence.action,
+      at: presence.at,
+    });
+    await this.meetings.recordChange(meeting.id);
+    return true;
   }
 }

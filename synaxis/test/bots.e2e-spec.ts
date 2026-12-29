@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
@@ -297,6 +298,152 @@ describe('Meeting bots and their media (e2e)', () => {
       status: 'failed',
       failure: { reason: 'not_admitted' },
     });
+  });
+
+  it('keeps a live transcript while the call runs, on the stream, until the final one is kept', async () => {
+    const m = await meeting();
+    const ada = m.participants.find((p) => p.displayName === 'Ada Lovelace')!;
+    // Without a public address there is none.
+    bots.liveTranscripts = false;
+    expect(
+      (await send(m, 409, 'k0', { capabilities: ['live_transcript'] })).body
+        .code,
+    ).toBe('MEETING_LIVE_TRANSCRIPT_UNAVAILABLE');
+    bots.liveTranscripts = true;
+    const sent = await send(m, 202, 'k1', {
+      capabilities: ['live_transcript'],
+    });
+    expect(sent.body.capabilities).toEqual(['live_transcript', 'transcribe']);
+    const botId = sent.body.id;
+    await app.get(BotDispatcher).tick();
+    const token = bots.dispatched[0].liveToken!;
+    expect(token).toMatch(/^[\w-]{32}$/);
+
+    const realtime = (t: string, body: unknown, id = botId) =>
+      request(app.getHttpServer())
+        .post(`/v1/recall/realtime/${id}/?token=${encodeURIComponent(t)}`)
+        .send(body as object);
+    const said = (text: string, start: number, email?: string) => ({
+      event: 'transcript.data',
+      data: {
+        data: {
+          words: [word(text, start, start + 1)],
+          language_code: 'en',
+          participant: { id: 1, name: 'Ada', email },
+        },
+      },
+    });
+    // A wrong token, or another bot's, is refused.
+    await realtime('wrong', said('Hi', 1)).expect(401);
+    await realtime(token, said('Hi', 1), randomUUID()).expect(401);
+    await status(botId, m.id, 'in_call');
+    await realtime(token, said('Ship it', 1)).expect(204);
+    // Delivered again (Recall retries): nothing new.
+    await realtime(token, said('Ship it', 1)).expect(204);
+    await realtime(
+      token,
+      said('on Friday', 3, 'ada.lovelace@example.com'),
+    ).expect(204);
+    // Anything else is acknowledged and dropped.
+    await realtime(token, {
+      event: 'participant_events.join',
+      data: {},
+    }).expect(204);
+
+    const list = (
+      await (await viewer()).get(`${meetingUrl(m.id)}/transcripts`).expect(200)
+    ).body.items;
+    expect(list).toEqual([
+      expect.objectContaining({
+        kind: 'live',
+        status: 'processing',
+        segmentCount: 2,
+      }),
+    ]);
+    const live = list[0];
+    // Mapped once the call showed Ada's address.
+    expect(live.speakers).toEqual([
+      expect.objectContaining({ speakerKey: '1', participantId: ada.id }),
+    ]);
+    const segments = (
+      await (
+        await viewer()
+      )
+        .get(`${meetingUrl(m.id)}/transcripts/${live.id}/segments`)
+        .expect(200)
+    ).body.items;
+    expect(segments.map((s: { text: string }) => s.text)).toEqual([
+      'Ship it',
+      'on Friday',
+    ]);
+    const changes = await app
+      .get(DataSource)
+      .query(
+        `SELECT segments FROM meeting_changes WHERE meeting_id = $1 AND kind = 'segments' ORDER BY id`,
+        [m.id],
+      );
+    expect(
+      changes.map((c: { segments: { items: { text: string }[] } }) =>
+        c.segments.items.map((i) => i.text),
+      ),
+    ).toEqual([['Ship it'], ['on Friday']]);
+    // Never on RabbitMQ.
+    expect(
+      (await outboxEvents(app)).filter((e) =>
+        e.eventType.startsWith('transcript.'),
+      ),
+    ).toEqual([]);
+
+    // The final transcript replaces it.
+    await status(botId, m.id, 'done');
+    const server = await mediaServer(
+      new Map<string, unknown>([
+        [
+          '/transcript.json',
+          [
+            {
+              participant: {
+                id: 1,
+                name: 'Ada',
+                email: 'ada.lovelace@example.com',
+              },
+              words: [word('Ship it on Friday', 1, 4)],
+            },
+          ],
+        ],
+      ]),
+    );
+    try {
+      bots.mediaOf.set(botId, {
+        video: null,
+        audio: null,
+        transcript: { url: `${server.base}/transcript.json`, format: 'json' },
+        participantEvents: null,
+      });
+      await fromProxenos('meeting-bot.media-ready', {
+        botId,
+        meetingId: m.id,
+        providerBotId: bots.providerIds.get(botId),
+      });
+      await app.get(MediaCollector).tick();
+    } finally {
+      await server.close();
+    }
+    const after = (
+      await (await viewer()).get(`${meetingUrl(m.id)}/transcripts`).expect(200)
+    ).body.items;
+    expect(after).toEqual([expect.objectContaining({ kind: 'final' })]);
+    // Its words no longer go anywhere.
+    await realtime(token, said('Late', 9)).expect(204);
+    expect(
+      (
+        await (
+          await viewer()
+        )
+          .get(`${meetingUrl(m.id)}/transcripts`)
+          .expect(200)
+      ).body.items,
+    ).toHaveLength(1);
   });
 
   it('keeps the transcript, the recordings the retention allows and the attendance, then deletes them at the provider', async () => {

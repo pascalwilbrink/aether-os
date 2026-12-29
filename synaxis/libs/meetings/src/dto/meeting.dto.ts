@@ -4,6 +4,8 @@ import {
   zAddMeetingParticipantPath,
   zChannelRequest,
   zGetMeetingPath,
+  zJoinMeetingRoomPath,
+  zRoomJoin,
   zGetMeetingSettingsPath,
   zListMeetingsPath,
   zListMeetingsQuery,
@@ -48,3 +50,6 @@ export class MeetingSettingsRequest extends createZodDto(
   zMeetingSettingsRequest,
 ) {}
 export class MeetingSettingsResponse extends createZodDto(zMeetingSettings) {}
+
+export class JoinRoomParams extends createZodDto(zJoinMeetingRoomPath) {}
+export class RoomJoinResponse extends createZodDto(zRoomJoin) {}

@@ -56,7 +56,7 @@ const email = (value: unknown): string | null => {
 };
 
 /** Seconds (Recall's `relative`, or older `start_time`) as milliseconds. */
-function ms(value: unknown): number | null {
+export function ms(value: unknown): number | null {
   const seconds = isObject(value) ? value.relative : value;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
     ? Math.round(seconds * 1000)
@@ -64,7 +64,7 @@ function ms(value: unknown): number | null {
 }
 
 /** The participant an entry names: Recall's `participant`, or older `speaker`/`speaker_id`. */
-function who(entry: Json): ParsedSpeaker | null {
+export function who(entry: Json): ParsedSpeaker | null {
   const participant = isObject(entry.participant) ? entry.participant : null;
   const key = str(participant?.id ?? entry.speaker_id ?? entry.speaker);
   if (!key) return null;

@@ -35,6 +35,7 @@ import {
                 }),
                 scope: 'platform:read platform:manage',
               }),
+              config.get('SYNAXIS_PUBLIC_URL', { infer: true }) ?? null,
             )
           : new UnconfiguredMeetingBotProvider();
       },

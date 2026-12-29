@@ -78,6 +78,11 @@ export class MeetingBotsService {
         recordVideo: body.capabilities.includes('record_video'),
         recordAudio: body.capabilities.includes('record_audio'),
         transcribe: body.capabilities.includes('transcribe'),
+        realtimeTranscriptUrl:
+          body.capabilities.includes('transcribe') &&
+          body.realtimeTranscriptUrl?.startsWith('https://')
+            ? body.realtimeTranscriptUrl
+            : null,
         metadata: {
           organization_id: organizationId,
           meeting_id: body.meetingId,

@@ -22,6 +22,8 @@ Read the root `../CLAUDE.md` first, then `../docs/interaction.md` (Voice): the d
 
 ## In meetings (Synaxis, proposed: `../docs/synaxis.md`, Live transcripts and rooms)
 
+Synaxis's rooms are built (2026-12-29: LiveKit rooms named `synaxis-<channelId>`, identities `participant:<id>`, `../synaxis/CLAUDE.md`, Rooms); Echo's part below is still proposed.
+
 Echo is a worker for Synaxis's rooms (LiveKit, platform-run), never their owner: Synaxis keeps rooms, attendance, recordings and live transcripts (retention, `meeting:read`, its stream, purges); Echo processes audio and keeps nothing.
 
 - **The transcriber:** Synaxis asks Echo to transcribe a room (`POST /v1/transcriptions`, Synaxis's own token: the room, a subscribe-only join token, the channel and organization). Echo joins with Pipecat's LiveKit transport, runs speech to text per participant track (LiveKit identities Synaxis issued, so speakers are certain) and posts numbered batches of segments to Synaxis's `…/channels/{c}/live-segments` with its own token. Synaxis holds a lease and asks again when it lapses, so a restart loses seconds. Synaxis may also ask for a room's final transcript from its kept audio (batch speech to text).

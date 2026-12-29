@@ -5,3 +5,5 @@ export * from './recall-media.js';
 export * from './speakers.js';
 export * from './conversation-collector.js';
 export * from './conversation-transcript.js';
+export * from './live-transcripts.service.js';
+export * from './recall-realtime.js';

@@ -31,6 +31,8 @@ export interface paths {
          *     `external_call` channels that isn't ended (`MEETING_CHANNEL_INVALID`).
          *     Without a provider connected for the organization (Proxenos's
          *     Recall.ai connection), `MEETING_PROVIDER_UNAVAILABLE`.
+         *     `live_transcript` adds `transcribe`; without Synaxis's public address,
+         *     `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE`.
          *     `Idempotency-Key` required: the same key answers the same bot.
          */
         post: operations["sendMeetingBot"];
@@ -151,6 +153,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recall/realtime/{botId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Recall.ai's real-time events for one bot sent with
+         *     `live_transcript` (the URL Synaxis gave Recall when it sent the bot,
+         *     with the bot's own token, Recall's documented query-token option).
+         *     A `transcript.data` event's words become a segment of the call's
+         *     live transcript, on the meeting's stream; any other event is
+         *     acknowledged and dropped. Recall retries a failed delivery every
+         *     second, so a delivery seen before is acknowledged again. Not
+         *     through Proxenos: a live transcript is several requests a second
+         *     (`../docs/synaxis.md`, Live transcripts and rooms).
+         */
+        post: operations["recallRealtimeEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts": {
         parameters: {
             query?: never;
@@ -161,7 +192,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description The meeting's transcripts, newest first, each with its speakers. */
+        /**
+         * @description The meeting's transcripts, newest first, each with its speakers: a
+         *     call's live transcript (`kind: live`, `status: processing`) while it
+         *     runs and until its final one is kept, then its final ones.
+         */
         get: operations["listMeetingTranscripts"];
         put?: never;
         post?: never;
@@ -474,6 +509,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A short-lived token to join a live `aether_room` channel's room on
+         *     LiveKit as the caller's participant (identity `participant:<id>`,
+         *     their name as the meeting has it): it may publish and subscribe, for
+         *     an hour. Only a person taking part, with their own token
+         *     (`MEETING_NOT_PARTICIPANT`); a channel that isn't a live room is
+         *     `MEETING_CHANNEL_INVALID`.
+         */
+        post: operations["joinMeetingRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/livekit/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description LiveKit's webhooks for the rooms Synaxis opened
+         *     (`../docs/synaxis.md`, Live transcripts and rooms): a participant
+         *     joining or leaving is the meeting's attendance (the identity names
+         *     the participant for certain). Other events and rooms Synaxis
+         *     doesn't know are acknowledged and dropped. Sent as
+         *     `application/webhook+json`.
+         */
+        post: operations["liveKitWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meetings/{meetingId}/stream": {
         parameters: {
             query?: never;
@@ -486,7 +573,9 @@ export interface paths {
         };
         /**
          * @description Server-sent events: a `meeting` event with the whole `Meeting` at
-         *     once, then again after every change, each with an increasing `id`.
+         *     once, then again after every change, each with an increasing `id`;
+         *     and a `segments` event (`LiveSegments`) for each batch of a live
+         *     transcript's new segments, in the same order of IDs.
          *     A client reconnecting with `Last-Event-ID` gets the meeting as it is
          *     now and then what follows. A comment every 15 seconds keeps the
          *     connection open. The stream ends a minute after the meeting ended
@@ -562,7 +651,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID" | "MEETING_CONVERSATION_INVALID";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID" | "MEETING_CONVERSATION_INVALID" | "MEETING_LIVE_TRANSCRIPT_UNAVAILABLE" | "MEETING_NOT_PARTICIPANT";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DomainErrorCode"];
@@ -758,8 +847,8 @@ export interface components {
         };
         /**
          * @description Where the talk happens: `external_call` (a call on another platform,
-         *     reached by bots), `aether_room` (a room Aether-os hosts, later),
-         *     `aether_text` (a Hephaestus session, step 3).
+         *     reached by bots), `aether_room` (a room Aether-os hosts on LiveKit,
+         *     step 5), `aether_text` (a Hephaestus session, step 3).
          * @enum {string}
          */
         ChannelMedium: "external_call" | "aether_room" | "aether_text";
@@ -767,10 +856,10 @@ export interface components {
         ChannelStatus: "pending" | "live" | "ended" | "failed";
         ChannelRequest: {
             /** @enum {string} */
-            medium: "external_call" | "aether_text";
+            medium: "external_call" | "aether_room" | "aether_text";
             /**
              * Format: uri
-             * @description The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
+             * @description The call's `https` link; an `external_call` needs one, an `aether_room` or `aether_text` channel has none.
              */
             url?: string;
         };
@@ -792,6 +881,8 @@ export interface components {
              * @description The council version the session pinned, when a council takes part.
              */
             councilVersionId: string | null;
+            /** @description An `aether_room` channel's room on LiveKit, once it's open; people join it with `…/join`. */
+            roomName: string | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -813,8 +904,17 @@ export interface components {
             /** @description 0 for the defaults, never changed. */
             version: number;
         };
-        /** @enum {string} */
-        BotCapability: "record_audio" | "record_video" | "transcribe";
+        /**
+         * @description What a bot does: `transcribe` (always), `record_audio` and
+         *     `record_video` (as the meeting's retention allows), and
+         *     `live_transcript`: the transcript while the call runs, on the
+         *     meeting's stream. With it Recall transcribes in its low-latency
+         *     mode, in English only, and its final transcript is those words;
+         *     `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE` where Synaxis has no public
+         *     address for Recall to send them to.
+         * @enum {string}
+         */
+        BotCapability: "record_audio" | "record_video" | "transcribe" | "live_transcript";
         /** @enum {string} */
         BotStatus: "requested" | "dispatching" | "joining" | "waiting_room" | "in_call" | "left" | "failed" | "cancelled";
         /** @enum {string} */
@@ -955,6 +1055,25 @@ export interface components {
             items: components["schemas"]["Segment"][];
             /** @description The `after` for the next page; null at the end. */
             nextAfter: number | null;
+        };
+        RoomJoin: {
+            /** @description LiveKit's address for browsers (`wss://…`, `ws://` locally). */
+            url: string;
+            /** @description The join token; given to LiveKit's client */
+            token: string;
+            /** @description `participant:<id>` */
+            identity: string;
+            roomName: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @description New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them. */
+        LiveSegments: {
+            /** Format: uuid */
+            transcriptId: string;
+            /** Format: uuid */
+            channelId: string;
+            items: components["schemas"]["Segment"][];
         };
         SpeakerMappingRequest: {
             /** Format: uuid */
@@ -1323,6 +1442,37 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    recallRealtimeEvent: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path: {
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listMeetingTranscripts: {
@@ -1870,6 +2020,59 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    joinMeetingRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How to join the room */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomJoin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    liveKitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/webhook+json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     streamMeeting: {

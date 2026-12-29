@@ -81,6 +81,15 @@ export type MeetingBotRequest = {
    */
   joinAt?: string | null;
   capabilities: Array<MeetingBotCapability>;
+  /**
+   * Where Recall sends the transcript while the call runs (Synaxis's
+   * `…/recall/realtime/{botId}/?token=`, `../docs/synaxis.md`, Live
+   * transcripts and rooms): its `transcript.data` events, with
+   * Recall's streaming transcription in its low-latency mode
+   * (English). Only with `transcribe`; `https` only.
+   *
+   */
+  realtimeTranscriptUrl?: string | null;
 };
 
 /**

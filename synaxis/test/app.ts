@@ -4,10 +4,10 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
-import { configureHttpApp, EventConsumer } from '@synaxis/core';
+import { configureSynaxisApp, EventConsumer } from '@synaxis/core';
 import { MeetingBotProvider } from '@synaxis/bots';
 import { MediaFiles } from '@synaxis/media';
-import { MeetingConversations } from '@synaxis/meetings';
+import { MeetingConversations, RoomProvider } from '@synaxis/meetings';
 import { PolisClient } from '@synaxis/tenancy';
 
 import { AppModule } from '../src/app.module.js';
@@ -15,6 +15,7 @@ import { resetDatabase } from './database.js';
 import { FakeBots, FakeMediaFiles } from './fake-bots.js';
 import { FakeConversations } from './fake-conversations.js';
 import { FakePolis } from './fake-polis.js';
+import { FakeRooms } from './fake-rooms.js';
 import { tokens } from './tokens.js';
 
 /** The whole Synaxis app, configured as in server.ts, on an empty database. */
@@ -24,11 +25,13 @@ export async function createApp(): Promise<{
   bots: FakeBots;
   files: FakeMediaFiles;
   conversations: FakeConversations;
+  rooms: FakeRooms;
 }> {
   const polis = new FakePolis();
   const bots = new FakeBots();
   const files = new FakeMediaFiles();
   const conversations = new FakeConversations();
+  const rooms = new FakeRooms();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
@@ -38,8 +41,10 @@ export async function createApp(): Promise<{
     .useValue(files)
     .overrideProvider(MeetingConversations)
     .useValue(conversations)
+    .overrideProvider(RoomProvider)
+    .useValue(rooms)
     .compile();
-  const app = configureHttpApp(
+  const app = configureSynaxisApp(
     moduleRef.createNestApplication({ logger: false }),
   );
   await app.init();
@@ -53,6 +58,7 @@ export async function createApp(): Promise<{
     bots,
     files,
     conversations,
+    rooms,
   };
 }
 

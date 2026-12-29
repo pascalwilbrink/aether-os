@@ -1,9 +1,24 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryColumn,
+} from 'typeorm';
 
 import { TranscriptEntity } from './transcript.entity.js';
 
-/** One stretch of speech; inserted in batches, read in pages by `ordinal`. */
+/**
+ * One stretch of speech; inserted in batches, read in pages by `ordinal`.
+ * A live transcript's segments carry where each came from (`sourceKey`),
+ * so a delivery seen before adds nothing.
+ */
 @Entity({ name: 'transcript_segments' })
+@Index('uq_transcript_segments_source', ['transcriptId', 'sourceKey'], {
+  unique: true,
+  where: 'source_key IS NOT NULL',
+})
 export class TranscriptSegmentEntity {
   @PrimaryColumn({ type: 'uuid' })
   transcriptId: string;
@@ -26,4 +41,7 @@ export class TranscriptSegmentEntity {
 
   @Column({ type: 'text' })
   text: string;
+
+  @Column({ type: 'text', nullable: true })
+  sourceKey: string | null;
 }

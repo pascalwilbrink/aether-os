@@ -12,6 +12,7 @@ import { MediaFiles, readLocal, type FileToStore } from '@synaxis/media';
 
 /** The meeting bot provider, in memory: what was asked of it, and its answers. */
 export class FakeBots extends MeetingBotProvider {
+  liveTranscripts = true;
   connected = new Set<string>();
   /** What the next dispatches do. */
   next: 'ok' | 'refuse' | 'down' = 'ok';

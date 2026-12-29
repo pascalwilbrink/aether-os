@@ -117,6 +117,15 @@ export class BotEntity {
   @Column({ type: 'text' })
   idempotencyKey: string;
 
+  /**
+   * A bot with `live_transcript`: the token in the address its provider
+   * sends the live transcript to (docs/synaxis.md, Live transcripts and
+   * rooms), the same on every dispatch, so a retried one points at the
+   * same address.
+   */
+  @Column({ type: 'text', nullable: true })
+  liveToken: string | null;
+
   @Column({ type: 'text' })
   createdBy: string;
 

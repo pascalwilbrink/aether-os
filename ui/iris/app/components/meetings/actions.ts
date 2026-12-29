@@ -9,6 +9,7 @@ import {
   addMeetingParticipant,
   createMeeting,
   getMeeting,
+  joinMeetingRoom,
   removeMeetingChannel,
   removeMeetingParticipant,
   transitionMeeting,
@@ -38,7 +39,8 @@ import type { FormState } from "@/app/orgs/[organizationId]/projects/[projectId]
 /** A meeting in its scope, as its page read it (`version` for `If-Match`). */
 export type MeetingRef = MeetingScope & { meetingId: string; version: number };
 
-const pathOf = (ref: MeetingRef) => meetingPath({ ...ref, id: ref.meetingId });
+const pathOf = (ref: Omit<MeetingRef, "version">) =>
+  meetingPath({ ...ref, id: ref.meetingId });
 
 const synaxisMessageOf = (error: unknown) =>
   messageOf(error, {
@@ -271,6 +273,72 @@ export async function addConversationAction(
   }
   refresh();
   return {};
+}
+
+/**
+ * Adds the meeting's room: Aether-os hosts the call (LiveKit), opened when
+ * the meeting starts; its people join it from the meeting's page.
+ */
+export async function addRoomAction(ref: MeetingRef): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, pathOf(ref));
+  try {
+    await addMeetingChannel(
+      session.accessToken,
+      ref.organizationId,
+      ref.meetingId,
+      ref.version,
+      { medium: "aether_room" },
+    );
+  } catch (error) {
+    // Synaxis says why (one already, rooms not set up here, …).
+    return {
+      error: messageOf(error, {
+        FORBIDDEN:
+          "Your role doesn't allow that: meetings need editor or above in the project.",
+        VERSION_MISMATCH:
+          "The meeting has changed meanwhile; reload to see it.",
+      }),
+    };
+  }
+  refresh();
+  return {};
+}
+
+/** What joining a room gives the browser: where, and the token to get in. */
+export type RoomJoinState =
+  | { ok: true; url: string; token: string; expiresAt: string }
+  | { ok: false; error: string };
+
+/**
+ * A join token for the signed-in person in the meeting's room: only a
+ * person taking part, with their own sign-in (Synaxis checks).
+ */
+export async function joinRoomAction(
+  ref: Omit<MeetingRef, "version"> & { channelId: string },
+): Promise<RoomJoinState> {
+  const session = await requireOrganization(ref.organizationId, pathOf(ref));
+  try {
+    const join = await joinMeetingRoom(
+      session.accessToken,
+      ref.organizationId,
+      ref.meetingId,
+      ref.channelId,
+    );
+    return {
+      ok: true,
+      url: join.url,
+      token: join.token,
+      expiresAt: join.expiresAt,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: messageOf(error, {
+        MEETING_NOT_PARTICIPANT:
+          "Only the meeting's people join its room: ask its organizer to add you.",
+      }),
+    };
+  }
 }
 
 export async function removeChannelAction(

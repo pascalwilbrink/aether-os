@@ -17,6 +17,7 @@ export type ParticipantRequest = SynaxisSchemas["ParticipantRequest"];
 export type ParticipantUpdate = SynaxisSchemas["ParticipantUpdate"];
 export type ChannelRequest = SynaxisSchemas["ChannelRequest"];
 export type MeetingSettings = SynaxisSchemas["MeetingSettings"];
+export type RoomJoin = SynaxisSchemas["RoomJoin"];
 export type MeetingSettingsRequest = SynaxisSchemas["MeetingSettingsRequest"];
 
 const synaxis = <T>(
@@ -166,6 +167,19 @@ export const removeMeetingChannel = (
     `${meetingOf(organizationId, meetingId)}/channels/${channelId}`,
     token,
     { method: "DELETE", headers: ifMatch(version) },
+  );
+
+/** A join token for the caller's participant in one of the meeting's rooms (LiveKit). */
+export const joinMeetingRoom = (
+  token: string,
+  organizationId: string,
+  meetingId: string,
+  channelId: string,
+) =>
+  synaxis<RoomJoin>(
+    `${meetingOf(organizationId, meetingId)}/channels/${channelId}/join`,
+    token,
+    { method: "POST" },
   );
 
 /** The meeting's stream of changes (server-sent events), for Iris's route handler to pass on. */

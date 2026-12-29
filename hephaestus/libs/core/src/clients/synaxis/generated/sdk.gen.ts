@@ -37,6 +37,9 @@ import type {
   GetMeetingTranscriptData,
   GetMeetingTranscriptErrors,
   GetMeetingTranscriptResponses,
+  JoinMeetingRoomData,
+  JoinMeetingRoomErrors,
+  JoinMeetingRoomResponses,
   LeaveMeetingBotData,
   LeaveMeetingBotErrors,
   LeaveMeetingBotResponses,
@@ -58,9 +61,15 @@ import type {
   ListTranscriptSegmentsData,
   ListTranscriptSegmentsErrors,
   ListTranscriptSegmentsResponses,
+  LiveKitWebhookData,
+  LiveKitWebhookErrors,
+  LiveKitWebhookResponses,
   MapTranscriptSpeakerData,
   MapTranscriptSpeakerErrors,
   MapTranscriptSpeakerResponses,
+  RecallRealtimeEventData,
+  RecallRealtimeEventErrors,
+  RecallRealtimeEventResponses,
   RemoveMeetingChannelData,
   RemoveMeetingChannelErrors,
   RemoveMeetingChannelResponses,
@@ -140,6 +149,8 @@ export const listMeetingBots = <ThrowOnError extends boolean = false>(
  * `external_call` channels that isn't ended (`MEETING_CHANNEL_INVALID`).
  * Without a provider connected for the organization (Proxenos's
  * Recall.ai connection), `MEETING_PROVIDER_UNAVAILABLE`.
+ * `live_transcript` adds `transcribe`; without Synaxis's public address,
+ * `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE`.
  * `Idempotency-Key` required: the same key answers the same bot.
  *
  */
@@ -267,7 +278,42 @@ export const downloadMeetingRecording = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The meeting's transcripts, newest first, each with its speakers.
+ * Recall.ai's real-time events for one bot sent with
+ * `live_transcript` (the URL Synaxis gave Recall when it sent the bot,
+ * with the bot's own token, Recall's documented query-token option).
+ * A `transcript.data` event's words become a segment of the call's
+ * live transcript, on the meeting's stream; any other event is
+ * acknowledged and dropped. Recall retries a failed delivery every
+ * second, so a delivery seen before is acknowledged again. Not
+ * through Proxenos: a live transcript is several requests a second
+ * (`../docs/synaxis.md`, Live transcripts and rooms).
+ *
+ */
+export const recallRealtimeEvent = <ThrowOnError extends boolean = false>(
+  options: Options<RecallRealtimeEventData, ThrowOnError>,
+): RequestResult<
+  RecallRealtimeEventResponses,
+  RecallRealtimeEventErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RecallRealtimeEventResponses,
+    RecallRealtimeEventErrors,
+    ThrowOnError
+  >({
+    url: '/v1/recall/realtime/{botId}/',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The meeting's transcripts, newest first, each with its speakers: a
+ * call's live transcript (`kind: live`, `status: processing`) while it
+ * runs and until its final one is kept, then its final ones.
+ *
  */
 export const listMeetingTranscripts = <ThrowOnError extends boolean = false>(
   options: Options<ListMeetingTranscriptsData, ThrowOnError>,
@@ -639,8 +685,61 @@ export const removeMeetingChannel = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * A short-lived token to join a live `aether_room` channel's room on
+ * LiveKit as the caller's participant (identity `participant:<id>`,
+ * their name as the meeting has it): it may publish and subscribe, for
+ * an hour. Only a person taking part, with their own token
+ * (`MEETING_NOT_PARTICIPANT`); a channel that isn't a live room is
+ * `MEETING_CHANNEL_INVALID`.
+ *
+ */
+export const joinMeetingRoom = <ThrowOnError extends boolean = false>(
+  options: Options<JoinMeetingRoomData, ThrowOnError>,
+): RequestResult<
+  JoinMeetingRoomResponses,
+  JoinMeetingRoomErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    JoinMeetingRoomResponses,
+    JoinMeetingRoomErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join',
+    ...options,
+  });
+
+/**
+ * LiveKit's webhooks for the rooms Synaxis opened
+ * (`../docs/synaxis.md`, Live transcripts and rooms): a participant
+ * joining or leaving is the meeting's attendance (the identity names
+ * the participant for certain). Other events and rooms Synaxis
+ * doesn't know are acknowledged and dropped. Sent as
+ * `application/webhook+json`.
+ *
+ */
+export const liveKitWebhook = <ThrowOnError extends boolean = false>(
+  options: Options<LiveKitWebhookData, ThrowOnError>,
+): RequestResult<LiveKitWebhookResponses, LiveKitWebhookErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    LiveKitWebhookResponses,
+    LiveKitWebhookErrors,
+    ThrowOnError
+  >({
+    url: '/v1/livekit/webhook',
+    ...options,
+    headers: {
+      'Content-Type': 'application/webhook+json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Server-sent events: a `meeting` event with the whole `Meeting` at
- * once, then again after every change, each with an increasing `id`.
+ * once, then again after every change, each with an increasing `id`;
+ * and a `segments` event (`LiveSegments`) for each batch of a live
+ * transcript's new segments, in the same order of IDs.
  * A client reconnecting with `Last-Event-ID` gets the meeting as it is
  * now and then what follows. A comment every 15 seconds keeps the
  * connection open. The stream ends a minute after the meeting ended

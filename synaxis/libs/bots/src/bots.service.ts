@@ -1,3 +1,5 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+
 import {
   Injectable,
   Logger,
@@ -25,6 +27,7 @@ import {
   MeetingAccess,
   MeetingChannelInvalidError,
   MeetingClosedError,
+  MeetingLiveTranscriptUnavailableError,
   MeetingMapper,
   MeetingProviderUnavailableError,
   MeetingRetentionExceededError,
@@ -139,6 +142,12 @@ export class BotsService {
         request.capabilities ?? defaultCapabilities(meeting.retention),
       ),
     ];
+    if (capabilities.includes('live_transcript')) {
+      if (!capabilities.includes('transcribe')) capabilities.push('transcribe');
+      if (!this.provider.liveTranscripts) {
+        throw new MeetingLiveTranscriptUnavailableError();
+      }
+    }
     const needed = retentionNeeded(capabilities);
     if (!withinRetention(needed, meeting.retention)) {
       throw new MeetingRetentionExceededError(needed, meeting.retention);
@@ -211,6 +220,9 @@ export class BotsService {
       createdBy: this.access.subject(),
       createdAt: now,
       version: 1,
+      liveToken: fields.capabilities.includes('live_transcript')
+        ? randomBytes(24).toString('base64url')
+        : null,
       ...fields,
     });
     try {
@@ -339,6 +351,7 @@ export class BotsService {
           botName: bot.displayName,
           joinAt: meeting.scheduledStart,
           capabilities: bot.capabilities,
+          liveToken: bot.liveToken,
         },
       };
     }
@@ -547,6 +560,29 @@ export class BotsService {
   }
 
   /** A bot's meeting, whole (for the media collector). */
+  /**
+   * The bot a live transcript's delivery is for, when its token is the
+   * bot's (compared in constant time) and its transcript is still live: on
+   * its way, in the call, or just left with its media not yet kept. Null
+   * otherwise, the same for an unknown bot as for a wrong token.
+   */
+  async liveSource(
+    botId: string,
+    token: string,
+  ): Promise<{ bot: BotEntity; live: boolean } | null> {
+    const bot = await this.bots.findOneBy({ id: botId });
+    if (!bot?.liveToken) return null;
+    const expected = Buffer.from(bot.liveToken);
+    const given = Buffer.from(token);
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+      return null;
+    }
+    const live =
+      (ACTIVE_BOT_STATUSES.includes(bot.status) || bot.status === 'left') &&
+      ['none', 'pending', 'collecting'].includes(bot.mediaStatus);
+    return { bot, live };
+  }
+
   meetingOf(meetingId: string): Promise<MeetingEntity | null> {
     return this.meetings.load(meetingId);
   }

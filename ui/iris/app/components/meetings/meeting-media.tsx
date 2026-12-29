@@ -8,7 +8,9 @@ import {
   listMeetingAttendance,
   listMeetingRecordings,
   listMeetingTranscripts,
+  listTranscriptSegments,
   type Meeting,
+  type Transcript,
 } from "@/lib/api/synaxis";
 import { formatBytes } from "@/lib/files";
 import {
@@ -21,6 +23,7 @@ import {
   isBotActive,
   recordingDownloadHref,
   recordingStatusLabel,
+  speakerNames,
   transcriptPath,
   transcriptStatusLabel,
 } from "@/lib/meeting-media";
@@ -38,7 +41,11 @@ import {
   leaveBotAction,
   type MeetingMediaRef,
 } from "./media-actions";
+import { LiveTranscript } from "./live-transcript";
 import { SendBotForm } from "./media-forms";
+
+/** How much of a live transcript the page starts with. */
+const LIVE_TAIL = 200;
 
 /** A list from Synaxis, or null when it can't be read (the rest of the page still shows). */
 async function settled<T>(promise: Promise<T>): Promise<T | null> {
@@ -90,8 +97,68 @@ export async function MeetingMedia({
     activeParticipants(meeting).map((p) => [p.id, p.displayName]),
   );
 
+  // Active bots writing a live transcript, with what they wrote so far.
+  const liveBots = meeting.bots.filter(
+    (bot) =>
+      isBotActive(bot.status) && bot.capabilities.includes("live_transcript"),
+  );
+  const live = await Promise.all(
+    liveBots.map(async (bot) => {
+      const transcript =
+        transcripts?.items.find(
+          (t: Transcript) => t.kind === "live" && t.botId === bot.id,
+        ) ?? null;
+      const page = transcript
+        ? await settled(
+            listTranscriptSegments(
+              token,
+              scope.organizationId,
+              meeting.id,
+              transcript.id,
+              transcript.segmentCount > LIVE_TAIL
+                ? transcript.segmentCount - LIVE_TAIL - 1
+                : null,
+              LIVE_TAIL,
+            ),
+          )
+        : null;
+      return {
+        bot,
+        transcript,
+        segments: page?.items ?? [],
+        names: Object.fromEntries(
+          speakerNames(transcript?.speakers ?? [], activeParticipants(meeting)),
+        ),
+      };
+    }),
+  );
+
   return (
     <>
+      {live.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="font-medium">Live transcript</h2>
+          {live.map(({ bot, transcript, segments, names }) => (
+            <div key={bot.id} className="space-y-1">
+              {live.length > 1 ? (
+                <p className="text-sm font-medium">{callName(bot.channelId)}</p>
+              ) : null}
+              <LiveTranscript
+                transcriptId={transcript?.id ?? null}
+                channelId={bot.channelId}
+                initial={segments}
+                names={names}
+              />
+            </div>
+          ))}
+          <p className="text-xs text-zinc-500">
+            As the notes bot hears it, a few seconds behind; speakers the call
+            doesn&apos;t name are greyed. The final transcript replaces it when
+            the call ends.
+          </p>
+        </section>
+      ) : null}
+
       <section className="space-y-3">
         <h2 className="font-medium">Notes bot</h2>
         {meeting.bots.length === 0 ? (
@@ -183,9 +250,13 @@ export async function MeetingMedia({
                   {callName(transcript.channelId)}
                 </Link>
                 <span className="text-xs text-zinc-500">
-                  {transcriptStatusLabel(transcript.status)}
-                  {transcript.current ? "" : " (replaced)"} ·{" "}
-                  {transcript.segmentCount} segments ·{" "}
+                  {transcript.kind === "live"
+                    ? "Live"
+                    : transcriptStatusLabel(transcript.status)}
+                  {transcript.kind === "live" || transcript.current
+                    ? ""
+                    : " (replaced)"}{" "}
+                  · {transcript.segmentCount} segments ·{" "}
                   {transcript.speakers.length} speakers
                   {transcript.speakers.some((s) => !s.participantId)
                     ? `, ${transcript.speakers.filter((s) => !s.participantId).length} not known`

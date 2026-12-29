@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proxenos API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Connections to external systems (see `../docs/git.md`). For now: the
     GitHub App. An organization **connects** the app (installs it on a GitHub
@@ -878,6 +878,16 @@ components:
           minItems: 1
           uniqueItems: true
           items: { $ref: "#/components/schemas/MeetingBotCapability" }
+        realtimeTranscriptUrl:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2000
+          description: |
+            Where Recall sends the transcript while the call runs (Synaxis's
+            `…/recall/realtime/{botId}/?token=`, `../docs/synaxis.md`, Live
+            transcripts and rooms): its `transcript.data` events, with
+            Recall's streaming transcription in its low-latency mode
+            (English). Only with `transcribe`; `https` only.
     MeetingBotStatus:
       type: string
       enum: [requested, joining, waiting_room, in_call, call_ended, done, failed]

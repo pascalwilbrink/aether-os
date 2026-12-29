@@ -61,9 +61,25 @@ export class HttpRecallApi extends RecallApi {
   ): Promise<RecallBot> {
     const recordingConfig: Record<string, unknown> = { participant_events: {} };
     if (request.transcribe) {
+      // Live, Recall's low-latency mode (1 to 3 seconds; English only);
+      // otherwise its accurate one, which arrives minutes late.
       recordingConfig.transcript = {
-        provider: { recallai_streaming: { mode: 'prioritize_accuracy' } },
+        provider: {
+          recallai_streaming: request.realtimeTranscriptUrl
+            ? { mode: 'prioritize_low_latency', language_code: 'en' }
+            : { mode: 'prioritize_accuracy' },
+        },
+        diarization: { use_separate_streams_when_available: true },
       };
+      if (request.realtimeTranscriptUrl) {
+        recordingConfig.realtime_endpoints = [
+          {
+            type: 'webhook',
+            url: request.realtimeTranscriptUrl,
+            events: ['transcript.data'],
+          },
+        ];
+      }
     }
     // Recall records mixed video unless told not to.
     recordingConfig.video_mixed_mp4 = request.recordVideo ? {} : null;

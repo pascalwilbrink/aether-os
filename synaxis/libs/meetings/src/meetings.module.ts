@@ -25,6 +25,14 @@ import {
   MeetingConversations,
   UnconfiguredMeetingConversations,
 } from './meeting-conversations.js';
+import { MeetingChannelRuntime } from './meeting-channel-runtime.js';
+import { MeetingRoomsController } from './meeting-rooms.controller.js';
+import { MeetingRoomsService } from './meeting-rooms.service.js';
+import {
+  LiveKitRooms,
+  RoomProvider,
+  UnconfiguredRooms,
+} from './meeting-rooms.js';
 import { MeetingSettingsController } from './meeting-settings.controller.js';
 import { MeetingSettingsService } from './meeting-settings.service.js';
 import { MeetingStreamController } from './meeting-stream.controller.js';
@@ -53,6 +61,7 @@ import { MeetingsService } from './meetings.service.js';
     MeetingsController,
     MeetingStreamController,
     MeetingSettingsController,
+    MeetingRoomsController,
   ],
   providers: [
     {
@@ -75,6 +84,24 @@ import { MeetingsService } from './meetings.service.js';
           : new UnconfiguredMeetingConversations();
       },
     },
+    {
+      provide: RoomProvider,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): RoomProvider => {
+        const url = config.get('LIVEKIT_URL', { infer: true });
+        const key = config.get('LIVEKIT_API_KEY', { infer: true });
+        const secret = config.get('LIVEKIT_API_SECRET', { infer: true });
+        if (!url) return new UnconfiguredRooms();
+        if (!key || !secret) {
+          throw new Error(
+            'LIVEKIT_URL needs LIVEKIT_API_KEY and LIVEKIT_API_SECRET',
+          );
+        }
+        return new LiveKitRooms(url, key, secret);
+      },
+    },
+    MeetingChannelRuntime,
+    MeetingRoomsService,
     MeetingAccess,
     MeetingChangesService,
     MeetingMapper,
@@ -83,6 +110,7 @@ import { MeetingsService } from './meetings.service.js';
   ],
   exports: [
     MeetingConversations,
+    RoomProvider,
     MeetingAccess,
     MeetingChangesService,
     MeetingMapper,

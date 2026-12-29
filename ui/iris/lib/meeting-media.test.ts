@@ -6,6 +6,7 @@ import {
   botRequestOf,
   callsForBots,
   capabilitiesAllowed,
+  withLiveSegments,
   capabilitiesLabel,
   isBotActive,
   mappingNote,
@@ -42,15 +43,34 @@ describe("bots", () => {
   });
 
   it("allows what the meeting may keep", () => {
-    expect(capabilitiesAllowed("transcript")).toEqual(["transcribe"]);
+    expect(capabilitiesAllowed("transcript")).toEqual([
+      "transcribe",
+      "live_transcript",
+    ]);
     expect(capabilitiesAllowed("audio")).toEqual([
       "transcribe",
       "record_audio",
+      "live_transcript",
     ]);
-    expect(capabilitiesAllowed("video")).toHaveLength(3);
+    expect(capabilitiesAllowed("video")).toHaveLength(4);
     expect(capabilitiesLabel(["record_audio", "transcribe"])).toBe(
       "Transcribe, Record audio",
     );
+  });
+
+  it("adds a live transcript's new segments once each, in order", () => {
+    const seg = (ordinal: number, text = `s${ordinal}`) => ({
+      ordinal,
+      speakerKey: "1",
+      startMs: ordinal * 1000,
+      endMs: ordinal * 1000 + 500,
+      text,
+    });
+    const now = withLiveSegments([seg(0), seg(1)], [seg(1, "again"), seg(2)]);
+    expect(now.map((s) => s.text)).toEqual(["s0", "again", "s2"]);
+    expect(withLiveSegments(now, [seg(3)], 2).map((s) => s.ordinal)).toEqual([
+      2, 3,
+    ]);
   });
 
   it("offers calls without an active bot", () => {
