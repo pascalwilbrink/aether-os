@@ -19,6 +19,7 @@ export const PLATFORM_VARIABLES = [
   'PISTIS_CLIENTS',
   'S3_ENDPOINT',
   'S3_PUBLIC_ENDPOINT',
+  'LIVEKIT_URL',
 ] as const;
 
 export type PlatformVariable = (typeof PLATFORM_VARIABLES)[number];
@@ -61,6 +62,9 @@ export function serviceEnvironment(
 ): EnvVar[] {
   const { service } = descriptor;
   const app = descriptor.kind === 'next-app';
+  // An app's and a Python app's secrets come from the target's secret
+  // objects: only a NestJS service loads its own (Krepis's loadOwnSecrets).
+  const ownSecrets = descriptor.kind === 'nest-service';
   const env: EnvVar[] = [
     { name: 'NODE_ENV', value: 'production' },
     { name: 'PORT', value: String(descriptor.port) },
@@ -117,6 +121,13 @@ export function serviceEnvironment(
               : platform.storage.publicEndpoint,
         });
         break;
+      case 'LIVEKIT_URL':
+        // Optional for everyone who reads it (Synaxis, Echo): left out while
+        // the platform runs no rooms, so they deploy without them.
+        if (platform.rooms) {
+          env.push({ name: variable, value: platform.rooms.url });
+        }
+        break;
       case 'PISTIS_CLIENTS':
         if (!parts.pistisClients) {
           throw new Error(
@@ -167,7 +178,7 @@ export function serviceEnvironment(
   for (const [name, value] of sortedEntries(descriptor.config)) {
     env.push({ name, value });
   }
-  if (app) {
+  if (!ownSecrets) {
     for (const [name] of sortedEntries(descriptor.secrets)) {
       env.push(secret(name));
     }

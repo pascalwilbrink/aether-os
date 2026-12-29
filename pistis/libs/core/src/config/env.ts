@@ -283,6 +283,19 @@ const DEV_CLIENTS = [
     // files in Loculus.
     platform_permissions: ['platform:read', 'platform:manage', 'files:manage'],
   },
+  // Echo (client credentials, platform service): the rooms' transcriber,
+  // sending what it hears to Synaxis (docs/synaxis.md, Live transcripts and
+  // rooms).
+  {
+    client_id: 'echo',
+    client_secret: 'echo-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    // platform:manage: posting a room's live segments to Synaxis.
+    platform_permissions: ['platform:manage'],
+  },
   // The platform's OPA (client credentials, its oauth2 credentials):
   // pulling the policy bundle from Themis.
   {

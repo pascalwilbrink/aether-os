@@ -20,13 +20,21 @@ pistisClient:
     - platform:manage
     - files:manage
 calls:
+  - echo
   - hephaestus
   - loculus
   - polis
   - proxenos
+config:
+  LIVEKIT_API_KEY: synaxis
 secrets:
+  LIVEKIT_API_SECRET: platform/livekit/api-secret
   PISTIS_CLIENT_SECRET: platform/pistis-clients/synaxis
 
+# Rooms: LIVEKIT_API_KEY and LIVEKIT_API_SECRET are the platform's LiveKit's
+# key too (faber generate reads them here), and LIVEKIT_URL its public route.
 # Optional, not set (add to config or secrets to set): SYNAXIS_PUBLIC_URL
-# (Recall.ai's live transcripts), LIVEKIT_URL and LIVEKIT_API_KEY (rooms; with
-# LIVEKIT_API_SECRET in OpenBao, e.g. platform/livekit/synaxis).
+# (Recall.ai's live transcripts), and ROOM_RECORDINGS_S3_BUCKET, _ENDPOINT,
+# _REGION, _ACCESS_KEY_ID (rooms' recordings, LiveKit's egress's staging
+# bucket; with ROOM_RECORDINGS_S3_SECRET_ACCESS_KEY in OpenBao; the
+# platform's LiveKit has no egress yet).

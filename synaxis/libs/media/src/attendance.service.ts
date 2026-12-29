@@ -14,6 +14,7 @@ import {
   AttendanceEntity,
   MeetingChannelEntity,
   MeetingsService,
+  isTranscriberIdentity,
   participantOfIdentity,
   type BotEntity,
   type MeetingEntity,
@@ -110,6 +111,8 @@ export class AttendanceService {
    */
   @Transactional()
   async recordPresence(presence: RoomPresence): Promise<boolean> {
+    // The room's transcriber listens; it isn't one of the meeting's people.
+    if (isTranscriberIdentity(presence.identity)) return false;
     const channel = await this.channels.findOneBy({
       roomName: presence.roomName,
       medium: 'aether_room',

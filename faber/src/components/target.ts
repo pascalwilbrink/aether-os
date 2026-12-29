@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type * as pulumi from '@pulumi/pulumi';
 
-import type { EnvVar, RouteSpec, WorkloadSpec } from './model.js';
+import type { EnvVar, RoomsSpec, RouteSpec, WorkloadSpec } from './model.js';
 
 /**
  * What a target makes for one service (CLAUDE.md, Components and targets).
@@ -149,3 +149,34 @@ export const RUSTFS_SECRET_VARIABLE = 'RUSTFS_SECRET_KEY';
 
 /** RustFS's S3 API port. */
 export const RUSTFS_PORT = 9000;
+
+/**
+ * LiveKit's ports: its API and signalling (behind the route), and the media
+ * it carries itself, TCP and one UDP port (single-port mode), which can't go
+ * through an HTTP ingress and are published on the host.
+ */
+export const LIVEKIT_PORT = 7880;
+export const LIVEKIT_RTC_TCP_PORT = 7881;
+export const LIVEKIT_RTC_UDP_PORT = 7882;
+
+/** The variable LiveKit reads its keys from (`<key>: <secret>`). */
+export const LIVEKIT_KEYS_VARIABLE = 'LIVEKIT_KEYS';
+
+/**
+ * LiveKit's configuration (`LIVEKIT_CONFIG`; JSON is YAML): its ports, the
+ * host's public address found by STUN for media, webhooks signed with the
+ * API key, and rooms kept until Synaxis closes them. Single node (no
+ * Redis), so no egress yet (CLAUDE.md, open questions).
+ */
+export function livekitConfig(spec: RoomsSpec, webhookUrl: string): string {
+  return JSON.stringify({
+    port: LIVEKIT_PORT,
+    rtc: {
+      tcp_port: LIVEKIT_RTC_TCP_PORT,
+      udp_port: LIVEKIT_RTC_UDP_PORT,
+      use_external_ip: true,
+    },
+    webhook: { api_key: spec.apiKey, urls: [webhookUrl] },
+    room: { empty_timeout: 3600 },
+  });
+}

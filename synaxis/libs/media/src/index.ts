@@ -7,3 +7,6 @@ export * from './conversation-collector.js';
 export * from './conversation-transcript.js';
 export * from './live-transcripts.service.js';
 export * from './recall-realtime.js';
+export * from './room-recorder.js';
+export * from './room-recording-storage.js';
+export * from './room-transcription.js';

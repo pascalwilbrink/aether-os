@@ -8,6 +8,7 @@ import type {
   DockerPlatform,
   EnvVar,
   PlatformOutputs,
+  RoomsSpec,
   RouteSpec,
   StorageSpec,
   WorkloadSpec,
@@ -16,6 +17,11 @@ import {
   busPermissions,
   cpus,
   fillTemplate,
+  LIVEKIT_KEYS_VARIABLE,
+  LIVEKIT_PORT,
+  LIVEKIT_RTC_TCP_PORT,
+  LIVEKIT_RTC_UDP_PORT,
+  livekitConfig,
   mebibytes,
   OPA_PORT,
   OPA_SECRET_VARIABLE,
@@ -40,6 +46,7 @@ export const DOCKER_IMAGES = {
   curl: 'curlimages/curl:8.13.0',
   opa: 'openpolicyagent/opa:1.4.2',
   rustfs: 'rustfs/rustfs:1.0.5',
+  livekit: 'livekit/livekit-server:v1.9.4',
 };
 
 const LABELS = [{ label: 'aether-os.part-of', value: 'aether-os' }];
@@ -400,6 +407,8 @@ export interface DockerPlatformArgs {
   themisPort?: number;
   /** The storage for Loculus (RustFS), once OpenBao is bootstrapped. */
   storage?: StorageSpec;
+  /** The media server for Synaxis's rooms (LiveKit), once OpenBao is bootstrapped. */
+  rooms?: RoomsSpec;
   /** How the platform reads its secrets (default: OpenBao, with BAO_TOKEN). */
   readSecret?: SecretReader;
   /** Let's Encrypt's account address: with it, Traefik serves HTTPS. */
@@ -661,6 +670,50 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
       };
     }
 
+    let rooms: PlatformOutputs['rooms'];
+    if (args.rooms && bootstrapped) {
+      const route = {
+        service: 'livekit',
+        port: LIVEKIT_PORT,
+        host: args.rooms.host,
+        path: '/',
+      };
+      const { webhook } = args.rooms;
+      new docker.Container(
+        'livekit',
+        {
+          name: 'aether-livekit',
+          image: image('livekit'),
+          envs: [
+            `LIVEKIT_CONFIG=${livekitConfig(
+              args.rooms,
+              `http://${webhook.service}:${webhook.port}${webhook.path}`,
+            )}`,
+            pulumi.interpolate`${LIVEKIT_KEYS_VARIABLE}=${args.rooms.apiKey}: ${secret(args.rooms.secretPath)}`,
+          ],
+          // Media can't go through Traefik: on the host's own ports.
+          ports: [
+            { internal: LIVEKIT_RTC_TCP_PORT, external: LIVEKIT_RTC_TCP_PORT },
+            {
+              internal: LIVEKIT_RTC_UDP_PORT,
+              external: LIVEKIT_RTC_UDP_PORT,
+              protocol: 'udp',
+            },
+          ],
+          networksAdvanced: on('livekit'),
+          ...hardened,
+          labels: [
+            ...LABELS,
+            ...traefikLabels(route, args.domain, 'aether', tls),
+          ],
+        },
+        parent,
+      );
+      rooms = {
+        url: appUrl(tls ? 'wss' : 'ws', args.domain, route),
+      };
+    }
+
     this.outputs = pulumi
       .all([network.name, postgresAdmin, rabbitmqAdmin])
       .apply(
@@ -676,6 +729,7 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
           otlpEndpoint: args.otlpEndpoint,
           opaUrl,
           storage,
+          rooms,
           openbaoAddr: 'http://openbao:8200',
           openbaoBootstrapped: bootstrapped,
           postgresHost: 'postgres',

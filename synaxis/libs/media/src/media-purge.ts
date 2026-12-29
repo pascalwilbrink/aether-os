@@ -5,11 +5,13 @@ import { OnDomainEvent, TENANT_PURGE, type TenantPurge } from '@synaxis/core';
 
 import { MediaFiles } from './media-files.js';
 import { RecordingsService } from './recordings.service.js';
+import { RoomRecordingStorage } from './room-recording-storage.js';
 import { TranscriptsService } from './transcripts.service.js';
 
 /**
  * A deleted organization's or project's recordings and transcripts in
- * Loculus, and its bots' copies at the provider, before Krepis's purge
+ * Loculus, its rooms' recordings still in the staging bucket, and its
+ * bots' copies at the provider, before Krepis's purge
  * deletes the rows (docs/deletion.md). A project's meetings' files are the
  * organization's in Loculus, so they're deleted here; an organization's go
  * with Loculus's own purge too.
@@ -24,6 +26,7 @@ export class MediaPurge {
     private readonly files: MediaFiles,
     private readonly recordings: RecordingsService,
     private readonly transcripts: TranscriptsService,
+    private readonly staging: RoomRecordingStorage,
   ) {}
 
   @OnDomainEvent(TENANT_PURGE)
@@ -45,6 +48,15 @@ export class MediaPurge {
     ];
     for (const fileId of fileIds) {
       await this.files.remove(tenant.organizationId, fileId);
+    }
+    // Rooms' recordings not collected yet, still in the staging bucket.
+    for (const key of await this.recordings.stagedOf({
+      organizationId: tenant.organizationId,
+      meetingIds,
+    })) {
+      await this.staging.remove(key).catch((error: unknown) => {
+        this.logger.warn(`Staging copy ${key}: ${(error as Error).message}`);
+      });
     }
     for (const bot of await this.bots.findAll({
       organizationId: tenant.organizationId,

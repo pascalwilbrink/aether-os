@@ -29,6 +29,14 @@ import { LiveTranscriptsService } from './live-transcripts.service.js';
 import { LiveKitWebhookController } from './livekit-webhook.controller.js';
 import { RecallRealtimeController } from './recall-realtime.controller.js';
 import { RecordingsService } from './recordings.service.js';
+import { RoomRecorder } from './room-recorder.js';
+import { RoomSegmentsController } from './room-segments.controller.js';
+import { RoomTranscription } from './room-transcription.js';
+import {
+  RoomRecordingStorage,
+  S3RoomRecordingStorage,
+  UnconfiguredRoomRecordingStorage,
+} from './room-recording-storage.js';
 import { TranscriptsService } from './transcripts.service.js';
 
 /** Recordings, transcripts and attendance, and fetching bots' media into Loculus. */
@@ -49,6 +57,7 @@ import { TranscriptsService } from './transcripts.service.js';
     MediaController,
     RecallRealtimeController,
     LiveKitWebhookController,
+    RoomSegmentsController,
   ],
   providers: [
     {
@@ -71,8 +80,33 @@ import { TranscriptsService } from './transcripts.service.js';
           : new UnconfiguredMediaFiles();
       },
     },
+    {
+      provide: RoomRecordingStorage,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): RoomRecordingStorage => {
+        const bucket = config.get('ROOM_RECORDINGS_S3_BUCKET', { infer: true });
+        return bucket
+          ? new S3RoomRecordingStorage({
+              bucket,
+              endpoint: config.get('ROOM_RECORDINGS_S3_ENDPOINT', {
+                infer: true,
+              }),
+              region: config.get('ROOM_RECORDINGS_S3_REGION', { infer: true }),
+              accessKeyId: config.get('ROOM_RECORDINGS_S3_ACCESS_KEY_ID', {
+                infer: true,
+              }),
+              secretAccessKey: config.get(
+                'ROOM_RECORDINGS_S3_SECRET_ACCESS_KEY',
+                { infer: true },
+              ),
+            })
+          : new UnconfiguredRoomRecordingStorage();
+      },
+    },
     AttendanceService,
     ConversationCollector,
+    RoomRecorder,
+    RoomTranscription,
     LiveTranscriptsService,
     MediaCollector,
     MediaMapper,
@@ -80,6 +114,11 @@ import { TranscriptsService } from './transcripts.service.js';
     RecordingsService,
     TranscriptsService,
   ],
-  exports: [MediaCollector, ConversationCollector],
+  exports: [
+    MediaCollector,
+    ConversationCollector,
+    RoomRecorder,
+    RoomTranscription,
+  ],
 })
 export class MediaModule {}

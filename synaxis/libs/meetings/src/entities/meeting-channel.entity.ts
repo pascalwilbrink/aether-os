@@ -16,6 +16,9 @@ import { MeetingEntity } from './meeting.entity.js';
 /** Where a meeting's talk happens (docs/synaxis.md, Channels). */
 @Entity({ name: 'meeting_channels' })
 @Index('ix_meeting_channels_meeting', ['meetingId', 'id'])
+@Index('ix_meeting_channels_transcribe', ['transcribeAfter'], {
+  where: `medium = 'aether_room'`,
+})
 export class MeetingChannelEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -59,7 +62,24 @@ export class MeetingChannelEntity {
   councilVersionId: string | null;
 
   /**
-   * An ended `aether_text` channel's conversation: when it became the
+   * An `aether_room` channel's current transcription by Echo
+   * (docs/synaxis.md, Live transcripts and rooms): its ID (segments for
+   * another are refused), when it's next looked at (its lease running out,
+   * a retry, or stopping it once the room closed; null when nothing's due),
+   * and the asks that failed in a row.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  transcriptionId: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  transcribeAfter: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  transcribeAttempts: number;
+
+  /**
+   * An ended channel's transcript (an `aether_text` channel's conversation,
+   * an `aether_room` channel's live segments): when it became the
    * channel's transcript (or was given up), how many tries, and not before
    * when the next.
    */

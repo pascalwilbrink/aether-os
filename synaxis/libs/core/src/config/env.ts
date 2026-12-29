@@ -60,6 +60,24 @@ export const zEnv = z.object({
   LIVEKIT_URL: z.url({ protocol: /^wss?$/ }).optional(),
   LIVEKIT_API_KEY: z.string().min(1).optional(),
   LIVEKIT_API_SECRET: z.string().min(32).optional(),
+  /**
+   * Echo, the rooms' transcriber (docs/synaxis.md, Live transcripts and
+   * rooms; its own token, `platform:manage`): asked to transcribe each live
+   * room, it sends what it hears back as live segments. Without it rooms
+   * have no transcript.
+   */
+  ECHO_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * Rooms' recordings (LiveKit's egress): the S3-compatible bucket egress
+   * writes them to (its own configuration), read here once and moved into
+   * Loculus. Without the bucket, rooms aren't recorded.
+   */
+  ROOM_RECORDINGS_S3_BUCKET: z.string().min(1).optional(),
+  /** The bucket's S3 endpoint as Synaxis reaches it; AWS's own without it. */
+  ROOM_RECORDINGS_S3_ENDPOINT: z.url().optional(),
+  ROOM_RECORDINGS_S3_REGION: z.string().min(1).default('us-east-1'),
+  ROOM_RECORDINGS_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  ROOM_RECORDINGS_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /** How often each instance's dispatcher looks at bots due (ms); 0 turns it off (tests). */
   BOT_DISPATCH_POLL_MS: z.coerce.number().int().nonnegative().default(5000),
   /** The largest recording or transcript fetched from a provider, in bytes. */

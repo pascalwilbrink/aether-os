@@ -34,6 +34,12 @@ export interface PlatformOutputs {
    * until OpenBao is bootstrapped (its keys).
    */
   storage?: { endpoint: string; publicEndpoint: string };
+  /**
+   * The rooms' media server (Proposal: LiveKit, for Synaxis's rooms and
+   * Echo): its public address (`wss://rooms.<domain>`), which browsers,
+   * Synaxis and Echo all use; none until OpenBao is bootstrapped (its key).
+   */
+  rooms?: { url: string };
   /** OpenBao's address inside the deployment. */
   openbaoAddr: string;
   /** Whether a person bootstrapped OpenBao (BOOTSTRAP.md): secrets can be read. */
@@ -90,7 +96,7 @@ export type EnvVar =
 export interface WorkloadSpec {
   service: string;
   /** A NestJS service runs the entrypoint's `start` or `migrate`; an app its image's own command. */
-  kind: 'nest-service' | 'next-app';
+  kind: 'nest-service' | 'next-app' | 'python-app';
   /** The image, with its registry and tag. */
   image: string;
   port: number;
@@ -112,6 +118,22 @@ export interface RouteSpec {
  * from Loculus's descriptor: its public host, the access key's id, and
  * where its secret is in OpenBao (the same path Loculus reads).
  */
+/**
+ * The platform's media server for rooms (Proposal: LiveKit), from Synaxis's
+ * descriptor: its public host, its API key, where the key's secret is in
+ * OpenBao, and where its webhooks go.
+ */
+export interface RoomsSpec {
+  /** Its public host (`rooms`): browsers' signalling, over the ingress. */
+  host: string;
+  /** The API key's name, from Synaxis's `config.LIVEKIT_API_KEY`. */
+  apiKey: string;
+  /** Where its secret is in OpenBao (the path Synaxis reads). */
+  secretPath: string;
+  /** Who gets LiveKit's webhooks (Synaxis: attendance, recordings). */
+  webhook: { service: string; port: number; path: string };
+}
+
 export interface StorageSpec {
   host: string;
   accessKeyId: string;

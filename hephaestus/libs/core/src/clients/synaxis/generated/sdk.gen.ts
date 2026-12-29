@@ -67,6 +67,9 @@ import type {
   MapTranscriptSpeakerData,
   MapTranscriptSpeakerErrors,
   MapTranscriptSpeakerResponses,
+  PostRoomLiveSegmentsData,
+  PostRoomLiveSegmentsErrors,
+  PostRoomLiveSegmentsResponses,
   RecallRealtimeEventData,
   RecallRealtimeEventErrors,
   RecallRealtimeEventResponses,
@@ -708,6 +711,41 @@ export const joinMeetingRoom = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join',
     ...options,
+  });
+
+/**
+ * A batch of what Echo heard in an `aether_room` channel's room
+ * (`../docs/synaxis.md`, Live transcripts and rooms), for the
+ * transcription Synaxis asked it for. Kept in the channel's live
+ * transcript, each segment once (`transcriptionId`, `batch` and its
+ * place in the batch: a batch sent again adds nothing), speakers by
+ * their LiveKit identity (`participant:<id>`, mapped for certain), and
+ * put on the meeting's stream. A batch without segments is a
+ * heartbeat. Each renews the transcription's lease while the room is
+ * live; the answer says whether to go on (`active`). A transcription
+ * that isn't the channel's current one (Synaxis asked again after the
+ * lease lapsed) keeps nothing and is told to stop.
+ *
+ */
+export const postRoomLiveSegments = <ThrowOnError extends boolean = false>(
+  options: Options<PostRoomLiveSegmentsData, ThrowOnError>,
+): RequestResult<
+  PostRoomLiveSegmentsResponses,
+  PostRoomLiveSegmentsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    PostRoomLiveSegmentsResponses,
+    PostRoomLiveSegmentsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/live-segments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**

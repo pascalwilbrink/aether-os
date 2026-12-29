@@ -537,6 +537,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/live-segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A batch of what Echo heard in an `aether_room` channel's room
+         *     (`../docs/synaxis.md`, Live transcripts and rooms), for the
+         *     transcription Synaxis asked it for. Kept in the channel's live
+         *     transcript, each segment once (`transcriptionId`, `batch` and its
+         *     place in the batch: a batch sent again adds nothing), speakers by
+         *     their LiveKit identity (`participant:<id>`, mapped for certain), and
+         *     put on the meeting's stream. A batch without segments is a
+         *     heartbeat. Each renews the transcription's lease while the room is
+         *     live; the answer says whether to go on (`active`). A transcription
+         *     that isn't the channel's current one (Synaxis asked again after the
+         *     lease lapsed) keeps nothing and is told to stop.
+         */
+        post: operations["postRoomLiveSegments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/livekit/webhook": {
         parameters: {
             query?: never;
@@ -983,12 +1016,18 @@ export interface components {
             meetingId: string;
             /** Format: uuid */
             channelId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The notes bot that recorded it; null for a room's recording.
+             */
             botId: string | null;
             /** @enum {string} */
             medium: "audio" | "video";
+            /** @description mp4, mp3, ogg (a room's audio), … */
             format: string | null;
+            /** @description recall (a notes bot) or livekit (a room, its egress). */
             provider: string;
+            /** @description A room's recording is `processing` while the room is live. */
             status: components["schemas"]["RecordingStatus"];
             /** @description Why it couldn't be kept. */
             failure: string | null;
@@ -1066,6 +1105,38 @@ export interface components {
             roomName: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        RoomSegmentBatch: {
+            /**
+             * Format: uuid
+             * @description The transcription Synaxis asked Echo for.
+             */
+            transcriptionId: string;
+            /** @description Numbered from 0 within the transcription. */
+            batch: number;
+            language?: string | null;
+            segments: components["schemas"]["RoomSegment"][];
+        };
+        RoomSegment: {
+            /** @description Who spoke: their LiveKit identity (`participant:<id>`). */
+            identity: string;
+            /** @description Their name in the room. */
+            name?: string;
+            /** @description Milliseconds since the transcription's `originAt`. */
+            startMs: number;
+            endMs: number;
+            text: string;
+        };
+        RoomSegmentBatchResult: {
+            /** @description Whether to go on: false once the room closed or another transcription took over. */
+            active: boolean;
+            /** @description The batch's segments kept now (0 for one seen before). */
+            kept: number;
+            /**
+             * Format: date-time
+             * @description When Synaxis asks again unless it hears from this transcription.
+             */
+            leaseExpiresAt: string | null;
         };
         /** @description New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them. */
         LiveSegments: {
@@ -2048,6 +2119,38 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    postRoomLiveSegments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomSegmentBatch"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomSegmentBatchResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     liveKitWebhook: {

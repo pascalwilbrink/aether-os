@@ -52,7 +52,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    docker exec -i aether-openbao bao token create -policy=kriterion -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/kriterion/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/services/loculus/s3-secret-access-key" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write loculus -
    docker exec -i aether-openbao bao token create -policy=loculus -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/loculus/openbao-token value=-
-   printf 'path "secret/data/platform/pistis-clients/agora" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/archeion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/episteme" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/ergon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/hephaestus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kairos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kriterion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/opa" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/pylon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/seshat" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/themis" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/mfa-encryption-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-cookie-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-signing-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/root-account-password" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write pistis -
+   printf 'path "secret/data/platform/pistis-clients/agora" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/archeion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/echo" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/episteme" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/ergon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/hephaestus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kairos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kriterion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/opa" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/pylon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/seshat" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/themis" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/mfa-encryption-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-cookie-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-signing-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/root-account-password" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write pistis -
    docker exec -i aether-openbao bao token create -policy=pistis -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/pistis/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write proxenos -
    docker exec -i aether-openbao bao token create -policy=proxenos -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/proxenos/openbao-token value=-
@@ -60,7 +60,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    docker exec -i aether-openbao bao token create -policy=pylon -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/pylon/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/seshat" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write seshat -
    docker exec -i aether-openbao bao token create -policy=seshat -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/seshat/openbao-token value=-
-   printf 'path "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write synaxis -
+   printf 'path "secret/data/platform/livekit/api-secret" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write synaxis -
    docker exec -i aether-openbao bao token create -policy=synaxis -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/synaxis/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/themis" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write themis -
    docker exec -i aether-openbao bao token create -policy=themis -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/themis/openbao-token value=-
@@ -76,8 +76,11 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    | Path | Service | Variable |
    |---|---|---|
+   | `platform/livekit/api-secret` | platform (LiveKit) | `its API secret` |
+   | `platform/livekit/api-secret` | synaxis | `LIVEKIT_API_SECRET` |
    | `platform/pistis-clients/agora` | agora | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/archeion` | archeion | `PISTIS_CLIENT_SECRET` |
+   | `platform/pistis-clients/echo` | echo | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/episteme` | episteme | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/ergon` | ergon | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/hephaestus` | hephaestus | `PISTIS_CLIENT_SECRET` |
@@ -92,6 +95,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    | `platform/pistis-clients/synaxis` | synaxis | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/themis` | themis | `PISTIS_CLIENT_SECRET` |
    | `platform/services/atlas/atlas-session-secret` | atlas | `ATLAS_SESSION_SECRET` |
+   | `platform/services/echo/stt-api-key` | echo | `STT_API_KEY` |
    | `platform/services/iris/iris-session-secret` | iris | `IRIS_SESSION_SECRET` |
    | `platform/services/kerykes/smtp-url` | kerykes | `SMTP_URL` |
    | `platform/services/loculus/s3-secret-access-key` | loculus | `S3_SECRET_ACCESS_KEY` |
@@ -104,7 +108,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.
 
-6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) (with `BAO_TOKEN` set to the token of step 4):
+6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and LiveKit, for Synaxis’s rooms (its media on the host’s ports 7881/tcp and 7882/udp: open them in the firewall) and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) (with `BAO_TOKEN` set to the token of step 4):
 
    ```bash
    pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform

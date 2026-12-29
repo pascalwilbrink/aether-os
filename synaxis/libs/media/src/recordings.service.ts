@@ -10,11 +10,12 @@ import {
   type ApiTypes,
 } from '@synaxis/core';
 import {
+  MeetingChannelEntity,
   MeetingsService,
   RecordingEntity,
   RecordingNotAvailableError,
   type BotEntity,
-  type MeetingEntity,
+  MeetingEntity,
 } from '@synaxis/meetings';
 
 import { MediaFiles } from './media-files.js';
@@ -28,6 +29,9 @@ export interface KeptMedia {
   sha256: string | null;
   failure: string | null;
 }
+
+/** The provider of rooms' recordings (LiveKit's egress). */
+export const ROOM_PROVIDER = 'livekit';
 
 /**
  * A meeting's recordings (docs/synaxis.md, Recordings): kept once per bot
@@ -157,6 +161,157 @@ export class RecordingsService {
     } else {
       await this.meetings.recordChange(meeting.id);
     }
+  }
+
+  /**
+   * Rooms' recordings (provider `livekit`): one per live `aether_room`
+   * channel whose meeting keeps audio or video, made here `processing` and
+   * due at once, for the `RoomRecorder` to start. Returns how many.
+   */
+  @Transactional()
+  async enrollRooms(now: Date): Promise<number> {
+    const due: {
+      channel_id: string;
+      meeting_id: string;
+      organization_id: string;
+      retention: string;
+    }[] = await this.recordings.manager
+      .createQueryBuilder(MeetingChannelEntity, 'c')
+      .innerJoin(MeetingEntity, 'm', 'm.id = c.meeting_id')
+      .leftJoin(
+        RecordingEntity,
+        'r',
+        'r.channel_id = c.id AND r.egress_key IS NOT NULL',
+      )
+      .select([
+        'c.id AS channel_id',
+        'm.id AS meeting_id',
+        'm.organization_id AS organization_id',
+        'm.retention AS retention',
+      ])
+      .where('c.medium = :medium', { medium: 'aether_room' })
+      .andWhere('c.status = :status', { status: 'live' })
+      .andWhere('c.room_name IS NOT NULL')
+      .andWhere('m.retention IN (:...kept)', { kept: ['audio', 'video'] })
+      .andWhere('r.id IS NULL')
+      .limit(50)
+      .getRawMany();
+    let made = 0;
+    for (const row of due) {
+      const id = uuidv7();
+      const medium = row.retention === 'video' ? 'video' : 'audio';
+      const format = medium === 'video' ? 'mp4' : 'ogg';
+      const result = await this.recordings
+        .createQueryBuilder()
+        .insert()
+        .values({
+          id,
+          organizationId: row.organization_id,
+          meetingId: row.meeting_id,
+          channelId: row.channel_id,
+          botId: null,
+          medium,
+          format,
+          provider: ROOM_PROVIDER,
+          status: 'processing',
+          egressKey: `rooms/${row.organization_id}/${row.meeting_id}/${id}.${format}`,
+          collectAfter: now,
+          collectAttempts: 0,
+          createdAt: now,
+          version: 1,
+        })
+        .orIgnore()
+        .execute();
+      if ((result.raw as unknown[]).length > 0) {
+        made += 1;
+        await this.meetings.recordChange(row.meeting_id);
+      }
+    }
+    return made;
+  }
+
+  /** Rooms' recordings due, each leased to this instance for `leaseMs`. */
+  @Transactional()
+  async claimRooms(now: Date, leaseMs: number): Promise<RecordingEntity[]> {
+    const due = await this.recordings
+      .createQueryBuilder('r')
+      .where('r.egress_key IS NOT NULL')
+      .andWhere('r.status = :status', { status: 'processing' })
+      .andWhere('r.collect_after <= :now', { now })
+      .orderBy('r.collect_after', 'ASC')
+      .limit(10)
+      .setLock('pessimistic_write')
+      .setOnLocked('skip_locked')
+      .getMany();
+    for (const recording of due) {
+      recording.collectAfter = new Date(now.getTime() + leaseMs);
+      await this.recordings.save(recording);
+    }
+    return due;
+  }
+
+  /** A room's recording's progress: its egress, its next look, its tries. */
+  async updateRoom(
+    id: string,
+    patch: Partial<
+      Pick<RecordingEntity, 'egressId' | 'collectAfter' | 'collectAttempts'>
+    >,
+  ): Promise<void> {
+    await this.recordings.update({ id }, patch);
+  }
+
+  /** LiveKit says a recording ended: look at it now. */
+  async nudgeRoom(egressId: string, now = new Date()): Promise<void> {
+    await this.recordings.update(
+      { egressId, status: 'processing' },
+      { collectAfter: now },
+    );
+  }
+
+  /** A room's recording kept in Loculus, or given up. */
+  @Transactional()
+  async finishRoom(
+    id: string,
+    media:
+      | { fileId: string; sizeBytes: number; sha256: string }
+      | { failure: string },
+  ): Promise<void> {
+    const recording = await this.recordings.findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!recording || recording.status !== 'processing') return;
+    const meeting = await this.meetings.load(recording.meetingId);
+    if (!meeting) return;
+    const kept = !('failure' in media);
+    Object.assign(recording, {
+      collectAfter: null,
+      version: recording.version + 1,
+      ...('failure' in media
+        ? { status: 'failed', failure: media.failure.slice(0, 500) }
+        : { status: 'available', failure: null, ...media }),
+    });
+    await this.recordings.save(recording);
+    if (kept) {
+      await this.announce(recording, meeting, 'recording.available');
+    } else {
+      await this.meetings.recordChange(meeting.id);
+    }
+  }
+
+  /** The staging objects of a tenant's rooms' recordings not collected yet, for its purge. */
+  async stagedOf(where: { organizationId: string; meetingIds?: string[] }) {
+    const rows = await this.recordings.find({
+      where: { organizationId: where.organizationId, status: 'processing' },
+      select: { egressKey: true, meetingId: true },
+    });
+    return rows
+      .filter(
+        (r) =>
+          r.egressKey &&
+          (!where.meetingIds || where.meetingIds.includes(r.meetingId)),
+      )
+      .map((r) => r.egressKey as string);
   }
 
   /** The files of a tenant's recordings, for its purge. */

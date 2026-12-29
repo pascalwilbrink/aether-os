@@ -382,6 +382,27 @@ export const zRoomJoin = z.object({
   expiresAt: z.iso.datetime(),
 });
 
+export const zRoomSegment = z.object({
+  identity: z.string().min(1).max(200),
+  name: z.string().max(200).optional(),
+  startMs: z.int().gte(0),
+  endMs: z.int().gte(0),
+  text: z.string().min(1).max(20000),
+});
+
+export const zRoomSegmentBatch = z.object({
+  transcriptionId: z.uuid(),
+  batch: z.int().gte(0),
+  language: z.string().max(35).nullish(),
+  segments: z.array(zRoomSegment).max(200),
+});
+
+export const zRoomSegmentBatchResult = z.object({
+  active: z.boolean(),
+  kept: z.int().gte(0),
+  leaseExpiresAt: z.iso.datetime().nullable(),
+});
+
 /**
  * New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them.
  */
@@ -840,6 +861,19 @@ export const zJoinMeetingRoomPath = z.object({
  * How to join the room
  */
 export const zJoinMeetingRoomResponse = zRoomJoin;
+
+export const zPostRoomLiveSegmentsBody = zRoomSegmentBatch;
+
+export const zPostRoomLiveSegmentsPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  channelId: z.uuid(),
+});
+
+/**
+ * Taken
+ */
+export const zPostRoomLiveSegmentsResponse = zRoomSegmentBatchResult;
 
 export const zLiveKitWebhookBody = z.record(z.string(), z.unknown());
 

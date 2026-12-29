@@ -41,7 +41,8 @@ describe('LiveKitRooms', () => {
       room: { name: 'synaxis-r' },
       participant: { identity: 'participant:p', name: 'Ada' },
     });
-    expect(await rooms.presence(body, await signed(body))).toEqual({
+    expect(await rooms.webhook(body, await signed(body))).toEqual({
+      kind: 'presence',
       eventId: 'EV_1',
       action: 'joined',
       roomName: 'synaxis-r',
@@ -50,15 +51,24 @@ describe('LiveKitRooms', () => {
       at: new Date(1798538400 * 1000),
     });
     await expect(
-      rooms.presence(body, await signed(body, `${SECRET}-other`)),
+      rooms.webhook(body, await signed(body, `${SECRET}-other`)),
     ).rejects.toBeInstanceOf(RoomWebhookRefusedError);
     await expect(
-      rooms.presence(body, await signed(`${body} `)),
+      rooms.webhook(body, await signed(`${body} `)),
     ).rejects.toBeInstanceOf(RoomWebhookRefusedError);
-    await expect(rooms.presence(body, undefined)).rejects.toBeInstanceOf(
+    await expect(rooms.webhook(body, undefined)).rejects.toBeInstanceOf(
       RoomWebhookRefusedError,
     );
     const started = JSON.stringify({ event: 'room_started', id: 'EV_2' });
-    expect(await rooms.presence(started, await signed(started))).toBeNull();
+    expect(await rooms.webhook(started, await signed(started))).toBeNull();
+    const ended = JSON.stringify({
+      event: 'egress_ended',
+      id: 'EV_3',
+      egressInfo: { egressId: 'EG_1', roomName: 'synaxis-r' },
+    });
+    expect(await rooms.webhook(ended, await signed(ended))).toEqual({
+      kind: 'recording_ended',
+      egressId: 'EG_1',
+    });
   });
 });

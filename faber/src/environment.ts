@@ -158,13 +158,120 @@ export function appEnvironmentOf(text: string): ServiceEnvironment {
   };
 }
 
+/** Where a Python app (`python-app`, Echo) describes the variables it reads. */
+export const PYTHON_ENV_SCHEMA = 'config/env.schema.json';
+
+/** The parts of a JSON Schema property Faber checks. */
+interface JsonProperty {
+  type?: string;
+  format?: string;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  default?: unknown;
+}
+
+/**
+ * A Python app's environment: no Zod to import, so Faber reads the JSON
+ * Schema it keeps beside its settings (`config/env.schema.json`, the one
+ * `pnpm env:sync` reads too): a variable listed in `required` is needed,
+ * the others are optional or have a default. Values are checked for their
+ * type, format (`uri`), bounds and length.
+ */
+export async function readPythonEnvironment(
+  service: string,
+  dir: string,
+): Promise<ServiceEnvironment> {
+  let text: string;
+  try {
+    text = await readFile(join(dir, PYTHON_ENV_SCHEMA), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new EnvironmentError(
+        `${service} has no ${PYTHON_ENV_SCHEMA}: Faber reads a Python app's variables from it`,
+      );
+    }
+    throw error;
+  }
+  return pythonEnvironmentOf(
+    JSON.parse(text) as {
+      properties?: Record<string, JsonProperty>;
+      required?: string[];
+    },
+  );
+}
+
+/** The variables a JSON Schema lists, and a check of an environment against it. */
+export function pythonEnvironmentOf(schema: {
+  properties?: Record<string, JsonProperty>;
+  required?: string[];
+}): ServiceEnvironment {
+  const properties = schema.properties ?? {};
+  const required = new Set(schema.required ?? []);
+  const variables = Object.entries(properties)
+    .map(([name, property]) => ({
+      name,
+      required: required.has(name),
+      defaultValue: property.default,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    variables,
+    validate: (env) => {
+      const issues: EnvironmentIssue[] = [];
+      for (const { name, required: needed } of variables) {
+        const value = env[name];
+        if (value === undefined) {
+          if (needed) issues.push({ variable: name, message: 'is required' });
+          continue;
+        }
+        const problem = propertyProblem(properties[name], value);
+        if (problem) issues.push({ variable: name, message: problem });
+      }
+      return issues;
+    },
+  };
+}
+
+function propertyProblem(
+  property: JsonProperty,
+  value: string,
+): string | undefined {
+  if (property.type === 'integer' || property.type === 'number') {
+    const number = Number(value);
+    if (
+      value.trim() === '' ||
+      Number.isNaN(number) ||
+      (property.type === 'integer' && !Number.isInteger(number))
+    ) {
+      return `must be ${property.type === 'integer' ? 'an integer' : 'a number'}`;
+    }
+    if (property.minimum !== undefined && number < property.minimum) {
+      return `must be at least ${property.minimum}`;
+    }
+    if (property.maximum !== undefined && number > property.maximum) {
+      return `must be at most ${property.maximum}`;
+    }
+    return undefined;
+  }
+  if (property.minLength !== undefined && value.length < property.minLength) {
+    return `must be at least ${property.minLength} characters`;
+  }
+  if (property.format === 'uri' && !URL.canParse(value)) {
+    return 'must be a URL';
+  }
+  return undefined;
+}
+
 /** A described service's or app's environment, by its kind. */
 export function readKindEnvironment(
-  kind: 'nest-service' | 'next-app',
+  kind: 'nest-service' | 'next-app' | 'python-app',
   service: string,
   dir: string,
 ): Promise<ServiceEnvironment> {
   return kind === 'next-app'
     ? readAppEnvironment(service, dir)
-    : readEnvironment(service, dir);
+    : kind === 'python-app'
+      ? readPythonEnvironment(service, dir)
+      : readEnvironment(service, dir);
 }

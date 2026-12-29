@@ -99,8 +99,9 @@ async function checkImage(
     }
   }
   const dockerfile = await readText(join(dir, DOCKERFILE));
-  if (descriptor.kind === 'next-app') {
-    // Written by hand (Next.js's standalone output), so only its presence.
+  if (descriptor.kind !== 'nest-service') {
+    // Written by hand (Next.js's standalone output, Python with uv), so
+    // only its presence.
     if (dockerfile === null) errors.push(`${DOCKERFILE} is missing`);
   } else if (dockerfile === null) {
     errors.push(`${DOCKERFILE} is missing (faber image ${service})`);
@@ -367,7 +368,7 @@ export function createProgram(
       for (const { pkg, descriptor } of selected) {
         const file = join(pkg.dir, DOCKERFILE);
         const path = relative(workspace.root, file);
-        if (descriptor.kind === 'next-app') {
+        if (descriptor.kind !== 'nest-service') {
           print(`${path} is an app's, written by hand`);
           continue;
         }

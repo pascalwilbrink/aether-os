@@ -65,6 +65,15 @@ export function checkDescriptor(
       );
     }
   }
+  if (descriptor.kind === 'python-app') {
+    // A Python app (Echo): its Dockerfile written by hand (uv), its
+    // secrets from the target's secret objects (it doesn't load its own).
+    if (descriptor.build) {
+      errors.push(
+        'build: a Python app’s Dockerfile is written by hand, not by faber image',
+      );
+    }
+  }
 
   for (const [section, names] of [
     ['config', Object.keys(descriptor.config)],

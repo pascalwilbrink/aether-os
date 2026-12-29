@@ -1,0 +1,30 @@
+# echo's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by hand (a Python app: faber init writes NestJS services' only),
+# then checked with `faber check` against config/env.schema.json.
+# No secret values here: secrets are OpenBao paths.
+service: echo
+kind: python-app
+port: 3017
+image: aether-os/echo
+replicas:
+  min: 1
+  max: 3
+resources:
+  cpu: 500m
+  memory: 512Mi
+pistisClient:
+  id: echo
+  permissions:
+    - platform:manage
+calls:
+  - hephaestus
+  - synaxis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/echo
+  STT_API_KEY: platform/services/echo/stt-api-key
+
+# Optional, not set (add to config to set): STT_URL (speech to text, an
+# OpenAI-compatible API ending in /v1; without it Echo refuses rooms'
+# transcriptions), STT_MODEL (whisper-1), MAX_TRANSCRIPTIONS (20 per
+# instance), ECHO_CALLERS (synaxis). LIVEKIT_URL comes from the platform's
+# rooms.

@@ -586,6 +586,182 @@ describe('the shared OPA and the storage', () => {
   });
 });
 
+describe('rooms (LiveKit)', () => {
+  const ROOMS = {
+    host: 'rooms',
+    apiKey: 'synaxis',
+    secretPath: 'platform/livekit/api-secret',
+    webhook: { service: 'synaxis', port: 3021, path: '/v1/livekit/webhook' },
+  };
+
+  it('on Docker start once OpenBao is bootstrapped, media on the host', async () => {
+    const read = vi.fn((path: string) => Promise.resolve(`value of ${path}`));
+    const before = new DockerPlatformComponent('before', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      rooms: ROOMS,
+      readSecret: read,
+    });
+    await settle();
+    expect(made.some((m) => m.name === 'livekit')).toBe(false);
+    expect((await value(before.outputs)).rooms).toBeUndefined();
+
+    made = [];
+    const platform = new DockerPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      tlsEmail: 'ops@example.org',
+      openbaoBootstrapped: true,
+      rooms: ROOMS,
+      readSecret: read,
+    });
+    await settle();
+    expect((await value(platform.outputs)).rooms).toEqual({
+      url: 'wss://rooms.example.org',
+    });
+    const livekit = find('docker:index/container:Container', 'livekit')
+      .inputs as {
+      envs: string[] | { value: string[] };
+      ports: { internal: number; external: number; protocol?: string }[];
+      labels: { label: string; value: string }[];
+    };
+    // With a secret in it, the list reaches the mocks wrapped as one.
+    const envs = Array.isArray(livekit.envs)
+      ? livekit.envs
+      : livekit.envs.value;
+    const config = JSON.parse(
+      envs
+        .find((env) => env.startsWith('LIVEKIT_CONFIG='))!
+        .slice('LIVEKIT_CONFIG='.length),
+    ) as { webhook: { api_key: string; urls: string[] }; rtc: object };
+    expect(config.webhook).toEqual({
+      api_key: 'synaxis',
+      urls: ['http://synaxis:3021/v1/livekit/webhook'],
+    });
+    expect(config.rtc).toMatchObject({ use_external_ip: true });
+    expect(envs).toContain(
+      'LIVEKIT_KEYS=synaxis: value of platform/livekit/api-secret',
+    );
+    expect(livekit.ports).toEqual([
+      { internal: 7881, external: 7881 },
+      { internal: 7882, external: 7882, protocol: 'udp' },
+    ]);
+    expect(
+      livekit.labels.some((l) => l.value.includes('rooms.example.org')),
+    ).toBe(true);
+  });
+
+  it('on Kubernetes run on the host network, the secret from OpenBao', async () => {
+    const platform = new KubernetesPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      databases: ['synaxis'],
+      installOperators: false,
+      tlsIssuer: 'letsencrypt',
+      openbaoBootstrapped: true,
+      rooms: ROOMS,
+    });
+    await settle();
+    expect(platform.outputs.rooms).toEqual({ url: 'wss://rooms.example.org' });
+    const deployment = find('kubernetes:apps/v1:Deployment', 'livekit')
+      .inputs as {
+      spec: {
+        replicas: number;
+        template: {
+          spec: {
+            hostNetwork: boolean;
+            containers: { env: { name: string; value?: string }[] }[];
+          };
+        };
+      };
+    };
+    expect(deployment.spec.replicas).toBe(1);
+    expect(deployment.spec.template.spec.hostNetwork).toBe(true);
+    const env = deployment.spec.template.spec.containers[0].env;
+    expect(env.map((e) => e.name)).toEqual([
+      'LIVEKIT_CONFIG',
+      'LIVEKIT_API_SECRET',
+      'LIVEKIT_KEYS',
+    ]);
+    expect(env[2].value).toBe('synaxis: $(LIVEKIT_API_SECRET)');
+    expect(env[0].value).toContain(
+      'http://synaxis.aether.svc.cluster.local/v1/livekit/webhook',
+    );
+    const secret = find(
+      'kubernetes:external-secrets.io/v1beta1:ExternalSecret',
+      'livekit-secrets',
+    ).inputs as { spec: { data: { remoteRef: { key: string } }[] } };
+    expect(secret.spec.data[0].remoteRef.key).toBe(ROOMS.secretPath);
+  });
+
+  it('give LIVEKIT_URL to who reads it, and nothing without rooms', () => {
+    const env = (platform: PlatformOutputs) =>
+      serviceEnvironment({ ...POLIS, secrets: {} }, ['LIVEKIT_URL'], platform, {
+        serviceUrl: (s) => `http://${s}`,
+        databaseSecret: 'db',
+        busSecret: 'bus',
+      }).find((e) => e.name === 'LIVEKIT_URL');
+    expect(
+      env({ ...DOCKER, rooms: { url: 'wss://rooms.example.org' } }),
+    ).toEqual({ name: 'LIVEKIT_URL', value: 'wss://rooms.example.org' });
+    expect(env(DOCKER)).toBeUndefined();
+  });
+});
+
+describe('a Python app', () => {
+  it('runs its image’s own command, its secrets from the target', async () => {
+    new AetherService('echo', {
+      descriptor: zDescriptor.parse({
+        service: 'echo',
+        kind: 'python-app',
+        port: 3017,
+        image: 'aether-os/echo',
+        replicas: { min: 1, max: 3 },
+        resources: { cpu: '500m', memory: '512Mi' },
+        pistisClient: { id: 'echo', permissions: ['platform:manage'] },
+        calls: ['synaxis'],
+        secrets: { PISTIS_CLIENT_SECRET: 'platform/pistis-clients/echo' },
+      }),
+      uses: ['PISTIS_ISSUER', 'LIVEKIT_URL'],
+      platform: { ...KUBERNETES, rooms: { url: 'wss://rooms.example.org' } },
+      image: 'ghcr.io/pascalwilbrink/aether-os/echo:sha-1234',
+      ports: { synaxis: 3021 },
+    });
+    await settle();
+    const container = (
+      find('kubernetes:apps/v1:Deployment').inputs as {
+        spec: {
+          template: {
+            spec: {
+              containers: {
+                args?: string[];
+                env: {
+                  name: string;
+                  value?: string;
+                  valueFrom?: { secretKeyRef: { key: string } };
+                }[];
+              }[];
+            };
+          };
+        };
+      }
+    ).spec.template.spec.containers[0];
+    expect(container.args).toBeUndefined();
+    const env = Object.fromEntries(container.env.map((e) => [e.name, e]));
+    expect(env.PISTIS_CLIENT_ID.value).toBe('echo');
+    expect(env.SYNAXIS_URL.value).toBe(
+      'http://synaxis.aether.svc.cluster.local',
+    );
+    expect(env.LIVEKIT_URL.value).toBe('wss://rooms.example.org');
+    // Not Krepis's own loading: the target's secret, no OpenBao identity.
+    expect(env.PISTIS_CLIENT_SECRET.valueFrom?.secretKeyRef.key).toBe(
+      'PISTIS_CLIENT_SECRET',
+    );
+    expect(env.OPENBAO_SECRETS).toBeUndefined();
+    expect(made.some((m) => m.type === 'kubernetes:batch/v1:Job')).toBe(false);
+  });
+});
+
 describe('bus permissions', () => {
   it('cover its own names and what Krepis does with others', () => {
     const { configure, write, read } = busPermissions('polis');

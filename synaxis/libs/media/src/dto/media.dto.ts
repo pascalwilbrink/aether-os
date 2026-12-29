@@ -10,7 +10,10 @@ import {
   zListMeetingAttendanceQuery,
   zListTranscriptSegmentsQuery,
   zMapTranscriptSpeakerPath,
+  zPostRoomLiveSegmentsPath,
   zRecording,
+  zRoomSegmentBatch,
+  zRoomSegmentBatchResult,
   zRecordingList,
   zSegmentPage,
   zSpeakerMappingRequest,
@@ -45,4 +48,11 @@ export class TranscriptDownloadParams extends createZodDto(
 ) {}
 export class TranscriptDownloadQuery extends createZodDto(
   zDownloadMeetingTranscriptQuery,
+) {}
+export class RoomSegmentsParams extends createZodDto(
+  zPostRoomLiveSegmentsPath,
+) {}
+export class RoomSegmentBatchRequest extends createZodDto(zRoomSegmentBatch) {}
+export class RoomSegmentBatchResponse extends createZodDto(
+  zRoomSegmentBatchResult,
 ) {}
