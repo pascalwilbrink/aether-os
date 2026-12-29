@@ -7,7 +7,7 @@ import { NotDeployableError, serviceEnvironment } from './environment.js';
 import { KubernetesPlatformComponent } from './kubernetes.js';
 import type { PlatformOutputs } from './model.js';
 import { AetherService } from './service.js';
-import { busPermissions } from './target.js';
+import { busPermissions, erasureLedger } from './target.js';
 
 // What each target makes, under Pulumi's mocks (CLAUDE.md, Rules): every
 // resource registered, with its inputs; nothing reaches a cloud or Docker.
@@ -723,6 +723,63 @@ describe('backups', () => {
     accessKeyId: 'loculus',
     secretPath: 'platform/services/loculus/s3-secret-access-key',
   };
+
+  it('give the erasure ledger to who reads it, with its own key, only once it has one', () => {
+    const uses = [
+      'ERASURE_LEDGER_ENDPOINT',
+      'ERASURE_LEDGER_BUCKET',
+      'ERASURE_LEDGER_PREFIX',
+      'ERASURE_LEDGER_REGION',
+      'ERASURE_LEDGER_ACCESS_KEY_ID',
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+    ] as const;
+    expect(erasureLedger(BACKUP, true)).toBeUndefined();
+    expect(
+      erasureLedger({ ...BACKUP, ledgerAccessKeyId: 'ledger-key' }, false),
+    ).toBeUndefined();
+    const ledger = erasureLedger(
+      { ...BACKUP, region: undefined, ledgerAccessKeyId: 'ledger-key' },
+      true,
+    );
+    expect(ledger).toEqual({
+      endpoint: 'https://s3.example.net',
+      bucket: 'aether-backups',
+      region: 'us-east-1',
+      prefix: 'prod/',
+      accessKeyId: 'ledger-key',
+    });
+    const env = (platform: PlatformOutputs) =>
+      serviceEnvironment(POLIS, [...uses], platform, {
+        serviceUrl: (s) => `http://${s}`,
+        databaseSecret: 'db',
+        busSecret: 'bus',
+        openbaoIdentity: [{ name: 'OPENBAO_TOKEN', value: 'token' }],
+      });
+    const bootstrapped = { ...DOCKER, openbaoBootstrapped: true };
+    const withLedger = env({ ...bootstrapped, erasureLedger: ledger });
+    expect(
+      withLedger.filter((e) => e.name.startsWith('ERASURE_LEDGER_')),
+    ).toEqual([
+      { name: 'ERASURE_LEDGER_ACCESS_KEY_ID', value: 'ledger-key' },
+      { name: 'ERASURE_LEDGER_BUCKET', value: 'aether-backups' },
+      { name: 'ERASURE_LEDGER_ENDPOINT', value: 'https://s3.example.net' },
+      { name: 'ERASURE_LEDGER_PREFIX', value: 'prod/' },
+      { name: 'ERASURE_LEDGER_REGION', value: 'us-east-1' },
+    ]);
+    // The secret key is loaded by the service, never passed as a value.
+    expect(
+      withLedger.find((e) => e.name === 'OPENBAO_SECRETS')?.value,
+    ).toContain(
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY=platform/backups/ledger-secret-access-key',
+    );
+    const without = env(bootstrapped);
+    expect(without.some((e) => e.name.startsWith('ERASURE_LEDGER_'))).toBe(
+      false,
+    );
+    expect(
+      without.find((e) => e.name === 'OPENBAO_SECRETS')?.value,
+    ).not.toContain('ERASURE_LEDGER');
+  });
 
   it('on Docker take base backups over the socket and move them with the files', async () => {
     const read = vi.fn((path: string) => Promise.resolve(`value of ${path}`));

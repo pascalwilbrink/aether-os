@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { zAuthEnv, zRateLimitEnv } from '@aether-os/krepis';
+import { zAuthEnv, zErasureLedgerEnv, zRateLimitEnv } from '@aether-os/krepis';
 
 /** Polis's environment, validated at startup; see `.env.example`. */
 export const zEnv = z.object({
@@ -21,6 +21,13 @@ export const zEnv = z.object({
    * them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
    */
   ...zRateLimitEnv.shape,
+  /**
+   * The erasure ledger (`../docs/backups.md`, Deletions): organizations'
+   * and projects' deletions written to the backup bucket's `erasures/`, for
+   * a restore. Faber sets it with backups; without `ERASURE_LEDGER_BUCKET`
+   * there's none.
+   */
+  ...zErasureLedgerEnv.shape,
   /** How often pending invitations past their time are marked expired; 0 turns it off. */
   INVITATION_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
   /**

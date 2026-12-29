@@ -5,6 +5,7 @@ import type * as pulumi from '@pulumi/pulumi';
 import type {
   BackupSpec,
   EnvVar,
+  PlatformOutputs,
   RoomsSpec,
   RouteSpec,
   WorkloadSpec,
@@ -389,4 +390,24 @@ export function uploadLoop(
     '  sleep 3600',
     'done',
   ].join('\n');
+}
+
+/**
+ * The erasure ledger the platform offers (`PlatformOutputs.erasureLedger`):
+ * with backups that name the ledger's key, once OpenBao is bootstrapped.
+ */
+export function erasureLedger(
+  backup: BackupSpec | undefined,
+  bootstrapped: boolean,
+): PlatformOutputs['erasureLedger'] {
+  if (!backup?.ledgerAccessKeyId || !bootstrapped) {
+    return undefined;
+  }
+  return {
+    endpoint: backup.endpoint,
+    bucket: backup.bucket,
+    region: backup.region ?? 'us-east-1',
+    prefix: backup.prefix ?? '',
+    accessKeyId: backup.ledgerAccessKeyId,
+  };
 }

@@ -40,6 +40,19 @@ export interface PlatformOutputs {
    * Synaxis and Echo all use; none until OpenBao is bootstrapped (its key).
    */
   rooms?: { url: string };
+  /**
+   * The erasure ledger (../../../docs/backups.md, Deletions): the backup
+   * bucket and the ledger's own key, for the services that erase (Pistis,
+   * Polis); none without backups, their `ledgerAccessKeyId`, or OpenBao
+   * bootstrapped (its secret).
+   */
+  erasureLedger?: {
+    endpoint: string;
+    bucket: string;
+    region: string;
+    prefix: string;
+    accessKeyId: string;
+  };
   /** OpenBao's address inside the deployment. */
   openbaoAddr: string;
   /** Whether a person bootstrapped OpenBao (BOOTSTRAP.md): secrets can be read. */
@@ -159,10 +172,20 @@ export interface BackupSpec {
   retentionDays?: number;
   /** Docker: hours between Postgres's base backups (6). */
   intervalHours?: number;
+  /**
+   * The erasure ledger's own key (Proposal, ../../../docs/backups.md,
+   * Deletions): allowed only to write under `<prefix>erasures/`, its secret
+   * at `platform/backups/ledger-secret-access-key`. None: no ledger.
+   */
+  ledgerAccessKeyId?: string;
 }
 
 /** The backup bucket's secret key in OpenBao. */
 export const BACKUP_SECRET_PATH = 'platform/backups/secret-access-key';
+
+/** The erasure ledger's secret key in OpenBao (`BackupSpec.ledgerAccessKeyId`'s). */
+export const ERASURE_LEDGER_SECRET_PATH =
+  'platform/backups/ledger-secret-access-key';
 
 /**
  * Docker: the OpenBao token that takes OpenBao's snapshots (its policy

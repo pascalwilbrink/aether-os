@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { zErasureLedgerEnv } from '@aether-os/krepis';
+
 const json = <T extends z.ZodType>(schema: T) =>
   z
     .string()
@@ -511,6 +513,12 @@ export const zEnv = z
         }
         return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
       }),
+    /**
+     * The erasure ledger (`../docs/backups.md`, Deletions): `user.deleted`
+     * written to the backup bucket's `erasures/`, for a restore. Faber sets
+     * it with backups; without `ERASURE_LEDGER_BUCKET` there's none.
+     */
+    ...zErasureLedgerEnv.shape,
   })
   .superRefine((env, ctx) => {
     if (env.ROOT_ACCOUNT_ENABLED && !env.ROOT_ACCOUNT_PASSWORD) {

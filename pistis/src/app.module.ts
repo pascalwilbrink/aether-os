@@ -6,6 +6,7 @@ import {
   RateLimitModule,
   DatabaseModule,
   EventsModule,
+  ErasureLedgerModule,
   HealthModule,
   PISTIS_PUBLISHED_EVENTS,
   pistisConfigModule,
@@ -59,6 +60,34 @@ import { UsersModule } from '@pistis/users';
       },
     }),
     PistisEventsModule,
+    // The erasure ledger (docs/backups.md, Deletions): erased accounts
+    // written outside the database, in the erasing transaction.
+    ErasureLedgerModule.forRootAsync({
+      events: ['user.deleted'],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        ERASURE_LEDGER_ENDPOINT: config.get('ERASURE_LEDGER_ENDPOINT', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_BUCKET: config.get('ERASURE_LEDGER_BUCKET', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_PREFIX: config.get('ERASURE_LEDGER_PREFIX', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_REGION: config.get('ERASURE_LEDGER_REGION', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_ACCESS_KEY_ID: config.get(
+          'ERASURE_LEDGER_ACCESS_KEY_ID',
+          { infer: true },
+        ),
+        ERASURE_LEDGER_SECRET_ACCESS_KEY: config.get(
+          'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+          { infer: true },
+        ),
+      }),
+    }),
     UsersModule,
     ServiceAccountsModule,
     OidcModule,

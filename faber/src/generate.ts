@@ -20,6 +20,7 @@ import {
 } from './components/environment.js';
 import {
   BACKUP_SECRET_PATH,
+  ERASURE_LEDGER_SECRET_PATH,
   OPENBAO_SNAPSHOT_IDENTITY,
   OPENBAO_SNAPSHOT_TOKEN_PATH,
   type RoomsSpec,
@@ -350,7 +351,11 @@ function bootstrap(
     .filter((d) => needsOpenBao(d, uses[d.service] ?? []))
     .map((d) => ({
       service: d.service,
-      paths: Object.values(ownSecretPaths(d, uses[d.service] ?? [], clients)),
+      // The erasure ledger's key too, whether or not the stack has one: a
+      // policy may name a path nobody wrote.
+      paths: Object.values(
+        ownSecretPaths(d, uses[d.service] ?? [], clients, true),
+      ),
       tenants: (uses[d.service] ?? []).includes('OPENBAO_TOKEN'),
     }));
 
@@ -374,6 +379,21 @@ function bootstrap(
     'platform (backups, with aether:backup; a copy offline with the unseal keys)',
     'its secret key',
   ]);
+  // The erasure ledger's key (../../docs/backups.md, Deletions), for the
+  // services that erase.
+  const ledgerServices = descriptors
+    .filter((d) =>
+      (uses[d.service] ?? []).includes('ERASURE_LEDGER_SECRET_ACCESS_KEY'),
+    )
+    .map((d) => d.service)
+    .sort();
+  if (ledgerServices.length) {
+    paths.push([
+      ERASURE_LEDGER_SECRET_PATH,
+      `${ledgerServices.join(', ')} (the erasure ledger, with \`aether:backup.ledgerAccessKeyId\`)`,
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+    ]);
+  }
   paths.sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d));
   // What the platform starts once it can read its secrets.
   const starts = [
@@ -487,6 +507,12 @@ function bootstrap(
     '   ```',
     '',
   );
+  if (ledgerServices.length) {
+    lines.push(
+      `   With backups, **the erasure ledger** (Proposal, \`../../docs/backups.md\`, Deletions): ${ledgerServices.join(' and ')} write each erasure to the bucket's \`<prefix>erasures/\`, so a restore re-applies them (RESTORE.md, step 2). Make them a key of their own at the storage provider, allowed only to write objects under \`<bucket>/<prefix>erasures/\` (never to read, list or delete: the backups stay out of their reach), set its id as \`aether:backup.ledgerAccessKeyId\` and its secret at \`${ERASURE_LEDGER_SECRET_PATH}\` (step 5; their policies above read it). Without it they keep no ledger.`,
+      '',
+    );
+  }
   lines.push(
     '5. **Load the secrets** the descriptors name, each under `value`:',
     '',
@@ -561,13 +587,23 @@ function restore(
     ),
     '',
     step(
-      '**List what was deleted since**, while the damaged databases can still be read: a restore brings it back. Accounts erased (Pistis) and organizations deleted or asked to be (Polis) after the moment:',
+      '**List what was erased since**: a restore brings it back. The erasure ledger (with `aether:backup.ledgerAccessKeyId`) has every account Pistis erased and every organization and project Polis deleted, or whose deletion was asked or cancelled, one object each, named by time; take those from the moment on:',
     ),
+    '',
+    '   ```bash',
+    `   after=$(date -u -d "$MOMENT" +%Y%m%dT%H%M%S)`,
+    '   rclone lsf backup:<bucket>/<prefix>erasures/ | awk -v after="$after" \'$0 >= after\' |',
+    '     while read -r name; do rclone cat "backup:<bucket>/<prefix>erasures/$name"; done > erasures.jsonl',
+    '   ```',
+    '',
+    '   Each line is one erasure: its `eventType` (`user.deleted`, `organization.deletion-requested`, `organization.deletion-cancelled`, `organization.deleted`, `project.deleted`), `occurredAt` and the IDs (`payload`). Without a ledger, or to cross-check it, ask the damaged databases while they can still be read:',
     '',
     '   ```bash',
     `   ${psql} -d pistis -c "SELECT id FROM users WHERE status = 'deleted' AND deleted_at > '$MOMENT'"`,
     `   ${psql} -d polis -c "SELECT id, status FROM organizations WHERE deletion_requested_at > '$MOMENT'"`,
     '   ```',
+    '',
+    "   (Projects deleted since leave no row: only the ledger, or Mnemon's audit log, has them.)",
     '',
     step(
       docker
@@ -666,7 +702,7 @@ function restore(
     ),
     '',
     step(
-      "**Re-apply the deletions** listed in step 2: each account with Pistis's `DELETE /v1/users/{id}` (a platform token with `platform:manage`); an organization deleted since is deleted again by its owners (`../../docs/backups.md`, open question 4).",
+      "**Re-apply the erasures** of step 2, in their order: each `user.deleted` with Pistis's `DELETE /v1/users/{userId}` (a platform token with `platform:manage`); an organization deleted since whose deletion was asked before the moment comes back `deleting` past its grace period, and Polis deletes it again by itself; one whose deletion was asked since (and not cancelled after) is asked again by its owners, with a new grace period (`../../docs/backups.md`, open question 4); each `project.deleted` by an owner or admin, archiving the project and deleting it again (Atlas). Every service then purges what it held for them again. Re-applying writes them to the ledger again, which is harmless.",
     ),
     '',
     step(

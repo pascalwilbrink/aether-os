@@ -5,7 +5,16 @@ import { deployService } from '@aether-os/faber/components';
 
 export const { url } = await deployService({
   service: 'pistis',
-  uses: ['PISTIS_CLIENTS', 'PISTIS_ISSUER'],
+  uses: [
+    'ERASURE_LEDGER_ACCESS_KEY_ID',
+    'ERASURE_LEDGER_BUCKET',
+    'ERASURE_LEDGER_ENDPOINT',
+    'ERASURE_LEDGER_PREFIX',
+    'ERASURE_LEDGER_REGION',
+    'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+    'PISTIS_CLIENTS',
+    'PISTIS_ISSUER',
+  ],
   // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.
   pistisClients: [
     {

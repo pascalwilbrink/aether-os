@@ -20,6 +20,7 @@ import {
   BACKUP_SECRET_VARIABLE,
   BASE_BACKUP_SCHEDULE,
   backupPath,
+  erasureLedger,
   busPermissions,
   FILES_SECRET_VARIABLE,
   filesCopyCommand,
@@ -1119,6 +1120,10 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       opaUrl,
       storage,
       rooms,
+      erasureLedger: erasureLedger(
+        args.backup,
+        args.openbaoBootstrapped ?? false,
+      ),
       openbaoAddr,
       openbaoBootstrapped: args.openbaoBootstrapped ?? false,
       postgresHost: `${postgresCluster}-rw.${namespace}.svc.cluster.local`,

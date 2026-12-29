@@ -6,6 +6,7 @@ import {
   RateLimitModule,
   DatabaseModule,
   EventsModule,
+  ErasureLedgerModule,
   HealthModule,
   POLIS_PUBLISHED_EVENTS,
   polisConfigModule,
@@ -88,6 +89,40 @@ export const PURGING_SERVICES = [
           }),
         }),
       },
+    }),
+    // The erasure ledger (docs/backups.md, Deletions): organizations' and projects'
+    // deletions (and their requests and cancellations),
+    // written outside the database, in the erasing transaction.
+    ErasureLedgerModule.forRootAsync({
+      events: [
+        'organization.deletion-requested',
+        'organization.deletion-cancelled',
+        'organization.deleted',
+        'project.deleted',
+      ],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        ERASURE_LEDGER_ENDPOINT: config.get('ERASURE_LEDGER_ENDPOINT', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_BUCKET: config.get('ERASURE_LEDGER_BUCKET', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_PREFIX: config.get('ERASURE_LEDGER_PREFIX', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_REGION: config.get('ERASURE_LEDGER_REGION', {
+          infer: true,
+        }),
+        ERASURE_LEDGER_ACCESS_KEY_ID: config.get(
+          'ERASURE_LEDGER_ACCESS_KEY_ID',
+          { infer: true },
+        ),
+        ERASURE_LEDGER_SECRET_ACCESS_KEY: config.get(
+          'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+          { infer: true },
+        ),
+      }),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
