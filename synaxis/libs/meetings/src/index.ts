@@ -11,3 +11,4 @@ export * from './meeting-conversations.js';
 export * from './meeting-channel-runtime.js';
 export * from './meeting-rooms.js';
 export * from './meeting-rooms.service.js';
+export * from './room-transcriber.js';

@@ -17,6 +17,14 @@ const JOIN_TTL_SECONDS = 3600;
 export const roomIdentityOf = (participantId: string) =>
   `participant:${participantId}`;
 
+/** The identity of a room's transcriber (a hidden participant that only listens). */
+export const transcriberIdentityOf = (transcriptionId: string) =>
+  `transcriber:${transcriptionId}`;
+
+/** Whether a room identity is a transcriber's, never one of the meeting's people. */
+export const isTranscriberIdentity = (identity: string) =>
+  identity.startsWith('transcriber:');
+
 /** The participant a room identity names, or null for anyone else's. */
 export function participantOfIdentity(identity: string): string | null {
   const match = /^participant:([0-9a-f-]{36})$/i.exec(identity);

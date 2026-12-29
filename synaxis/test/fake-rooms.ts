@@ -1,4 +1,7 @@
 import {
+  RoomTranscriber,
+  RoomTranscriberError,
+  type RoomTranscription,
   RoomProvider,
   RoomWebhookRefusedError,
   type RoomRecordingState,
@@ -67,6 +70,11 @@ export class FakeRooms extends RoomProvider {
     return Promise.resolve();
   }
 
+  listenToken(roomName: string, identity: string) {
+    this.tokens.push({ roomName, identity, name: '' });
+    return Promise.resolve(`listen-token-for-${identity}`);
+  }
+
   joinToken(roomName: string, identity: string, name: string) {
     this.tokens.push({ roomName, identity, name });
     return Promise.resolve(`token-for-${identity}`);
@@ -98,5 +106,27 @@ export class FakeRooms extends RoomProvider {
       kind: 'presence',
       at: new Date(event.at as string),
     } as RoomWebhookEvent);
+  }
+}
+
+/** Echo, in memory: the transcriptions asked for and stopped. */
+export class FakeTranscriber extends RoomTranscriber {
+  available = true;
+  /** What starting the next transcription does. */
+  next: 'ok' | 'down' = 'ok';
+  started: RoomTranscription[] = [];
+  stopped: string[] = [];
+
+  start(request: RoomTranscription): Promise<void> {
+    if (this.next === 'down') {
+      return Promise.reject(new RoomTranscriberError('Echo is down'));
+    }
+    this.started.push(request);
+    return Promise.resolve();
+  }
+
+  stop(transcriptionId: string): Promise<void> {
+    this.stopped.push(transcriptionId);
+    return Promise.resolve();
   }
 }

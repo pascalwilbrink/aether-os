@@ -1,0 +1,131 @@
+openapi: 3.1.0
+info:
+  title: Echo API
+  version: 0.1.0
+  description: |
+    Voice (`../docs/interaction.md`, `../echo/CLAUDE.md`). First, a room's
+    **transcriber** (`../docs/synaxis.md`, Live transcripts and rooms):
+    Synaxis asks Echo to transcribe an `aether_room` channel's room, Echo
+    joins it as a hidden participant that only subscribes, turns each
+    person's speech into text, and posts it back to Synaxis in numbered
+    batches (Synaxis's `postRoomLiveSegments`, with Echo's own token). Echo
+    keeps nothing: a transcription lives in its memory until the room
+    closes, Synaxis stops it or tells it to stop, and Synaxis asks again
+    when it stops hearing from it.
+
+    Only platform services call it, with their own Pistis token
+    (`platform:manage`, and a client Echo trusts: `ECHO_CALLERS`).
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
+    UUIDs.
+
+security:
+  - pistis: []
+
+tags:
+  - name: transcriptions
+
+paths:
+  /v1/transcriptions:
+    post:
+      tags: [transcriptions]
+      operationId: startTranscription
+      x-permission: "`platform:manage` (Synaxis)"
+      description: |
+        Starts transcribing a room: Echo joins it with `room.token` and
+        sends what it hears to Synaxis for the channel. Asking again for a
+        transcription that's running answers with it (`200`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TranscriptionRequest" }
+      responses:
+        "200":
+          description: Running already
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcription" }
+        "202":
+          description: Starting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcription" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/transcriptions/{transcriptionId}:
+    parameters:
+      - name: transcriptionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [transcriptions]
+      operationId: stopTranscription
+      x-permission: "`platform:manage` (Synaxis)"
+      description: |
+        Stops a transcription: what was heard so far is sent, then Echo
+        leaves the room. One Echo doesn't know (stopped already, or another
+        instance's) is a `204` too.
+      responses:
+        "204": { description: Stopped }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  responses:
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
+
+  schemas:
+    TranscriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [transcriptionId, organizationId, meetingId, channelId, room, originAt]
+      properties:
+        transcriptionId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        room: { $ref: "#/components/schemas/TranscriptionRoom" }
+        originAt:
+          type: string
+          format: date-time
+          description: What segments' `startMs` and `endMs` count from (the channel's start).
+        language:
+          type: [string, "null"]
+          maxLength: 35
+          description: The language spoken (BCP 47), or null to let speech to text find out.
+    TranscriptionRoom:
+      type: object
+      additionalProperties: false
+      required: [url, name, token]
+      properties:
+        url: { type: string, description: "LiveKit's address (`wss://…`); Echo's own `LIVEKIT_URL` wins when set." }
+        name: { type: string }
+        token:
+          type: string
+          description: A join token for a hidden participant that may only subscribe (identity `transcriber:<transcriptionId>`); never kept.
+    Transcription:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, status]
+      properties:
+        id: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        status: { type: string, enum: [starting, running] }

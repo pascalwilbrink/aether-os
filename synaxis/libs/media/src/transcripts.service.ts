@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, MoreThan, type Repository } from 'typeorm';
+import { IsNull, LessThan, MoreThan, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -194,6 +194,19 @@ export class TranscriptsService {
     await this.meetings.recordChange(live.meetingId);
   }
 
+  /** Deletes a room's live transcript, once its final one is kept or given up. */
+  @Transactional()
+  async discardRoomLive(channelId: string): Promise<void> {
+    const live = await this.transcripts.findOneBy({
+      channelId,
+      kind: 'live',
+      botId: IsNull(),
+    });
+    if (!live) return;
+    await this.transcripts.delete(live.id);
+    await this.meetings.recordChange(live.meetingId);
+  }
+
   /**
    * Deletes live transcripts left behind (a bot that never finished, its
    * media never fetched): none outlives `LIVE_MAX_AGE_MS`, longer than any
@@ -229,7 +242,11 @@ export class TranscriptsService {
     if (
       bot.id
         ? await this.ofBot(bot.id)
-        : await this.ofConversation(bot.channelId)
+        : await this.transcripts.findOneBy({
+            channelId: bot.channelId,
+            kind: 'final',
+            provider: bot.provider,
+          })
     ) {
       return null;
     }

@@ -63,6 +63,16 @@ export abstract class RoomProvider {
     ttlSeconds: number,
   ): Promise<string>;
   /**
+   * A token for a hidden participant that may only listen (the room's
+   * transcriber, docs/synaxis.md, Live transcripts and rooms): it
+   * subscribes, never publishes, and isn't shown to the room.
+   */
+  abstract listenToken(
+    roomName: string,
+    identity: string,
+    ttlSeconds: number,
+  ): Promise<string>;
+  /**
    * Whether rooms can be recorded here: the provider's egress writes them
    * into the staging storage Synaxis reads them from (docs/synaxis.md,
    * Live transcripts and rooms).
@@ -161,6 +171,26 @@ export class LiveKitRooms extends RoomProvider {
     return token.toJwt();
   }
 
+  async listenToken(
+    roomName: string,
+    identity: string,
+    ttlSeconds: number,
+  ): Promise<string> {
+    const token = new AccessToken(this.apiKey, this.apiSecret, {
+      identity,
+      ttl: ttlSeconds,
+    });
+    token.addGrant({
+      roomJoin: true,
+      room: roomName,
+      canPublish: false,
+      canPublishData: false,
+      canSubscribe: true,
+      hidden: true,
+    });
+    return token.toJwt();
+  }
+
   async startRecording(
     roomName: string,
     options: { audioOnly: boolean; key: string },
@@ -245,6 +275,9 @@ export class UnconfiguredRooms extends RoomProvider {
     return Promise.resolve();
   }
   joinToken(): Promise<string> {
+    return Promise.reject(new Error('Rooms are not configured'));
+  }
+  listenToken(): Promise<string> {
     return Promise.reject(new Error('Rooms are not configured'));
   }
   startRecording(): Promise<string> {

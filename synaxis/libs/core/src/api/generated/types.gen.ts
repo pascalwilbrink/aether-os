@@ -491,6 +491,51 @@ export type RoomJoin = {
   expiresAt: string;
 };
 
+export type RoomSegmentBatch = {
+  /**
+   * The transcription Synaxis asked Echo for.
+   */
+  transcriptionId: string;
+  /**
+   * Numbered from 0 within the transcription.
+   */
+  batch: number;
+  language?: string | null;
+  segments: Array<RoomSegment>;
+};
+
+export type RoomSegment = {
+  /**
+   * Who spoke: their LiveKit identity (`participant:<id>`).
+   */
+  identity: string;
+  /**
+   * Their name in the room.
+   */
+  name?: string;
+  /**
+   * Milliseconds since the transcription's `originAt`.
+   */
+  startMs: number;
+  endMs: number;
+  text: string;
+};
+
+export type RoomSegmentBatchResult = {
+  /**
+   * Whether to go on: false once the room closed or another transcription took over.
+   */
+  active: boolean;
+  /**
+   * The batch's segments kept now (0 for one seen before).
+   */
+  kept: number;
+  /**
+   * When Synaxis asks again unless it hears from this transcription.
+   */
+  leaseExpiresAt: string | null;
+};
+
 /**
  * New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them.
  */
@@ -2103,6 +2148,58 @@ export type JoinMeetingRoomResponses = {
 
 export type JoinMeetingRoomResponse =
   JoinMeetingRoomResponses[keyof JoinMeetingRoomResponses];
+
+export type PostRoomLiveSegmentsData = {
+  body: RoomSegmentBatch;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    channelId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/live-segments';
+};
+
+export type PostRoomLiveSegmentsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type PostRoomLiveSegmentsError =
+  PostRoomLiveSegmentsErrors[keyof PostRoomLiveSegmentsErrors];
+
+export type PostRoomLiveSegmentsResponses = {
+  /**
+   * Taken
+   */
+  200: RoomSegmentBatchResult;
+};
+
+export type PostRoomLiveSegmentsResponse =
+  PostRoomLiveSegmentsResponses[keyof PostRoomLiveSegmentsResponses];
 
 export type LiveKitWebhookData = {
   body: {

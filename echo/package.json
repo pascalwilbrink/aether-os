@@ -5,7 +5,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "start:dev": "sh scripts/uv.sh run uvicorn echo.main:app --app-dir src --reload --host 0.0.0.0 --port ${PORT:-3017}",
+    "start:dev": "sh scripts/uv.sh run $([ -f .env ] && echo --env-file .env) uvicorn echo.main:create_app --factory --app-dir src --reload --host 0.0.0.0 --port ${PORT:-3017}",
     "lint": "sh scripts/uv.sh run ruff check .",
     "format": "sh scripts/uv.sh run ruff format .",
     "format:check": "sh scripts/uv.sh run ruff format --check .",

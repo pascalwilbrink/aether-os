@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from echo.config import load_settings
 from echo.main import create_app
 
-client = TestClient(create_app())
+client = TestClient(create_app(load_settings({})))
 
 
 def test_live():

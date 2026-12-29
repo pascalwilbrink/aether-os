@@ -33,6 +33,11 @@ import {
   RoomProvider,
   UnconfiguredRooms,
 } from './meeting-rooms.js';
+import {
+  EchoTranscriber,
+  RoomTranscriber,
+  UnconfiguredRoomTranscriber,
+} from './room-transcriber.js';
 import { MeetingSettingsController } from './meeting-settings.controller.js';
 import { MeetingSettingsService } from './meeting-settings.service.js';
 import { MeetingStreamController } from './meeting-stream.controller.js';
@@ -106,6 +111,26 @@ import { MeetingsService } from './meetings.service.js';
         );
       },
     },
+    {
+      provide: RoomTranscriber,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): RoomTranscriber => {
+        const url = config.get('ECHO_URL', { infer: true });
+        return url
+          ? new EchoTranscriber(
+              url,
+              new ClientCredentialsServiceTokens({
+                issuer: config.get('PISTIS_ISSUER', { infer: true }),
+                clientId: config.get('PISTIS_CLIENT_ID', { infer: true }),
+                clientSecret: config.get('PISTIS_CLIENT_SECRET', {
+                  infer: true,
+                }),
+                scope: 'platform:manage',
+              }),
+            )
+          : new UnconfiguredRoomTranscriber();
+      },
+    },
     MeetingChannelRuntime,
     MeetingRoomsService,
     MeetingAccess,
@@ -117,6 +142,7 @@ import { MeetingsService } from './meetings.service.js';
   exports: [
     MeetingConversations,
     RoomProvider,
+    RoomTranscriber,
     MeetingAccess,
     MeetingChangesService,
     MeetingMapper,

@@ -26,6 +26,10 @@ import { TranscriptSpeakerEntity } from './transcript-speaker.entity.js';
   unique: true,
   where: `kind = 'final' AND current`,
 })
+@Index('uq_transcripts_room_live', ['channelId'], {
+  unique: true,
+  where: `kind = 'live' AND bot_id IS NULL`,
+})
 @Index('uq_transcripts_bot', ['botId', 'kind'], {
   unique: true,
   where: 'bot_id IS NOT NULL',

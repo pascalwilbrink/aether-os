@@ -30,6 +30,8 @@ import { LiveKitWebhookController } from './livekit-webhook.controller.js';
 import { RecallRealtimeController } from './recall-realtime.controller.js';
 import { RecordingsService } from './recordings.service.js';
 import { RoomRecorder } from './room-recorder.js';
+import { RoomSegmentsController } from './room-segments.controller.js';
+import { RoomTranscription } from './room-transcription.js';
 import {
   RoomRecordingStorage,
   S3RoomRecordingStorage,
@@ -55,6 +57,7 @@ import { TranscriptsService } from './transcripts.service.js';
     MediaController,
     RecallRealtimeController,
     LiveKitWebhookController,
+    RoomSegmentsController,
   ],
   providers: [
     {
@@ -103,6 +106,7 @@ import { TranscriptsService } from './transcripts.service.js';
     AttendanceService,
     ConversationCollector,
     RoomRecorder,
+    RoomTranscription,
     LiveTranscriptsService,
     MediaCollector,
     MediaMapper,
@@ -110,6 +114,11 @@ import { TranscriptsService } from './transcripts.service.js';
     RecordingsService,
     TranscriptsService,
   ],
-  exports: [MediaCollector, ConversationCollector, RoomRecorder],
+  exports: [
+    MediaCollector,
+    ConversationCollector,
+    RoomRecorder,
+    RoomTranscription,
+  ],
 })
 export class MediaModule {}

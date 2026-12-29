@@ -38,6 +38,7 @@ import { MeetingChangesService } from './meeting-changes.service.js';
 import { MeetingChannelRuntime } from './meeting-channel-runtime.js';
 import { type ConversationPerson } from './meeting-conversations.js';
 import { roomNameOf } from './meeting-rooms.js';
+import { ROOM_TRANSCRIPT_GRACE_MS } from './room-transcriber.js';
 import { contentFields, contentProblems } from './meeting-content.js';
 import {
   MeetingChannelInvalidError,
@@ -347,6 +348,13 @@ export class MeetingsService {
           if (channel.sessionId) channel.collectAfter = now;
           if (channel.roomName) {
             await this.runtime.rooms.close(channel.roomName);
+          }
+          if (channel.transcriptionId) {
+            // Echo is told to stop at once; its last batch is waited for.
+            channel.transcribeAfter = now;
+            channel.collectAfter = new Date(
+              now.getTime() + ROOM_TRANSCRIPT_GRACE_MS,
+            );
           }
         }
       }
@@ -663,6 +671,9 @@ export class MeetingsService {
       startedBy: null,
       councilVersionId: null,
       roomName: null,
+      transcriptionId: null,
+      transcribeAfter: null,
+      transcribeAttempts: 0,
       collectedAt: null,
       collectAttempts: 0,
       collectAfter: null,

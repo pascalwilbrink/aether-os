@@ -57,4 +57,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Echo's API: a room's transcriber (its own token, platform:manage),
+  // behind RoomTranscriber (libs/meetings).
+  {
+    input: 'node_modules/@aether-os/contracts/echo.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/echo/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

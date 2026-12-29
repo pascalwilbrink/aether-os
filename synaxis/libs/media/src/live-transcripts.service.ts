@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, type Repository } from 'typeorm';
+import { In, IsNull, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import { Transactional } from '@synaxis/core';
@@ -13,12 +13,16 @@ import {
 } from '@synaxis/meetings';
 
 import { candidatesOf, MediaMapper } from './media.mapper.js';
+import type { ParsedTranscript } from './recall-media.js';
 import type { LiveDelivery } from './recall-realtime.js';
 import { participantByEmail } from './speakers.js';
 
-/** Where a live transcript's words come from: a bot in a call. */
+/**
+ * Where a live transcript's words come from: a bot in a call, or (no bot)
+ * a room's transcriber.
+ */
 export interface LiveSource {
-  botId: string;
+  botId: string | null;
   organizationId: string;
   meetingId: string;
   channelId: string;
@@ -27,7 +31,7 @@ export interface LiveSource {
 
 /**
  * Live transcripts (docs/synaxis.md, Live transcripts and rooms): one per
- * bot while its call runs, its segments kept as they arrive (a delivery
+ * bot while its call runs, or per room while Echo transcribes it, its segments kept as they arrive (a delivery
  * seen before adds nothing) and put on the meeting's stream as one
  * `segments` change per delivery, never on RabbitMQ; speakers mapped by
  * address as a final transcript's are. Deleted once the final transcript
@@ -79,7 +83,11 @@ export class LiveTranscriptsService {
       if (!speaker) continue;
       const earlier = known.get(speaker.speakerKey);
       if (!earlier) {
-        const participantId = participantByEmail(speaker.email, candidates);
+        // A room's speakers are known for certain (their identity).
+        const participantId =
+          speaker.participantId !== undefined
+            ? speaker.participantId
+            : participantByEmail(speaker.email, candidates);
         const row = this.speakers.create({
           transcriptId: transcript.id,
           speakerKey: speaker.speakerKey,
@@ -121,19 +129,55 @@ export class LiveTranscriptsService {
     return rows.length;
   }
 
-  /** The bot's live transcript, locked; made on its first words. */
+  /**
+   * A room's live transcript joined up as its final one (its speakers as
+   * mapped, its segments in order), or null when nobody was heard.
+   */
+  async ofRoom(channelId: string): Promise<ParsedTranscript | null> {
+    const live = await this.transcripts.findOneBy({
+      channelId,
+      kind: 'live',
+      botId: IsNull(),
+    });
+    if (!live) return null;
+    const speakers = await this.speakers.findBy({ transcriptId: live.id });
+    const segments = await this.segments.find({
+      where: { transcriptId: live.id },
+      order: { ordinal: 'ASC' },
+    });
+    return {
+      language: live.language,
+      speakers: speakers.map((speaker) => ({
+        speakerKey: speaker.speakerKey,
+        label: speaker.label,
+        email: speaker.email,
+        participantId: speaker.participantId,
+      })),
+      segments: segments.map(({ speakerKey, startMs, endMs, text }) => ({
+        speakerKey,
+        startMs,
+        endMs,
+        text,
+      })),
+    };
+  }
+
+  /** The bot's (or room's) live transcript, locked; made on its first words. */
   private async liveOf(
     source: LiveSource,
     language: string | null,
   ): Promise<TranscriptEntity> {
     const find = () =>
       this.transcripts.findOne({
-        where: { botId: source.botId, kind: 'live' },
+        where: source.botId
+          ? { botId: source.botId, kind: 'live' }
+          : { channelId: source.channelId, kind: 'live', botId: IsNull() },
         lock: { mode: 'pessimistic_write' },
       });
     const existing = await find();
     if (existing) return existing;
-    // Another delivery may make it first (`uq_transcripts_bot`): nothing then.
+    // Another delivery may make it first (`uq_transcripts_bot`,
+    // `uq_transcripts_room_live`): nothing then.
     await this.transcripts
       .createQueryBuilder()
       .insert()

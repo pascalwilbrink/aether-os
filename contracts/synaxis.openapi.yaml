@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Synaxis API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Meetings and conversations (`../docs/synaxis.md`, `../synaxis/CLAUDE.md`).
     A meeting belongs to a project, or to the organization outside any
@@ -761,6 +761,43 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/live-segments:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      tags: [media]
+      operationId: postRoomLiveSegments
+      x-permission: "`platform:manage` (platform services only: Echo, the room's transcriber), for the channel's current transcription"
+      description: |
+        A batch of what Echo heard in an `aether_room` channel's room
+        (`../docs/synaxis.md`, Live transcripts and rooms), for the
+        transcription Synaxis asked it for. Kept in the channel's live
+        transcript, each segment once (`transcriptionId`, `batch` and its
+        place in the batch: a batch sent again adds nothing), speakers by
+        their LiveKit identity (`participant:<id>`, mapped for certain), and
+        put on the meeting's stream. A batch without segments is a
+        heartbeat. Each renews the transcription's lease while the room is
+        live; the answer says whether to go on (`active`). A transcription
+        that isn't the channel's current one (Synaxis asked again after the
+        lease lapsed) keeps nothing and is told to stop.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomSegmentBatch" }
+      responses:
+        "200":
+          description: Taken
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomSegmentBatchResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/livekit/webhook:
     post:
@@ -1551,6 +1588,36 @@ components:
         identity: { type: string, description: "`participant:<id>`" }
         roomName: { type: string }
         expiresAt: { type: string, format: date-time }
+    RoomSegmentBatch:
+      type: object
+      additionalProperties: false
+      required: [transcriptionId, batch, segments]
+      properties:
+        transcriptionId: { type: string, format: uuid, description: The transcription Synaxis asked Echo for. }
+        batch: { type: integer, minimum: 0, description: "Numbered from 0 within the transcription." }
+        language: { type: [string, "null"], maxLength: 35 }
+        segments:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/RoomSegment" }
+    RoomSegment:
+      type: object
+      additionalProperties: false
+      required: [identity, startMs, endMs, text]
+      properties:
+        identity: { type: string, minLength: 1, maxLength: 200, description: "Who spoke: their LiveKit identity (`participant:<id>`)." }
+        name: { type: string, maxLength: 200, description: Their name in the room. }
+        startMs: { type: integer, minimum: 0, description: "Milliseconds since the transcription's `originAt`." }
+        endMs: { type: integer, minimum: 0 }
+        text: { type: string, minLength: 1, maxLength: 20000 }
+    RoomSegmentBatchResult:
+      type: object
+      additionalProperties: false
+      required: [active, kept, leaseExpiresAt]
+      properties:
+        active: { type: boolean, description: "Whether to go on: false once the room closed or another transcription took over." }
+        kept: { type: integer, minimum: 0, description: The batch's segments kept now (0 for one seen before). }
+        leaseExpiresAt: { type: [string, "null"], format: date-time, description: "When Synaxis asks again unless it hears from this transcription." }
     LiveSegments:
       type: object
       additionalProperties: false
