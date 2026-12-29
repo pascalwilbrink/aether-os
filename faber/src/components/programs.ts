@@ -6,7 +6,12 @@ import { findPackage, readWorkspace } from '../workspace.js';
 import { DockerPlatformComponent } from './docker.js';
 import type { PlatformVariable } from './environment.js';
 import { KubernetesPlatformComponent } from './kubernetes.js';
-import type { PlatformOutputs, StorageSpec, TargetName } from './model.js';
+import type {
+  PlatformOutputs,
+  RoomsSpec,
+  StorageSpec,
+  TargetName,
+} from './model.js';
 import { AetherService } from './service.js';
 
 /**
@@ -85,6 +90,8 @@ export function deployPlatform(options: {
   themisPort?: number;
   /** The storage for Loculus (Proposal: RustFS); none: no storage. */
   storage?: StorageSpec;
+  /** The media server for Synaxis's rooms (Proposal: LiveKit); none: no rooms. */
+  rooms?: RoomsSpec;
 }): { platform: pulumi.Output<PlatformOutputs> } {
   const config = new pulumi.Config('aether');
   const common = {
@@ -92,6 +99,7 @@ export function deployPlatform(options: {
     pistisHost: options.pistisHost,
     themisPort: options.themisPort,
     storage: options.storage,
+    rooms: options.rooms,
     otlpEndpoint: config.get('otlpEndpoint'),
     openbaoBootstrapped: config.getBoolean('openbaoBootstrapped') ?? false,
   };

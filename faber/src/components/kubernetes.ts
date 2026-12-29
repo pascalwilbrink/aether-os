@@ -8,6 +8,7 @@ import type {
   EnvVar,
   KubernetesPlatform,
   PlatformOutputs,
+  RoomsSpec,
   RouteSpec,
   StorageSpec,
   WorkloadSpec,
@@ -15,6 +16,11 @@ import type {
 import {
   busPermissions,
   fillTemplate,
+  LIVEKIT_KEYS_VARIABLE,
+  LIVEKIT_PORT,
+  LIVEKIT_RTC_TCP_PORT,
+  LIVEKIT_RTC_UDP_PORT,
+  livekitConfig,
   OPA_PORT,
   OPA_SECRET_VARIABLE,
   opaArgs,
@@ -42,6 +48,7 @@ export const KUBERNETES_VERSIONS = {
   openbaoImage: 'openbao/openbao:2.2.0',
   opaImage: 'openpolicyagent/opa:1.4.2',
   rustfsImage: 'rustfs/rustfs:1.0.5',
+  livekitImage: 'livekit/livekit-server:v1.9.4',
   postgresImage: 'ghcr.io/cloudnative-pg/postgresql:17.5',
 };
 
@@ -508,6 +515,8 @@ export interface KubernetesPlatformArgs {
   /** The storage for Loculus (RustFS), once OpenBao is bootstrapped. */
   storage?: StorageSpec;
   storageSize?: string;
+  /** The media server for Synaxis's rooms (LiveKit), once OpenBao is bootstrapped. */
+  rooms?: RoomsSpec;
   versions?: Partial<typeof KUBERNETES_VERSIONS>;
 }
 
@@ -704,6 +713,7 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
     const ingressClass = args.ingressClass ?? 'nginx';
     let opaUrl: string | undefined;
     let storage: PlatformOutputs['storage'];
+    let rooms: PlatformOutputs['rooms'];
     if (args.openbaoBootstrapped) {
       const secrets = after('externalSecrets');
       if (args.themisPort && scheme === 'https') {
@@ -732,6 +742,21 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
           secrets,
         );
       }
+      if (args.rooms) {
+        rooms = livekit(
+          namespace,
+          versions.livekitImage,
+          args.rooms,
+          {
+            domain: args.domain,
+            scheme,
+            ingressClass,
+            tlsIssuer: args.tlsIssuer,
+          },
+          secretStore,
+          secrets,
+        );
+      }
     }
 
     this.outputs = {
@@ -742,6 +767,7 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       otlpEndpoint: args.otlpEndpoint,
       opaUrl,
       storage,
+      rooms,
       openbaoAddr,
       openbaoBootstrapped: args.openbaoBootstrapped ?? false,
       postgresHost: `${postgresCluster}-rw.${namespace}.svc.cluster.local`,
@@ -1114,6 +1140,159 @@ function rustfs(
   return {
     endpoint: `http://${name}.${namespace}.svc.cluster.local:${RUSTFS_PORT}`,
     publicEndpoint: appUrl(routing.scheme, routing.domain, {
+      host: spec.host,
+      path: '/',
+    }),
+  };
+}
+
+/**
+ * LiveKit for Synaxis's rooms (Proposal): one server on the host's network
+ * (LiveKit's advice: media needs the node's own ports, its TCP and UDP
+ * ports open there), so one replica and the old one stopped first; its
+ * key's secret from OpenBao (the path Synaxis reads), its webhooks to
+ * Synaxis inside the cluster, and a public route for signalling. Single
+ * node: no Redis, so no egress yet. Returns its public address.
+ */
+function livekit(
+  namespace: string,
+  image: string,
+  spec: RoomsSpec,
+  routing: {
+    domain: string;
+    scheme: 'http' | 'https';
+    ingressClass: string;
+    tlsIssuer?: string;
+  },
+  store: string,
+  opts: pulumi.CustomResourceOptions,
+): NonNullable<PlatformOutputs['rooms']> {
+  const name = 'livekit';
+  const labels = { [LABEL]: name };
+  const metadata = { name, namespace, labels: { ...labels, ...PART_OF } };
+  const secretVariable = 'LIVEKIT_API_SECRET';
+  const secret = externalSecret(
+    `${name}-secrets`,
+    namespace,
+    store,
+    { [secretVariable]: spec.secretPath },
+    opts,
+  );
+  const webhook = `http://${spec.webhook.service}.${namespace}.svc.cluster.local${spec.webhook.path}`;
+  new k8s.apps.v1.Deployment(
+    name,
+    {
+      metadata,
+      spec: {
+        replicas: 1,
+        strategy: { type: 'Recreate' },
+        selector: { matchLabels: labels },
+        template: {
+          metadata: { labels },
+          spec: {
+            automountServiceAccountToken: false,
+            hostNetwork: true,
+            dnsPolicy: 'ClusterFirstWithHostNet',
+            securityContext: {
+              runAsNonRoot: true,
+              runAsUser: 1000,
+              seccompProfile: { type: 'RuntimeDefault' },
+            },
+            containers: [
+              {
+                name,
+                image,
+                ports: [
+                  { name: 'http', containerPort: LIVEKIT_PORT },
+                  { name: 'rtc-tcp', containerPort: LIVEKIT_RTC_TCP_PORT },
+                  {
+                    name: 'rtc-udp',
+                    containerPort: LIVEKIT_RTC_UDP_PORT,
+                    protocol: 'UDP',
+                  },
+                ],
+                env: [
+                  {
+                    name: 'LIVEKIT_CONFIG',
+                    value: livekitConfig(spec, webhook),
+                  },
+                  {
+                    name: secretVariable,
+                    valueFrom: {
+                      secretKeyRef: {
+                        name: `${name}-secrets`,
+                        key: secretVariable,
+                      },
+                    },
+                  },
+                  // Kubernetes expands $(NAME) from the variable above.
+                  {
+                    name: LIVEKIT_KEYS_VARIABLE,
+                    value: `${spec.apiKey}: $(${secretVariable})`,
+                  },
+                ],
+                readinessProbe: {
+                  httpGet: { path: '/', port: 'http' },
+                },
+                securityContext: {
+                  allowPrivilegeEscalation: false,
+                  readOnlyRootFilesystem: true,
+                  capabilities: { drop: ['ALL'] },
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+    { ...opts, dependsOn: [secret] },
+  );
+  new k8s.core.v1.Service(
+    name,
+    {
+      metadata,
+      spec: {
+        selector: labels,
+        ports: [{ name: 'http', port: LIVEKIT_PORT, targetPort: 'http' }],
+      },
+    },
+    opts,
+  );
+  const host = `${spec.host}.${routing.domain}`;
+  new k8s.networking.v1.Ingress(
+    name,
+    {
+      metadata: {
+        ...metadata,
+        annotations: routing.tlsIssuer
+          ? { 'cert-manager.io/cluster-issuer': routing.tlsIssuer }
+          : {},
+      },
+      spec: {
+        ingressClassName: routing.ingressClass,
+        tls: routing.tlsIssuer
+          ? [{ hosts: [host], secretName: `${name}-tls` }]
+          : undefined,
+        rules: [
+          {
+            host,
+            http: {
+              paths: [
+                {
+                  path: '/',
+                  pathType: 'Prefix',
+                  backend: { service: { name, port: { name: 'http' } } },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    opts,
+  );
+  return {
+    url: appUrl(routing.scheme === 'https' ? 'wss' : 'ws', routing.domain, {
       host: spec.host,
       path: '/',
     }),

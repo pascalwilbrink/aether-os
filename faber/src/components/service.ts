@@ -103,7 +103,7 @@ export class AetherService extends pulumi.ComponentResource {
     if (descriptor.bus) {
       parts.busSecret = target.busAccount(service);
     }
-    if (descriptor.kind === 'next-app') {
+    if (descriptor.kind !== 'nest-service') {
       if (Object.keys(descriptor.secrets).length) {
         parts.secretsSecret = target.secrets(service, descriptor.secrets);
       }

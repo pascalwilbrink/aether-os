@@ -5,5 +5,5 @@ import { deployService } from '@aether-os/faber/components';
 
 export const { url } = await deployService({
   service: 'synaxis',
-  uses: ['PISTIS_ISSUER'],
+  uses: ['LIVEKIT_URL', 'PISTIS_ISSUER'],
 });

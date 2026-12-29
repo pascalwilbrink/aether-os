@@ -19,10 +19,15 @@ import {
   type PlatformVariable,
 } from './components/environment.js';
 import {
+  type RoomsSpec,
   type StorageSpec,
   TARGETS,
   type TargetName,
 } from './components/model.js';
+import {
+  LIVEKIT_RTC_TCP_PORT,
+  LIVEKIT_RTC_UDP_PORT,
+} from './components/target.js';
 import type { Descriptor } from './descriptor.js';
 import type { ServiceEnvironment } from './environment.js';
 
@@ -199,6 +204,7 @@ export function platformProgram(
     .sort();
   const themis = descriptors.find((d) => d.service === POLICY_SERVICE);
   const storage = storageOf(descriptors);
+  const rooms = roomsOf(descriptors);
   const command = 'faber generate';
   return [
     {
@@ -223,6 +229,7 @@ export function platformProgram(
         '  ],',
         ...(themis ? [`  themisPort: ${themis.port},`] : []),
         ...(storage ? [`  storage: ${literal(storage, '  ')},`] : []),
+        ...(rooms ? [`  rooms: ${literal(rooms, '  ')},`] : []),
         '});',
         '',
       ].join('\n'),
@@ -252,6 +259,37 @@ export function storageOf(descriptors: Descriptor[]): StorageSpec | undefined {
         host: STORAGE_HOST,
         accessKeyId: loculus.config.S3_ACCESS_KEY_ID,
         secretPath: loculus.secrets.S3_SECRET_ACCESS_KEY,
+      }
+    : undefined;
+}
+
+/** The rooms' host (Proposal): LiveKit's signalling, for browsers and Echo. */
+export const ROOMS_HOST = 'rooms';
+
+/** Where LiveKit's webhooks arrive at Synaxis. */
+export const LIVEKIT_WEBHOOK_PATH = '/v1/livekit/webhook';
+
+/**
+ * The platform's media server for rooms (Proposal: LiveKit), from the
+ * descriptor of the service that holds its key (Synaxis): the key's name
+ * from `config.LIVEKIT_API_KEY`, its secret's path from
+ * `secrets.LIVEKIT_API_SECRET`, and its webhooks back to it. None without
+ * such a descriptor.
+ */
+export function roomsOf(descriptors: Descriptor[]): RoomsSpec | undefined {
+  const owner = descriptors.find(
+    (d) => d.config.LIVEKIT_API_KEY && d.secrets.LIVEKIT_API_SECRET,
+  );
+  return owner
+    ? {
+        host: ROOMS_HOST,
+        apiKey: owner.config.LIVEKIT_API_KEY,
+        secretPath: owner.secrets.LIVEKIT_API_SECRET,
+        webhook: {
+          service: owner.service,
+          port: owner.port,
+          path: LIVEKIT_WEBHOOK_PATH,
+        },
       }
     : undefined;
 }
@@ -303,10 +341,19 @@ function bootstrap(
   if (storage) {
     paths.push([storage.secretPath, 'platform (RustFS)', 'its secret key']);
   }
+  const rooms = roomsOf(descriptors);
+  if (rooms) {
+    paths.push([rooms.secretPath, 'platform (LiveKit)', 'its API secret']);
+  }
   paths.sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d));
   // What the platform starts once it can read its secrets.
   const starts = [
     ...(storage ? ['RustFS, for Loculus’s files'] : []),
+    ...(rooms
+      ? [
+          `LiveKit, for Synaxis’s rooms (its media on the host’s ports ${LIVEKIT_RTC_TCP_PORT}/tcp and ${LIVEKIT_RTC_UDP_PORT}/udp: open them in the firewall)`,
+        ]
+      : []),
     ...(descriptors.some((d) => d.service === POLICY_SERVICE)
       ? [
           `the shared OPA, with TLS (\`aether:${target === 'docker' ? 'tlsEmail' : 'tlsIssuer'}\`: its token URL must be https)`,

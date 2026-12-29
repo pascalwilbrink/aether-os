@@ -80,6 +80,11 @@ export function derivedVariables(descriptor: Descriptor): DerivedVariable[] {
       source: 'the platform’s storage, its public route',
       sample: 'https://files.example.com',
     },
+    {
+      name: 'LIVEKIT_URL',
+      source: 'the platform’s rooms (LiveKit), their public route',
+      sample: 'wss://rooms.example.com',
+    },
   ];
   if (descriptor.kind === 'next-app' && descriptor.route) {
     derived.push({
@@ -131,10 +136,17 @@ export function derivedVariables(descriptor: Descriptor): DerivedVariable[] {
  * Names that hold secrets (`*_SECRET`, `*_PASSWORD`, `*_TOKEN`, `*_KEY`,
  * `*_KEYS`): never in `config`, suggested under `secrets`. Not
  * `ACCESS_TOKEN_TTL_SECONDS` or `GITHUB_APP_SECRET_PATH`: those name a
- * setting about a secret, not one.
+ * setting about a secret, not one; nor `LIVEKIT_API_KEY` (below).
  */
 export const looksSecret = (variable: string): boolean =>
+  !NAMES_A_KEY.has(variable) &&
   /(^|_)(SECRET|PASSWORD|TOKEN|KEY|KEYS)$/.test(variable);
+
+/**
+ * Names that end like a secret's but name a key, whose secret is another
+ * variable: LiveKit's API key (its secret is `LIVEKIT_API_SECRET`).
+ */
+const NAMES_A_KEY = new Set(['LIVEKIT_API_KEY']);
 
 /**
  * Variables for tests and offline development only (Krepis's

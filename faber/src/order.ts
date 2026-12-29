@@ -7,12 +7,17 @@ export class DeploymentOrderError extends Error {}
  * after the services it calls, ties by name. Calls to services without a
  * descriptor are ignored here (`faber check` reports them), and so are
  * calls to apps: an app's URL is its public address, a link that's known
- * before it runs (Proxenos and Iris link to each other). A cycle is an
+ * before it runs (Proxenos and Iris link to each other); and calls to a
+ * Python app, a worker asked for work at run time (Synaxis and Echo call
+ * each other). A cycle is an
  * error naming it.
  */
 export function deploymentOrder(descriptors: readonly Descriptor[]): string[] {
+  // Calls to apps are links; calls to a Python app (Echo) are work asked of
+  // a worker at run time, which its callers do without (Synaxis's rooms
+  // have no transcript), so neither orders a deployment.
   const apps = new Set(
-    descriptors.filter((d) => d.kind === 'next-app').map((d) => d.service),
+    descriptors.filter((d) => d.kind !== 'nest-service').map((d) => d.service),
   );
   const calls = new Map(
     descriptors.map((descriptor) => [

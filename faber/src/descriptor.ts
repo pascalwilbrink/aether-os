@@ -115,7 +115,7 @@ export type Build = z.infer<typeof zBuild>;
  */
 export const zDescriptor = z.strictObject({
   service: name,
-  kind: z.enum(['nest-service', 'next-app']),
+  kind: z.enum(['nest-service', 'next-app', 'python-app']),
   port: z.number().int().min(1).max(65535),
   /** The image's name; the registry comes from the stack. */
   image: z.string().min(1),

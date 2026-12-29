@@ -32,4 +32,14 @@ export const { platform } = deployPlatform({
     accessKeyId: 'loculus',
     secretPath: 'platform/services/loculus/s3-secret-access-key',
   },
+  rooms: {
+    host: 'rooms',
+    apiKey: 'synaxis',
+    secretPath: 'platform/livekit/api-secret',
+    webhook: {
+      service: 'synaxis',
+      port: 3021,
+      path: '/v1/livekit/webhook',
+    },
+  },
 });

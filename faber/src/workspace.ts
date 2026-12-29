@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 
 /** What kind of app a workspace package is, from its dependencies. */
-export type PackageKind = 'nest-service' | 'next-app' | 'other';
+export type PackageKind = 'nest-service' | 'next-app' | 'python-app' | 'other';
 
 /** A package of the pnpm workspace (`pnpm-workspace.yaml`). */
 export interface WorkspacePackage {
@@ -75,7 +75,9 @@ export async function readWorkspace(from: string): Promise<Workspace> {
         ? 'nest-service'
         : dependencies.next
           ? 'next-app'
-          : 'other',
+          : existsSync(join(dir, 'pyproject.toml'))
+            ? 'python-app'
+            : 'other',
       scripts: manifest.scripts ?? {},
     });
   }
