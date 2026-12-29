@@ -29,6 +29,7 @@ import { formatTime } from "@/lib/tasks";
 
 import {
   addConversationAction,
+  addRoomAction,
   removeChannelAction,
   removeParticipantAction,
   transitionMeetingAction,
@@ -36,6 +37,7 @@ import {
 } from "./actions";
 import { LiveMeeting } from "./live-meeting";
 import { MeetingConversation } from "./meeting-conversation";
+import { MeetingRoom } from "./meeting-room";
 import { settingsOrDefaults, timeZones } from "./meeting-list";
 import {
   AddChannelForm,
@@ -248,6 +250,11 @@ export async function MeetingView({
                     Opens when the meeting starts, with its council or its one
                     agent
                   </span>
+                ) : channel.medium === "aether_room" &&
+                  channel.status === "pending" ? (
+                  <span className="text-xs text-zinc-500">
+                    Opens when the meeting starts; its people join it here
+                  </span>
                 ) : null}
                 <span className="text-xs text-zinc-500">
                   {channelStatusLabel(channel.status)}
@@ -278,7 +285,33 @@ export async function MeetingView({
             pendingLabel="Adding…"
           />
         ) : null}
+        {open &&
+        !meeting.channels.some(
+          (channel) => channel.medium === "aether_room",
+        ) ? (
+          <ActionButton
+            action={addRoomAction.bind(null, ref)}
+            label="Add a room in Aether-os"
+            pendingLabel="Adding…"
+          />
+        ) : null}
       </section>
+
+      {meeting.channels
+        .filter(
+          (channel) =>
+            channel.medium === "aether_room" && channel.status === "live",
+        )
+        .map((channel) => (
+          <section key={channel.id} className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold">Room</h2>
+            <MeetingRoom
+              scope={scope}
+              meetingId={meeting.id}
+              channelId={channel.id}
+            />
+          </section>
+        ))}
 
       {scope.projectId
         ? meeting.channels

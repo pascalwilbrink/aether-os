@@ -171,7 +171,7 @@ export function conversationPath(
     : null;
 }
 
-/** A channel in words: "Zoom call", "Conversation with agents", or a room later. */
+/** A channel in words: "Zoom call", "Conversation with agents" or "Aether-os room". */
 export function channelLabel(channel: Pick<Channel, "medium" | "platform">) {
   if (channel.medium === "external_call") {
     return `${PLATFORMS[channel.platform ?? "other"] ?? "Call"}${channel.platform && channel.platform !== "other" ? " call" : ""}`;
