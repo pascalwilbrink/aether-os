@@ -4,7 +4,7 @@ import * as random from '@pulumi/random';
 
 import { NotDeployableError, openbaoTokenPath } from './environment.js';
 import { appUrl, OPA_CLIENT } from './clients.js';
-import { BACKUP_SECRET_PATH } from './model.js';
+import { BACKUP_SECRET_PATH, OPENBAO_SNAPSHOT_TOKEN_PATH } from './model.js';
 import type {
   DockerPlatform,
   EnvVar,
@@ -31,6 +31,8 @@ import {
   LIVEKIT_RTC_UDP_PORT,
   livekitConfig,
   mebibytes,
+  openbaoConfig,
+  openbaoSnapshotLoop,
   OPA_PORT,
   OPA_SECRET_VARIABLE,
   opaArgs,
@@ -534,12 +536,7 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
         image: image('openbao'),
         command: ['server'],
         envs: [
-          `BAO_LOCAL_CONFIG=${JSON.stringify({
-            storage: { file: { path: '/openbao/file' } },
-            listener: { tcp: { address: '0.0.0.0:8200', tls_disable: true } },
-            disable_mlock: true,
-            ui: false,
-          })}`,
+          `BAO_LOCAL_CONFIG=${openbaoConfig('/openbao/file', 'http://openbao:8200')}`,
         ],
         volumes: [
           {
@@ -758,6 +755,26 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
         },
         parent,
       );
+      // OpenBao's snapshots, every hour, with a token that may take only them.
+      new docker.Container(
+        'openbao-snapshot',
+        {
+          name: 'aether-openbao-snapshot',
+          image: image('openbao'),
+          // Root, to write the backups' volume.
+          user: '0',
+          entrypoints: ['/bin/sh', '-c'],
+          command: [openbaoSnapshotLoop()],
+          envs: [
+            'BAO_ADDR=http://openbao:8200',
+            pulumi.interpolate`BAO_TOKEN=${secret(OPENBAO_SNAPSHOT_TOKEN_PATH)}`,
+          ],
+          volumes: [{ volumeName: backups.name, containerPath: '/backups' }],
+          networksAdvanced: [{ name: network.name }],
+          ...hardened,
+        },
+        parent,
+      );
       const files = storage && args.storage;
       new docker.Container(
         'backup-upload',
@@ -765,7 +782,9 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
           name: 'aether-backup-upload',
           image: image('rclone'),
           entrypoints: ['/bin/sh', '-c'],
-          command: [uploadLoop(args.backup, files ? files.bucket : undefined)],
+          command: [
+            uploadLoop(args.backup, files ? files.bucket : undefined, true),
+          ],
           envs: [
             ...rcloneRemote('backup', args.backup),
             pulumi.interpolate`${BACKUP_SECRET_VARIABLE}=${secret(BACKUP_SECRET_PATH)}`,

@@ -83,6 +83,13 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
 
    pistis also reads and writes tenants' secrets (Krepis's \`SecretStore\`, with the same token): add those paths to its policy, as its \`CLAUDE.md\` names them (open question 1).
 
+   With backups (\`aether:backup\`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:
+
+   \`\`\`bash
+   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | kubectl exec -i -n aether openbao-0 -- bao policy write openbao-snapshot -
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/openbao-snapshot bound_service_account_names=openbao-snapshot bound_service_account_namespaces=aether policies=openbao-snapshot ttl=15m
+   \`\`\`
+
 5. **Load the secrets** the descriptors name, each under \`value\`:
 
    \`\`\`bash
@@ -142,7 +149,15 @@ The databases: \`gamma\`.
 
 3. **Stop the services**: \`kubectl scale deployment -n aether --all --replicas=0\`, so nothing writes while the data is replaced.
 
-4. **OpenBao**, only if it was lost: until its snapshots are built (\`../../docs/backups.md\`, step 2) restore the copy of its volume (\`data-openbao-0\`) people keep, then unseal it with the threshold of keys (\`bao operator unseal\`).
+4. **OpenBao**, only if it was lost (its data, or the whole host or cluster): its newest snapshot taken before the moment, restored into a fresh OpenBao. Initialize the fresh one (\`bao operator init\`, keys thrown away after), unseal it with those new keys, restore with the new root token, then it's the old OpenBao: unseal it with the **original** keys kept offline.
+
+   \`\`\`bash
+   rclone lsf backup:<bucket>/<prefix>openbao/   # pick the newest before $MOMENT
+   rclone copy backup:<bucket>/<prefix>openbao/<name> .
+   kubectl cp <name> aether/openbao-0:/tmp/openbao.snap
+   kubectl exec -it -n aether openbao-0 -- bao operator raft snapshot restore -force /tmp/openbao.snap   # BAO_TOKEN: the fresh one's root token
+   kubectl exec -it -n aether openbao-0 -- bao operator unseal   # once per original key
+   \`\`\`
 
 5. **Postgres**: a new cluster recovered from the bucket to the moment (CloudNativePG's \`bootstrap.recovery\`), which then replaces the old one. Write it beside the old one:
 

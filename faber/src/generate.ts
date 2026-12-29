@@ -20,6 +20,8 @@ import {
 } from './components/environment.js';
 import {
   BACKUP_SECRET_PATH,
+  OPENBAO_SNAPSHOT_IDENTITY,
+  OPENBAO_SNAPSHOT_TOKEN_PATH,
   type RoomsSpec,
   type StorageSpec,
   TARGETS,
@@ -457,6 +459,20 @@ function bootstrap(
       );
     }
   }
+  // OpenBao's snapshots (../../docs/backups.md, step 2): a policy that
+  // takes only them, and the identity that holds it.
+  const snapshotPolicy = `   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | ${baoIn} policy write ${OPENBAO_SNAPSHOT_IDENTITY} -`;
+  lines.push(
+    "   With backups (`aether:backup`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:",
+    '',
+    '   ```bash',
+    snapshotPolicy,
+    target === 'kubernetes'
+      ? `   ${bao} write auth/kubernetes/role/${OPENBAO_SNAPSHOT_IDENTITY} bound_service_account_names=${OPENBAO_SNAPSHOT_IDENTITY} bound_service_account_namespaces=aether policies=${OPENBAO_SNAPSHOT_IDENTITY} ttl=15m`
+      : `   ${baoIn} token create -policy=${OPENBAO_SNAPSHOT_IDENTITY} -period=768h -field=token | ${baoIn} kv put secret/${OPENBAO_SNAPSHOT_TOKEN_PATH} value=-`,
+    '   ```',
+    '',
+  );
   lines.push(
     '5. **Load the secrets** the descriptors name, each under `value`:',
     '',
@@ -508,6 +524,9 @@ function restore(
   const psql = docker
     ? 'docker exec -i aether-postgres psql -U postgres'
     : 'kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres';
+  const bao = docker
+    ? 'docker exec -it aether-openbao bao'
+    : 'kubectl exec -it -n aether openbao-0 -- bao';
   const step = (() => {
     let n = 0;
     return (text: string) => `${++n}. ${text}`;
@@ -543,8 +562,16 @@ function restore(
     ),
     '',
     step(
-      `**OpenBao**, only if it was lost: until its snapshots are built (\`../../docs/backups.md\`, step 2) restore the copy of its ${docker ? 'volume (`aether-openbao`)' : 'volume (`data-openbao-0`)'} people keep, then unseal it with the threshold of keys (\`bao operator unseal\`).`,
+      "**OpenBao**, only if it was lost (its data, or the whole host or cluster): its newest snapshot taken before the moment, restored into a fresh OpenBao. Initialize the fresh one (`bao operator init`, keys thrown away after), unseal it with those new keys, restore with the new root token, then it's the old OpenBao: unseal it with the **original** keys kept offline.",
     ),
+    '',
+    '   ```bash',
+    '   rclone lsf backup:<bucket>/<prefix>openbao/   # pick the newest before $MOMENT',
+    '   rclone copy backup:<bucket>/<prefix>openbao/<name> .',
+    `   ${docker ? 'docker cp <name> aether-openbao:/tmp/openbao.snap' : 'kubectl cp <name> aether/openbao-0:/tmp/openbao.snap'}`,
+    `   ${bao} operator raft snapshot restore -force /tmp/openbao.snap   # BAO_TOKEN: the fresh one's root token`,
+    `   ${bao} operator unseal   # once per original key`,
+    '   ```',
     '',
   ];
   if (docker) {

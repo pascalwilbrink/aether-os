@@ -163,3 +163,12 @@ export interface BackupSpec {
 
 /** The backup bucket's secret key in OpenBao. */
 export const BACKUP_SECRET_PATH = 'platform/backups/secret-access-key';
+
+/**
+ * Docker: the OpenBao token that takes OpenBao's snapshots (its policy
+ * reads only `sys/storage/raft/snapshot`), which Pulumi reads from here.
+ */
+export const OPENBAO_SNAPSHOT_TOKEN_PATH = 'platform/backups/openbao-token';
+
+/** The policy, and on Kubernetes the role and service account, of OpenBao's snapshots. */
+export const OPENBAO_SNAPSHOT_IDENTITY = 'openbao-snapshot';

@@ -68,6 +68,13 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    hephaestus, proxenos, pylon also read and write tenants' secrets (Krepis's `SecretStore`, with the same token): add those paths to their policies, as their `CLAUDE.md` files name them (open question 1).
 
+   With backups (`aether:backup`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:
+
+   ```bash
+   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write openbao-snapshot -
+   docker exec -i aether-openbao bao token create -policy=openbao-snapshot -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/backups/openbao-token value=-
+   ```
+
 5. **Load the secrets** the descriptors name, each under `value`:
 
    ```bash

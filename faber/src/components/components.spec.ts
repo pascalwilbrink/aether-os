@@ -781,6 +781,20 @@ describe('backups', () => {
       'rclone sync files:loculus backup:aether-backups/prod/files',
     );
     expect(read).toHaveBeenCalledWith('platform/backups/secret-access-key');
+
+    // OpenBao on Raft, its snapshots taken hourly with a token of their own.
+    const openbao = find('docker:index/container:Container', 'openbao')
+      .inputs as { envs: string[] };
+    expect(openbao.envs[0]).toContain('"raft":{"path":"/openbao/file"');
+    const snapshot = find(
+      'docker:index/container:Container',
+      'openbao-snapshot',
+    ).inputs as { command: string[] };
+    expect(snapshot.command[0]).toContain('bao operator raft snapshot save');
+    expect(read).toHaveBeenCalledWith('platform/backups/openbao-token');
+    expect(upload.command[0]).toContain(
+      'rclone move /backups/openbao backup:aether-backups/prod/openbao',
+    );
   });
 
   it('on Kubernetes archive to the bucket with Barman and copy the files hourly', async () => {
@@ -841,6 +855,33 @@ describe('backups', () => {
       };
     };
     expect(job.spec.concurrencyPolicy).toBe('Forbid');
+    const openbaoConfig = find('kubernetes:core/v1:ConfigMap', 'openbao')
+      .inputs as { data: { 'config.json': string } };
+    expect(openbaoConfig.data['config.json']).toContain('"raft"');
+    const snapshots = find('kubernetes:batch/v1:CronJob', 'openbao-snapshot')
+      .inputs as {
+      spec: {
+        jobTemplate: {
+          spec: {
+            template: {
+              spec: {
+                serviceAccountName: string;
+                initContainers: { args: string[] }[];
+                containers: { args: string[] }[];
+              };
+            };
+          };
+        };
+      };
+    };
+    const pod = snapshots.spec.jobTemplate.spec.template.spec;
+    expect(pod.serviceAccountName).toBe('openbao-snapshot');
+    expect(pod.initContainers[0].args[0]).toContain(
+      'auth/kubernetes/login role=openbao-snapshot',
+    );
+    expect(pod.containers[0].args[0]).toContain(
+      'backup:aether-backups/prod/openbao',
+    );
     expect(
       job.spec.jobTemplate.spec.template.spec.containers[0].args[0],
     ).toContain('rclone sync files:loculus backup:aether-backups/prod/files');

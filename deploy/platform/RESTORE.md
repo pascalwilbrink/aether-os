@@ -19,7 +19,15 @@ The databases: `agora`, `archeion`, `episteme`, `ergon`, `hephaestus`, `initium`
 
 3. **Stop the services** (their containers: `docker stop` each `aether-<service>-<n>`), so nothing writes while the data is replaced. Leave OpenBao and RabbitMQ running.
 
-4. **OpenBao**, only if it was lost: until its snapshots are built (`../../docs/backups.md`, step 2) restore the copy of its volume (`aether-openbao`) people keep, then unseal it with the threshold of keys (`bao operator unseal`).
+4. **OpenBao**, only if it was lost (its data, or the whole host or cluster): its newest snapshot taken before the moment, restored into a fresh OpenBao. Initialize the fresh one (`bao operator init`, keys thrown away after), unseal it with those new keys, restore with the new root token, then it's the old OpenBao: unseal it with the **original** keys kept offline.
+
+   ```bash
+   rclone lsf backup:<bucket>/<prefix>openbao/   # pick the newest before $MOMENT
+   rclone copy backup:<bucket>/<prefix>openbao/<name> .
+   docker cp <name> aether-openbao:/tmp/openbao.snap
+   docker exec -it aether-openbao bao operator raft snapshot restore -force /tmp/openbao.snap   # BAO_TOKEN: the fresh one's root token
+   docker exec -it aether-openbao bao operator unseal   # once per original key
+   ```
 
 5. **Postgres**: the newest base backup taken before the moment (each is named for when it started), unpacked into an empty data volume:
 

@@ -278,12 +278,91 @@ export function baseBackupLoop(intervalHours: number): string {
 }
 
 /**
+ * OpenBao's configuration on both targets: integrated storage (Raft, one
+ * node) in `dataPath`, so a consistent snapshot can be taken while it runs
+ * (../../../docs/backups.md, step 2).
+ */
+export function openbaoConfig(dataPath: string, apiAddr: string): string {
+  return JSON.stringify({
+    storage: { raft: { path: dataPath, node_id: 'openbao-0' } },
+    listener: { tcp: { address: '0.0.0.0:8200', tls_disable: true } },
+    api_addr: apiAddr,
+    cluster_addr: 'http://127.0.0.1:8201',
+    disable_mlock: true,
+    ui: false,
+  });
+}
+
+/**
+ * Saves OpenBao's snapshot into `dir` (a shell command for OpenBao's own
+ * image, with `BAO_ADDR` and `BAO_TOKEN` set), named for when it was taken
+ * (UTC), written under a hidden name first so nothing copies half of one.
+ */
+export function openbaoSnapshotCommand(dir: string): string {
+  return [
+    `mkdir -p ${dir}`,
+    'name=openbao-$(date -u +%Y%m%dT%H%M%SZ).snap',
+    `bao operator raft snapshot save "${dir}/.$name"`,
+    `mv "${dir}/.$name" "${dir}/$name"`,
+  ].join(' && ');
+}
+
+/**
+ * Kubernetes: signs in to OpenBao with the pod's service account as
+ * `role`, so `BAO_TOKEN` is set for the commands after it.
+ */
+export const openbaoKubernetesLogin = (role: string): string =>
+  `export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=${role} jwt=@/var/run/secrets/kubernetes.io/serviceaccount/token)`;
+
+/**
+ * Moves OpenBao's snapshots from `dir` to the bucket's `openbao`, then
+ * deletes those there older than the retention period (shell lines).
+ */
+function snapshotUpload(backup: BackupSpec, dir: string): string[] {
+  const days = backup.retentionDays ?? BACKUP_RETENTION_DAYS;
+  const target = `backup:${backupPath(backup, 'openbao')}`;
+  return [
+    `rclone move ${dir} ${target} --exclude '.*' || echo "moving OpenBao's snapshots failed" >&2`,
+    `rclone delete ${target} --min-age ${days}d || echo "pruning OpenBao's snapshots failed" >&2`,
+  ];
+}
+
+/**
+ * Kubernetes: the hourly job's upload, once its OpenBao step saved a
+ * snapshot into `dir` (a shell command for rclone's image).
+ */
+export function snapshotUploadCommand(backup: BackupSpec, dir: string): string {
+  return [
+    ...rcloneSecrets({ backup: BACKUP_SECRET_VARIABLE }),
+    ...snapshotUpload(backup, dir),
+  ].join('\n');
+}
+
+/**
+ * Docker: the loop beside OpenBao saving a snapshot every hour into the
+ * shared `/backups/openbao` (the uploader moves it to the bucket); a failed
+ * one is reported and tried again the next hour.
+ */
+export function openbaoSnapshotLoop(): string {
+  return [
+    'while true; do',
+    `  ${openbaoSnapshotCommand('/backups/openbao')} || echo "OpenBao's snapshot failed" >&2`,
+    '  sleep 3600',
+    'done',
+  ].join('\n');
+}
+
+/**
  * Docker: the loop moving finished base backups to the bucket every hour,
  * then writing `latest.json` (the newest and when it was copied), deleting
- * those older than the retention period from the bucket, and copying
- * Loculus's files.
+ * those older than the retention period from the bucket, copying Loculus's
+ * files and, with `openbao`, moving OpenBao's snapshots.
  */
-export function uploadLoop(backup: BackupSpec, filesBucket?: string): string {
+export function uploadLoop(
+  backup: BackupSpec,
+  filesBucket?: string,
+  openbao = false,
+): string {
   const days = backup.retentionDays ?? BACKUP_RETENTION_DAYS;
   const postgres = `backup:${backupPath(backup, 'postgres')}`;
   return [
@@ -303,6 +382,9 @@ export function uploadLoop(backup: BackupSpec, filesBucket?: string): string {
       ? [
           `  ${filesSync(backup, filesBucket)} || echo "copying files failed" >&2`,
         ]
+      : []),
+    ...(openbao
+      ? snapshotUpload(backup, '/backups/openbao').map((line) => `  ${line}`)
       : []),
     '  sleep 3600',
     'done',

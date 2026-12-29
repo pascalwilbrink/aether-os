@@ -4,7 +4,7 @@ import * as random from '@pulumi/random';
 
 import { NotDeployableError } from './environment.js';
 import { appUrl, OPA_CLIENT } from './clients.js';
-import { BACKUP_SECRET_PATH } from './model.js';
+import { BACKUP_SECRET_PATH, OPENBAO_SNAPSHOT_IDENTITY } from './model.js';
 import type {
   BackupSpec,
   EnvVar,
@@ -31,6 +31,10 @@ import {
   LIVEKIT_RTC_UDP_PORT,
   livekitConfig,
   OPA_PORT,
+  openbaoConfig,
+  openbaoKubernetesLogin,
+  openbaoSnapshotCommand,
+  snapshotUploadCommand,
   OPA_SECRET_VARIABLE,
   opaArgs,
   opaConfig,
@@ -530,11 +534,6 @@ function filesBackup(
   opts: pulumi.CustomResourceOptions,
 ): void {
   const name = 'files-backup';
-  const plain = (pairs: string[]) =>
-    pairs.map((pair) => {
-      const at = pair.indexOf('=');
-      return { name: pair.slice(0, at), value: pair.slice(at + 1) };
-    });
   new k8s.batch.v1.CronJob(
     name,
     {
@@ -564,8 +563,8 @@ function filesBackup(
                     command: ['/bin/sh', '-c'],
                     args: [filesCopyCommand(backup, storage.bucket)],
                     env: [
-                      ...plain(rcloneRemote('backup', backup)),
-                      ...plain(
+                      ...plainEnv(rcloneRemote('backup', backup)),
+                      ...plainEnv(
                         rcloneRemote('files', {
                           endpoint: storageEndpoint,
                           accessKeyId: storage.accessKeyId,
@@ -610,6 +609,117 @@ function filesBackup(
     opts,
   );
 }
+
+/**
+ * OpenBao's hourly snapshot (../../../docs/backups.md, step 2): a CronJob
+ * whose first container signs in with its own service account (the role
+ * BOOTSTRAP.md makes, allowed only the snapshot) and saves it into a
+ * shared directory, and whose second moves it to the bucket.
+ */
+function openbaoSnapshots(
+  namespace: string,
+  images: { openbao: string; rclone: string },
+  backup: BackupSpec,
+  openbaoAddr: string,
+  opts: pulumi.CustomResourceOptions,
+): void {
+  const name = OPENBAO_SNAPSHOT_IDENTITY;
+  const metadata = { name, namespace, labels: { [LABEL]: name, ...PART_OF } };
+  const account = new k8s.core.v1.ServiceAccount(name, { metadata }, opts);
+  const hardened = {
+    allowPrivilegeEscalation: false,
+    readOnlyRootFilesystem: true,
+    capabilities: { drop: ['ALL'] },
+  };
+  const dir = '/snapshots';
+  const mounts = [
+    { name: 'snapshots', mountPath: dir },
+    { name: 'tmp', mountPath: '/tmp' },
+  ];
+  new k8s.batch.v1.CronJob(
+    name,
+    {
+      metadata,
+      spec: {
+        schedule: '43 * * * *',
+        concurrencyPolicy: 'Forbid',
+        successfulJobsHistoryLimit: 1,
+        failedJobsHistoryLimit: 3,
+        jobTemplate: {
+          spec: {
+            backoffLimit: 2,
+            template: {
+              metadata: { labels: { [LABEL]: name } },
+              spec: {
+                restartPolicy: 'OnFailure',
+                serviceAccountName: name,
+                securityContext: {
+                  runAsNonRoot: true,
+                  runAsUser: 65534,
+                  seccompProfile: { type: 'RuntimeDefault' },
+                },
+                initContainers: [
+                  {
+                    name: 'snapshot',
+                    image: images.openbao,
+                    command: ['/bin/sh', '-c'],
+                    args: [
+                      [
+                        openbaoKubernetesLogin(name),
+                        openbaoSnapshotCommand(dir),
+                      ].join(' && '),
+                    ],
+                    env: [
+                      { name: 'BAO_ADDR', value: openbaoAddr },
+                      { name: 'HOME', value: '/tmp' },
+                    ],
+                    securityContext: hardened,
+                    volumeMounts: mounts,
+                  },
+                ],
+                containers: [
+                  {
+                    name: 'upload',
+                    image: images.rclone,
+                    command: ['/bin/sh', '-c'],
+                    args: [snapshotUploadCommand(backup, dir)],
+                    env: [
+                      ...plainEnv(rcloneRemote('backup', backup)),
+                      { name: 'HOME', value: '/tmp' },
+                      {
+                        name: BACKUP_SECRET_VARIABLE,
+                        valueFrom: {
+                          secretKeyRef: {
+                            name: BACKUP_KEYS_SECRET,
+                            key: BACKUP_SECRET_VARIABLE,
+                          },
+                        },
+                      },
+                    ],
+                    securityContext: hardened,
+                    volumeMounts: mounts,
+                  },
+                ],
+                volumes: [
+                  { name: 'snapshots', emptyDir: {} },
+                  { name: 'tmp', emptyDir: {} },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    { ...opts, dependsOn: [account] },
+  );
+}
+
+/** `NAME=value` pairs as a container's environment. */
+const plainEnv = (pairs: string[]) =>
+  pairs.map((pair) => {
+    const at = pair.indexOf('=');
+    return { name: pair.slice(0, at), value: pair.slice(at + 1) };
+  });
 
 function externalSecret(
   name: string,
@@ -964,6 +1074,15 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
           secrets,
         );
       }
+      if (args.backup) {
+        openbaoSnapshots(
+          namespace,
+          { openbao: versions.openbaoImage, rclone: versions.rcloneImage },
+          args.backup,
+          openbaoAddr,
+          secrets,
+        );
+      }
       if (args.backup && args.storage) {
         filesBackup(
           namespace,
@@ -1036,12 +1155,10 @@ function openbao(
     {
       metadata,
       data: {
-        'config.json': JSON.stringify({
-          storage: { file: { path: '/openbao/data' } },
-          listener: { tcp: { address: '0.0.0.0:8200', tls_disable: true } },
-          disable_mlock: true,
-          ui: false,
-        }),
+        'config.json': openbaoConfig(
+          '/openbao/data',
+          `http://${name}.${namespace}.svc.cluster.local:8200`,
+        ),
       },
     },
     opts,
