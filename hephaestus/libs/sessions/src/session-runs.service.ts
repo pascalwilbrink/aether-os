@@ -180,6 +180,17 @@ export class SessionRunsService {
               organizationId,
               projectId,
               sessionId,
+              meeting: session.brief
+                ? {
+                    brief: session.brief,
+                    people: new Map(
+                      session.people.map((person) => [
+                        person.userId,
+                        person.name,
+                      ]),
+                    ),
+                  }
+                : null,
               agentVersion,
               council,
               history,

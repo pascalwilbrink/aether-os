@@ -7,3 +7,4 @@ export * from './meeting-settings.service.js';
 export * from './meeting.errors.js';
 export * from './meeting.mapper.js';
 export * from './meetings.service.js';
+export * from './meeting-conversations.js';

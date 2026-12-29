@@ -15,7 +15,6 @@ import {
   SpeakerParticipantInvalidError,
   TranscriptEntity,
   TranscriptSegmentEntity,
-  type BotEntity,
   type MeetingEntity,
 } from '@synaxis/meetings';
 
@@ -24,6 +23,18 @@ import type { ParsedTranscript } from './recall-media.js';
 import { participantByEmail, transcriptMarkdown } from './speakers.js';
 
 const SEGMENT_BATCH = 500;
+
+/** A conversation's transcripts' provider: Aether-os itself. */
+export const CONVERSATION_PROVIDER = 'aether';
+
+/** What a final transcript comes from: a bot, or (no bot) a channel's conversation. */
+export interface TranscriptSource {
+  id: string | null;
+  organizationId: string;
+  meetingId: string;
+  channelId: string;
+  provider: string | null;
+}
 
 /**
  * A meeting's transcripts (docs/synaxis.md, Transcripts): a final one per
@@ -159,6 +170,15 @@ export class TranscriptsService {
     };
   }
 
+  /** Whether a conversation's final transcript is kept already. */
+  async ofConversation(channelId: string): Promise<TranscriptEntity | null> {
+    return this.transcripts.findOneBy({
+      channelId,
+      kind: 'final',
+      provider: CONVERSATION_PROVIDER,
+    });
+  }
+
   /** Whether a bot's final transcript is kept already. */
   async ofBot(botId: string): Promise<TranscriptEntity | null> {
     return this.transcripts.findOneBy({ botId, kind: 'final' });
@@ -172,12 +192,19 @@ export class TranscriptsService {
    */
   @Transactional()
   async finalize(
-    bot: BotEntity,
+    source: TranscriptSource,
     meeting: MeetingEntity,
     parsed: ParsedTranscript,
     fileId: string | null,
   ): Promise<TranscriptEntity | null> {
-    if (await this.ofBot(bot.id)) return null;
+    const bot = { ...source, provider: source.provider ?? 'recall' };
+    if (
+      bot.id
+        ? await this.ofBot(bot.id)
+        : await this.ofConversation(bot.channelId)
+    ) {
+      return null;
+    }
     const candidates = candidatesOf(meeting);
     const id = uuidv7();
     await this.transcripts.update(
@@ -191,7 +218,7 @@ export class TranscriptsService {
       channelId: bot.channelId,
       botId: bot.id,
       kind: 'final',
-      provider: bot.provider ?? 'recall',
+      provider: bot.provider,
       language: parsed.language,
       status: 'final',
       current: true,
@@ -200,7 +227,10 @@ export class TranscriptsService {
       createdAt: new Date(),
       version: 1,
       speakers: parsed.speakers.map((speaker) => {
-        const participantId = participantByEmail(speaker.email, candidates);
+        const participantId =
+          speaker.participantId !== undefined
+            ? speaker.participantId
+            : participantByEmail(speaker.email, candidates);
         return {
           transcriptId: id,
           speakerKey: speaker.speakerKey,

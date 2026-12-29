@@ -896,6 +896,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/meeting-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Opens the session of a meeting's conversation with agents
+         *     (../docs/synaxis.md, Agent meetings on Hephaestus): an agent session,
+         *     or a council session with `councilId`, pinned as `createSession`
+         *     pins them, started by `startedBy` (the person who started the
+         *     meeting) and used by `people` too. The meeting's `brief` goes to the
+         *     agent (a council's facilitator) with its instructions. One session
+         *     per meeting: asking again for the same `meetingId` returns the first
+         *     (`200`), whatever the rest of the request says.
+         */
+        post: operations["createMeetingSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Who takes part in a meeting's session besides the person who
+         *     started it: they see it, read its messages and run it (each with
+         *     `session:use` in its project). Replaces the list. Only a meeting's
+         *     session (else a 404); an ended one changes no more (`SESSION_ENDED`).
+         */
+        put: operations["setMeetingSessionPeople"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        /** @description A meeting's session's conversation, oldest first, for its final transcript. Only a meeting's session (else a 404). */
+        get: operations["listMeetingSessionMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meeting-sessions/{sessionId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends a meeting's session when its meeting ends (`closed`); an ended one is returned unchanged. Only a meeting's session (else a 404). */
+        post: operations["endMeetingSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/sessions": {
         parameters: {
             query?: never;
@@ -906,7 +999,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description The caller's own sessions in the project, newest first. */
+        /** @description The caller's own sessions in the project (those they started; meetings' sessions are reached from their meeting), newest first. */
         get: operations["listSessions"];
         put?: never;
         /**
@@ -917,7 +1010,8 @@ export interface paths {
          *     like a task's: the agent's (`AGENT_NOT_PUBLISHED`, `AGENT_ARCHIVED`),
          *     or the council's (`COUNCIL_UNAVAILABLE`) with its facilitator's and
          *     each member's published agent version. The session acts for the
-         *     caller, read-only. Only the person who started it can see and use it.
+         *     caller, read-only. Only the person who started it can see and use it
+         *     (and, in a meeting's session, its `people`).
          */
         post: operations["createSession"];
         delete?: never;
@@ -2822,6 +2916,32 @@ export interface components {
             councilId?: string;
             title?: string;
         };
+        /** @description Exactly one of `agentId` and `councilId`. */
+        MeetingSessionRequest: {
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            agentId?: string;
+            /** Format: uuid */
+            councilId?: string;
+            /** @description The `sub` of the person who started the meeting. */
+            startedBy: string;
+            /** @description The people taking part (the one who started it among them, for their name); the agents see their messages under these names. */
+            people: components["schemas"]["SessionPerson"][];
+            title?: string;
+            /** @description What the meeting is about (its purpose, agenda and context), given to the agent with its instructions. */
+            brief: string;
+        };
+        SessionPeopleRequest: {
+            people: components["schemas"]["SessionPerson"][];
+        };
+        SessionPerson: {
+            /** @description Their `sub`. */
+            userId: string;
+            name: string;
+        };
         SessionMember: {
             /** Format: uuid */
             agentId: string;
@@ -2849,6 +2969,8 @@ export interface components {
             agentId: string | null;
             /** Format: uuid */
             agentVersionId: string | null;
+            /** @description A person's message's writer (their `sub`), kept since several people may write in a meeting's session; null for older messages and agents'. */
+            userId: string | null;
         };
         SessionResponse: {
             /** Format: uuid */
@@ -2880,6 +3002,13 @@ export interface components {
             mode: components["schemas"]["SessionMode"] | null;
             /** @description The person's `sub`. */
             startedBy: string;
+            /**
+             * Format: uuid
+             * @description The Synaxis meeting whose conversation this is (docs/synaxis.md); null for a person's own session.
+             */
+            meetingId: string | null;
+            /** @description A meeting's session's people, who use it as the person who started it does; empty otherwise. */
+            people: components["schemas"]["SessionPerson"][];
             title: string | null;
             status: components["schemas"]["SessionStatus"];
             /**
@@ -4980,6 +5109,141 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    createMeetingSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The meeting's session, opened before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Opened */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    setMeetingSessionPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionPeopleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    listMeetingSessionMessages: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    endMeetingSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSessions: {

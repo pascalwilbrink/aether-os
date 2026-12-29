@@ -6,6 +6,7 @@ import { BotsModule } from '@synaxis/bots';
 import { ClientCredentialsServiceTokens, type Env } from '@synaxis/core';
 import {
   AttendanceEntity,
+  MeetingChannelEntity,
   MeetingsModule,
   RecordingEntity,
   TranscriptEntity,
@@ -14,6 +15,7 @@ import {
 } from '@synaxis/meetings';
 
 import { AttendanceService } from './attendance.service.js';
+import { ConversationCollector } from './conversation-collector.js';
 import { MediaCollector } from './media-collector.js';
 import {
   LoculusMediaFiles,
@@ -32,6 +34,7 @@ import { TranscriptsService } from './transcripts.service.js';
     MeetingsModule,
     BotsModule,
     TypeOrmModule.forFeature([
+      MeetingChannelEntity,
       RecordingEntity,
       TranscriptEntity,
       TranscriptSpeakerEntity,
@@ -62,12 +65,13 @@ import { TranscriptsService } from './transcripts.service.js';
       },
     },
     AttendanceService,
+    ConversationCollector,
     MediaCollector,
     MediaMapper,
     MediaPurge,
     RecordingsService,
     TranscriptsService,
   ],
-  exports: [MediaCollector],
+  exports: [MediaCollector, ConversationCollector],
 })
 export class MediaModule {}

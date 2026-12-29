@@ -37,6 +37,12 @@ export const zEnv = z.object({
    * fetched.
    */
   LOCULUS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * Hephaestus's API: meetings' conversations with agents, in its sessions
+   * (its own token, `platform:read`, `platform:manage`). Without it a meeting
+   * has no `aether_text` channel.
+   */
+  HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** How often each instance's dispatcher looks at bots due (ms); 0 turns it off (tests). */
   BOT_DISPATCH_POLL_MS: z.coerce.number().int().nonnegative().default(5000),
   /** The largest recording or transcript fetched from a provider, in bytes. */

@@ -20,6 +20,7 @@ pistisClient:
     - platform:manage
     - files:manage
 calls:
+  - hephaestus
   - loculus
   - polis
   - proxenos

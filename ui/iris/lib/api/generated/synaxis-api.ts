@@ -340,6 +340,17 @@ export interface paths {
          * @description `start` (`scheduled` → `live`: its channels go live), `end` (`live`
          *     → `ended`: its channels end) or `cancel` (`scheduled` →
          *     `cancelled`). Any other is `MEETING_INVALID_TRANSITION`.
+         *
+         *     Starting a meeting with an `aether_text` channel opens its
+         *     conversation (../docs/synaxis.md, Agent meetings on Hephaestus): a
+         *     Hephaestus session with the meeting's council, or else its one
+         *     agent, started by the caller (a person, with their own token), used
+         *     by the meeting's people, the meeting's purpose and agenda its brief.
+         *     Without a council or exactly one agent, or Hephaestus refusing (the
+         *     agent not published, …), the start is refused
+         *     (`MEETING_CONVERSATION_INVALID`, Hephaestus's reason in `detail`);
+         *     Hephaestus not answering is a 503. When the meeting ends, the
+         *     session ends and its messages become the channel's final transcript.
          */
         post: operations["transitionMeeting"];
         delete?: never;
@@ -421,12 +432,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Adds a channel, answered with the meeting. Step 1 has only
-         *     `external_call`: a call on Zoom, Google Meet or Teams by its `https`
-         *     URL (`platform` read from it, `other` for any other host), once per
-         *     meeting (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
+         * @description Adds a channel, answered with the meeting: `external_call`, a call
+         *     on Zoom, Google Meet or Teams by its `https` URL (`platform` read
+         *     from it, `other` for any other host), once per meeting; or
+         *     `aether_text`, a written conversation with the meeting's agents or
+         *     council in a Hephaestus session, only in a project's meeting, once
+         *     per meeting, and only where Synaxis reaches Hephaestus
+         *     (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
          *     meeting is `ended` or `cancelled`. A channel added to a `live`
-         *     meeting is `live` at once.
+         *     meeting is `live` at once (an `aether_text` one opens its session
+         *     then, as `start` does).
          */
         post: operations["addMeetingChannel"];
         delete?: never;
@@ -547,7 +562,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID" | "MEETING_CONVERSATION_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DomainErrorCode"];
@@ -752,12 +767,12 @@ export interface components {
         ChannelStatus: "pending" | "live" | "ended" | "failed";
         ChannelRequest: {
             /** @enum {string} */
-            medium: "external_call";
+            medium: "external_call" | "aether_text";
             /**
              * Format: uri
-             * @description The call's `https` link.
+             * @description The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
              */
-            url: string;
+            url?: string;
         };
         Channel: {
             /** Format: uuid */
@@ -767,8 +782,16 @@ export interface components {
             url: string | null;
             /** @enum {string|null} */
             platform: "zoom" | "google_meet" | "microsoft_teams" | "other" | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description An `aether_text` channel's Hephaestus session, once it's open; people take part in it through Hephaestus's session API.
+             */
             sessionId: string | null;
+            /**
+             * Format: uuid
+             * @description The council version the session pinned, when a council takes part.
+             */
+            councilVersionId: string | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */

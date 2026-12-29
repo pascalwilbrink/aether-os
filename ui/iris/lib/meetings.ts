@@ -159,12 +159,26 @@ const PLATFORMS: Record<string, string> = {
   microsoft_teams: "Microsoft Teams",
   other: "Call",
 };
-/** A channel in words: "Zoom call", or a room or session later. */
+/** Where a meeting's conversation with agents is held: its session's page in the project. */
+export function conversationPath(
+  scope: MeetingScope,
+  channel: Pick<Channel, "medium" | "sessionId">,
+): string | null {
+  return channel.medium === "aether_text" &&
+    channel.sessionId &&
+    scope.projectId
+    ? `/orgs/${scope.organizationId}/projects/${scope.projectId}/sessions/${channel.sessionId}`
+    : null;
+}
+
+/** A channel in words: "Zoom call", "Conversation with agents", or a room later. */
 export function channelLabel(channel: Pick<Channel, "medium" | "platform">) {
   if (channel.medium === "external_call") {
     return `${PLATFORMS[channel.platform ?? "other"] ?? "Call"}${channel.platform && channel.platform !== "other" ? " call" : ""}`;
   }
-  return channel.medium === "aether_room" ? "Aether-os room" : "Session";
+  return channel.medium === "aether_room"
+    ? "Aether-os room"
+    : "Conversation with agents";
 }
 
 const CHANNEL_STATUS: Record<Channel["status"], string> = {

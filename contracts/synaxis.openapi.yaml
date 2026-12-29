@@ -491,6 +491,17 @@ paths:
         `start` (`scheduled` → `live`: its channels go live), `end` (`live`
         → `ended`: its channels end) or `cancel` (`scheduled` →
         `cancelled`). Any other is `MEETING_INVALID_TRANSITION`.
+
+        Starting a meeting with an `aether_text` channel opens its
+        conversation (../docs/synaxis.md, Agent meetings on Hephaestus): a
+        Hephaestus session with the meeting's council, or else its one
+        agent, started by the caller (a person, with their own token), used
+        by the meeting's people, the meeting's purpose and agenda its brief.
+        Without a council or exactly one agent, or Hephaestus refusing (the
+        agent not published, …), the start is refused
+        (`MEETING_CONVERSATION_INVALID`, Hephaestus's reason in `detail`);
+        Hephaestus not answering is a 503. When the meeting ends, the
+        session ends and its messages become the channel's final transcript.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -622,12 +633,16 @@ paths:
       operationId: addMeetingChannel
       x-permission: "`meeting:manage` (`org:meeting:write` outside a project)"
       description: |
-        Adds a channel, answered with the meeting. Step 1 has only
-        `external_call`: a call on Zoom, Google Meet or Teams by its `https`
-        URL (`platform` read from it, `other` for any other host), once per
-        meeting (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
+        Adds a channel, answered with the meeting: `external_call`, a call
+        on Zoom, Google Meet or Teams by its `https` URL (`platform` read
+        from it, `other` for any other host), once per meeting; or
+        `aether_text`, a written conversation with the meeting's agents or
+        council in a Hephaestus session, only in a project's meeting, once
+        per meeting, and only where Synaxis reaches Hephaestus
+        (`MEETING_CHANNEL_INVALID`). At most 5 channels; not once the
         meeting is `ended` or `cancelled`. A channel added to a `live`
-        meeting is `live` at once.
+        meeting is `live` at once (an `aether_text` one opens its session
+        then, as `start` does).
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -852,6 +867,7 @@ components:
         - BOT_ALREADY_ACTIVE
         - RECORDING_NOT_AVAILABLE
         - SPEAKER_PARTICIPANT_INVALID
+        - MEETING_CONVERSATION_INVALID
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1162,20 +1178,31 @@ components:
     ChannelRequest:
       type: object
       additionalProperties: false
-      required: [medium, url]
+      required: [medium]
       properties:
         medium:
           type: string
-          enum: [external_call]
+          enum: [external_call, aether_text]
         url:
           type: string
           format: uri
           maxLength: 2000
-          description: The call's `https` link.
+          description: The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
     Channel:
       type: object
       additionalProperties: false
-      required: [id, medium, status, url, platform, sessionId, startedAt, endedAt]
+      required:
+        [
+          id,
+          medium,
+          status,
+          url,
+          platform,
+          sessionId,
+          councilVersionId,
+          startedAt,
+          endedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         medium: { $ref: "#/components/schemas/ChannelMedium" }
@@ -1184,7 +1211,14 @@ components:
         platform:
           type: [string, "null"]
           enum: [zoom, google_meet, microsoft_teams, other, null]
-        sessionId: { type: [string, "null"], format: uuid }
+        sessionId:
+          type: [string, "null"]
+          format: uuid
+          description: An `aether_text` channel's Hephaestus session, once it's open; people take part in it through Hephaestus's session API.
+        councilVersionId:
+          type: [string, "null"]
+          format: uuid
+          description: The council version the session pinned, when a council takes part.
         startedAt: { type: [string, "null"], format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
 

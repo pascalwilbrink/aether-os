@@ -15,7 +15,7 @@ import {
   type SessionAuthor,
 } from './session-message.entity.js';
 import type { SessionSubject } from './session-subjects.js';
-import { SessionEntity } from './session.entity.js';
+import { SessionEntity, type SessionPersonState } from './session.entity.js';
 import { SESSION_OPTIONS, type SessionOptions } from './session.options.js';
 
 @Injectable()
@@ -31,6 +31,11 @@ export class SessionMapper {
       projectId: string;
       startedBy: string;
       title: string | null;
+      meeting?: {
+        meetingId: string;
+        people: SessionPersonState[];
+        brief: string;
+      };
       now: Date;
     },
   ): SessionEntity {
@@ -45,6 +50,9 @@ export class SessionMapper {
       members: fields.members,
       mode: fields.mode,
       startedBy: fields.startedBy,
+      meetingId: fields.meeting?.meetingId ?? null,
+      people: fields.meeting?.people ?? [],
+      brief: fields.meeting?.brief ?? null,
       title: fields.title,
       status: 'active',
       endedReason: null,
@@ -75,6 +83,8 @@ export class SessionMapper {
       members: entity.members,
       mode: entity.mode,
       startedBy: entity.startedBy,
+      meetingId: entity.meetingId,
+      people: entity.people,
       title: entity.title,
       status: entity.status,
       endedReason: entity.endedReason,
@@ -100,6 +110,7 @@ export class SessionMapper {
       authorKind: message.author.kind,
       authorAgentId: message.author.agentId,
       authorAgentVersionId: message.author.agentVersionId,
+      authorUserId: message.author.userId ?? null,
       content: message.content,
       toolCalls: message.toolCalls,
       toolCallId: message.toolCallId,
@@ -228,11 +239,14 @@ export class SessionMapper {
   }
 }
 
-function authorOf(entity: SessionMessageEntity): SessionAuthor {
+function authorOf(
+  entity: SessionMessageEntity,
+): SessionAuthor & { userId: string | null } {
   return {
     kind: entity.authorKind,
     agentId: entity.authorAgentId,
     agentVersionId: entity.authorAgentVersionId,
+    userId: entity.authorUserId,
   };
 }
 

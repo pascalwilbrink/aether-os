@@ -30,6 +30,7 @@ import { PistisSessionTokens, SessionTokens } from './session-tokens.js';
 import { SessionEntity } from './session.entity.js';
 import { SessionMapper } from './session.mapper.js';
 import { SESSION_OPTIONS, type SessionOptions } from './session.options.js';
+import { MeetingSessionsController } from './meeting-sessions.controller.js';
 import { SessionsController } from './sessions.controller.js';
 import { SessionsService } from './sessions.service.js';
 import { SessionSubjects } from './session-subjects.js';
@@ -57,7 +58,7 @@ import { SessionSubjects } from './session-subjects.js';
     SkillsModule,
     TasksModule,
   ],
-  controllers: [SessionsController],
+  controllers: [SessionsController, MeetingSessionsController],
   providers: [
     {
       provide: SESSION_OPTIONS,

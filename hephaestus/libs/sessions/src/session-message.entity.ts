@@ -7,6 +7,8 @@ export interface SessionAuthor {
   kind: 'user' | 'agent' | 'facilitator' | 'member';
   agentId: string | null;
   agentVersionId: string | null;
+  /** A person's message's writer (their `sub`); several people write in a meeting's session. */
+  userId?: string | null;
 }
 
 export interface SessionToolCall {
@@ -60,6 +62,9 @@ export class SessionMessageEntity {
 
   @Column({ type: 'uuid', nullable: true })
   authorAgentVersionId: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  authorUserId: string | null;
 
   @Column({ type: 'text' })
   content: string;

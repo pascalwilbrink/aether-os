@@ -9,6 +9,7 @@ import {
   allowedRetentions,
   channelLabel,
   channelStatusLabel,
+  conversationPath,
   isOpen,
   meetingActionLabel,
   meetingActions,
@@ -26,6 +27,7 @@ import { isBotActive } from "@/lib/meeting-media";
 import { formatTime } from "@/lib/tasks";
 
 import {
+  addConversationAction,
   removeChannelAction,
   removeParticipantAction,
   transitionMeetingAction,
@@ -227,10 +229,25 @@ export async function MeetingView({
                     {channel.url}
                   </a>
                 ) : null}
+                {conversationPath(scope, channel) ? (
+                  <Link
+                    href={conversationPath(scope, channel)!}
+                    className="underline"
+                  >
+                    {channel.status === "live"
+                      ? "Join the conversation"
+                      : "Read the conversation"}
+                  </Link>
+                ) : channel.medium === "aether_text" ? (
+                  <span className="text-xs text-zinc-500">
+                    Opens when the meeting starts, with its council or its one
+                    agent
+                  </span>
+                ) : null}
                 <span className="text-xs text-zinc-500">
                   {channelStatusLabel(channel.status)}
                 </span>
-                {open ? (
+                {open && !channel.sessionId ? (
                   <ActionButton
                     action={removeChannelAction.bind(null, {
                       ...ref,
@@ -245,6 +262,17 @@ export async function MeetingView({
           </ul>
         )}
         {open ? <AddChannelForm meeting={ref} /> : null}
+        {open &&
+        scope.projectId &&
+        !meeting.channels.some(
+          (channel) => channel.medium === "aether_text",
+        ) ? (
+          <ActionButton
+            action={addConversationAction.bind(null, ref)}
+            label="Add a conversation with agents"
+            pendingLabel="Adding…"
+          />
+        ) : null}
       </section>
 
       <MeetingMedia token={token} scope={scope} meeting={meeting} />

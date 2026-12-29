@@ -107,6 +107,7 @@ export interface SessionEnded {
   agentVersionId: string;
   startedBy: string;
   reason: 'closed' | 'idle';
+  meetingId?: string;
 }
 
 /**
@@ -119,6 +120,7 @@ export interface SessionStarted {
   councilId: string | null;
   councilVersionId: string | null;
   startedBy: string;
+  meetingId?: string;
 }
 
 /**

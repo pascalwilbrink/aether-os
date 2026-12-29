@@ -10,6 +10,8 @@ export interface ParsedSpeaker {
   label: string;
   /** Lowercased, when the call showed one. */
   email: string | null;
+  /** The participant it's known to be (a conversation's authors); else mapped by `email`. */
+  participantId?: string | null;
 }
 
 export interface ParsedSegment {
