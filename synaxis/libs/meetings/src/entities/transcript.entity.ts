@@ -14,7 +14,9 @@ import { TranscriptSpeakerEntity } from './transcript-speaker.entity.js';
 
 /**
  * A transcript of a call (docs/synaxis.md, Transcripts): a final one when
- * the bot's media arrives (the newest final one per channel `current`).
+ * the bot's media arrives (the newest final one per channel `current`),
+ * and a live one while the call runs (a bot's, one per bot), deleted once
+ * the final one is kept.
  * Its speakers come with it; its segments are read in pages, never as a
  * relation.
  */

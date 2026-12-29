@@ -20,7 +20,8 @@ export type DomainErrorCode =
   | 'BOT_ALREADY_ACTIVE'
   | 'RECORDING_NOT_AVAILABLE'
   | 'SPEAKER_PARTICIPANT_INVALID'
-  | 'MEETING_CONVERSATION_INVALID';
+  | 'MEETING_CONVERSATION_INVALID'
+  | 'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE';
 
 /**
  * Problem details for a business-rule violation.
@@ -281,7 +282,18 @@ export type MeetingSettings = {
   version: number;
 };
 
-export type BotCapability = 'record_audio' | 'record_video' | 'transcribe';
+/**
+ * What a bot does: `transcribe` (always), `record_audio` and
+ * `record_video` (as the meeting's retention allows), and
+ * `live_transcript`: the transcript while the call runs, on the
+ * meeting's stream. With it Recall transcribes in its low-latency
+ * mode, in English only, and its final transcript is those words;
+ * `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE` where Synaxis has no public
+ * address for Recall to send them to.
+ *
+ */
+export type BotCapability =
+  'record_audio' | 'record_video' | 'transcribe' | 'live_transcript';
 
 export type BotStatus =
   | 'requested'
@@ -443,6 +455,15 @@ export type SegmentPage = {
    * The `after` for the next page; null at the end.
    */
   nextAfter: number | null;
+};
+
+/**
+ * New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them.
+ */
+export type LiveSegments = {
+  transcriptId: string;
+  channelId: string;
+  items: Array<Segment>;
 };
 
 export type SpeakerMappingRequest = {
@@ -982,6 +1003,51 @@ export type DownloadMeetingRecordingResponses = {
 
 export type DownloadMeetingRecordingResponse =
   DownloadMeetingRecordingResponses[keyof DownloadMeetingRecordingResponses];
+
+export type RecallRealtimeEventData = {
+  body: {
+    [key: string]: unknown;
+  };
+  path: {
+    botId: string;
+  };
+  query: {
+    token: string;
+  };
+  url: '/v1/recall/realtime/{botId}/';
+};
+
+export type RecallRealtimeEventErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type RecallRealtimeEventError =
+  RecallRealtimeEventErrors[keyof RecallRealtimeEventErrors];
+
+export type RecallRealtimeEventResponses = {
+  /**
+   * Taken
+   */
+  204: void;
+};
+
+export type RecallRealtimeEventResponse =
+  RecallRealtimeEventResponses[keyof RecallRealtimeEventResponses];
 
 export type ListMeetingTranscriptsData = {
   body?: never;
@@ -1999,7 +2065,7 @@ export type StreamMeetingError = StreamMeetingErrors[keyof StreamMeetingErrors];
 
 export type StreamMeetingResponses = {
   /**
-   * `event: meeting`, `id: <change>`, `data: <Meeting as JSON>`
+   * `event: meeting`, `id: <change>`, `data: <Meeting as JSON>`; or `event: segments`, `data: <LiveSegments as JSON>`
    */
   200: string;
 };

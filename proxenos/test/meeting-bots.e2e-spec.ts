@@ -62,6 +62,39 @@ describe('Recall.ai: connection, bots, webhooks (e2e)', () => {
       .expect(status);
   }
 
+  /** A bot sent with a live transcript: Recall streams it to the URL given. */
+  async function connectedLive() {
+    const live = 'https://synaxis.example/v1/recall/realtime/b/?token=t0k3n';
+    const res = await (
+      await synaxis()
+    )
+      .post(`/v1/organizations/${orgId}/meeting-bots`)
+      .send({
+        botId: '0193a1b2-c3d4-7e5f-8a9b-000000000009',
+        meetingId: MEETING,
+        meetingUrl: 'https://meet.google.com/abc-defg-xyz',
+        botName: 'Aether-os notes',
+        capabilities: ['transcribe'],
+        realtimeTranscriptUrl: live,
+      })
+      .expect(201);
+    expect(
+      recall.bots.get(res.body.providerBotId)!.body.recording_config,
+    ).toMatchObject({
+      transcript: {
+        provider: {
+          recallai_streaming: {
+            mode: 'prioritize_low_latency',
+            language_code: 'en',
+          },
+        },
+      },
+      realtime_endpoints: [
+        { type: 'webhook', url: live, events: ['transcript.data'] },
+      ],
+    });
+  }
+
   /** Recall's webhook for a bot, signed with the organization's secret. */
   function webhook(
     event: string,
@@ -181,9 +214,14 @@ describe('Recall.ai: connection, bots, webhooks (e2e)', () => {
     // Recall records video unless told not to.
     expect(sent.body.recording_config.video_mixed_mp4).toBeNull();
 
+    expect(sent.body.recording_config).not.toHaveProperty('realtime_endpoints');
+
+    // A live transcript: Recall's low-latency transcription, sent to Synaxis.
+    await connectedLive();
+
     const again = await sendBot(200);
     expect(again.body.providerBotId).toBe(res.body.providerBotId);
-    expect(recall.bots.size).toBe(1);
+    expect(recall.bots.size).toBe(2);
 
     const refused = await sendBot(
       409,

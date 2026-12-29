@@ -59,7 +59,8 @@ export const zMeetingBotRequest = z.object({
     meetingUrl: z.url().max(2000),
     botName: z.string().min(1).max(100),
     joinAt: z.iso.datetime().nullish(),
-    capabilities: z.array(zMeetingBotCapability).min(1)
+    capabilities: z.array(zMeetingBotCapability).min(1),
+    realtimeTranscriptUrl: z.url().max(2000).nullish()
 });
 
 /**

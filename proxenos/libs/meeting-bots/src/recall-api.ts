@@ -18,6 +18,12 @@ export interface RecallBotRequest {
   recordVideo: boolean;
   recordAudio: boolean;
   transcribe: boolean;
+  /**
+   * Where Recall sends the transcript while the call runs (Synaxis's live
+   * transcripts): low-latency streaming transcription, its
+   * `transcript.data` events to this URL. Null for none.
+   */
+  realtimeTranscriptUrl: string | null;
   /** Brought back by Recall's webhooks. */
   metadata: Record<string, string>;
   /** Recall's `Idempotency-Key`: a retried request never sends two bots. */

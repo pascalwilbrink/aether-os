@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Synaxis API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Meetings and conversations (`../docs/synaxis.md`, `../synaxis/CLAUDE.md`).
     A meeting belongs to a project, or to the organization outside any
@@ -11,7 +11,9 @@ info:
     bots (Recall.ai through Proxenos) sent into a meeting's call, what they
     recorded kept in Loculus (audio and video as the meeting's retention
     allows), their transcripts with speakers mapped to participants, and
-    attendance. Conversations with agents come in step 3.
+    attendance. Conversations with agents come in step 3. Step 4: live
+    transcripts (a bot's `live_transcript`), kept while the call runs and
+    streamed on the meeting's stream as `segments` events.
 
     Who may: `meeting:read` / `meeting:manage` in the meeting's project, or
     `org:meeting:read` / `org:meeting:write` for the organization's own
@@ -71,6 +73,8 @@ paths:
         `external_call` channels that isn't ended (`MEETING_CHANNEL_INVALID`).
         Without a provider connected for the organization (Proxenos's
         Recall.ai connection), `MEETING_PROVIDER_UNAVAILABLE`.
+        `live_transcript` adds `transcribe`; without Synaxis's public address,
+        `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE`.
         `Idempotency-Key` required: the same key answers the same bot.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -208,6 +212,40 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/recall/realtime/{botId}/:
+    parameters:
+      - $ref: "#/components/parameters/BotId"
+    post:
+      tags: [media]
+      operationId: recallRealtimeEvent
+      x-permission: "none: the bot's own live token in `token`, checked before anything else"
+      security: []
+      description: |
+        Recall.ai's real-time events for one bot sent with
+        `live_transcript` (the URL Synaxis gave Recall when it sent the bot,
+        with the bot's own token, Recall's documented query-token option).
+        A `transcript.data` event's words become a segment of the call's
+        live transcript, on the meeting's stream; any other event is
+        acknowledged and dropped. Recall retries a failed delivery every
+        second, so a delivery seen before is acknowledged again. Not
+        through Proxenos: a live transcript is several requests a second
+        (`../docs/synaxis.md`, Live transcripts and rooms).
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "204": { description: Taken }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/organizations/{organizationId}/meetings/{meetingId}/transcripts:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -216,7 +254,10 @@ paths:
       tags: [media]
       operationId: listMeetingTranscripts
       x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
-      description: The meeting's transcripts, newest first, each with its speakers.
+      description: |
+        The meeting's transcripts, newest first, each with its speakers: a
+        call's live transcript (`kind: live`, `status: processing`) while it
+        runs and until its final one is kept, then its final ones.
       responses:
         "200":
           description: OK
@@ -704,7 +745,9 @@ paths:
       x-permission: "`meeting:read` (`org:meeting:read` outside a project)"
       description: |
         Server-sent events: a `meeting` event with the whole `Meeting` at
-        once, then again after every change, each with an increasing `id`.
+        once, then again after every change, each with an increasing `id`;
+        and a `segments` event (`LiveSegments`) for each batch of a live
+        transcript's new segments, in the same order of IDs.
         A client reconnecting with `Last-Event-ID` gets the meeting as it is
         now and then what follows. A comment every 15 seconds keeps the
         connection open. The stream ends a minute after the meeting ended
@@ -721,7 +764,7 @@ paths:
             text/event-stream:
               schema:
                 type: string
-                description: "`event: meeting`, `id: <change>`, `data: <Meeting as JSON>`"
+                description: "`event: meeting`, `id: <change>`, `data: <Meeting as JSON>`; or `event: segments`, `data: <LiveSegments as JSON>`"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -868,6 +911,7 @@ components:
         - RECORDING_NOT_AVAILABLE
         - SPEAKER_PARTICIPANT_INVALID
         - MEETING_CONVERSATION_INVALID
+        - MEETING_LIVE_TRANSCRIPT_UNAVAILABLE
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1253,8 +1297,16 @@ components:
 
     # ---------- bots ----------
     BotCapability:
+      description: |
+        What a bot does: `transcribe` (always), `record_audio` and
+        `record_video` (as the meeting's retention allows), and
+        `live_transcript`: the transcript while the call runs, on the
+        meeting's stream. With it Recall transcribes in its low-latency
+        mode, in English only, and its final transcript is those words;
+        `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE` where Synaxis has no public
+        address for Recall to send them to.
       type: string
-      enum: [record_audio, record_video, transcribe]
+      enum: [record_audio, record_video, transcribe, live_transcript]
     BotStatus:
       type: string
       enum: [requested, dispatching, joining, waiting_room, in_call, left, failed, cancelled]
@@ -1433,6 +1485,17 @@ components:
         nextAfter:
           type: [integer, "null"]
           description: The `after` for the next page; null at the end.
+    LiveSegments:
+      type: object
+      additionalProperties: false
+      required: [transcriptId, channelId, items]
+      description: New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them.
+      properties:
+        transcriptId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Segment" }
     SpeakerMappingRequest:
       type: object
       additionalProperties: false

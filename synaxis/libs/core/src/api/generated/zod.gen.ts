@@ -17,6 +17,7 @@ export const zDomainErrorCode = z.enum([
   'RECORDING_NOT_AVAILABLE',
   'SPEAKER_PARTICIPANT_INVALID',
   'MEETING_CONVERSATION_INVALID',
+  'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -193,10 +194,21 @@ export const zMeetingSettings = z.object({
   version: z.int().gte(0),
 });
 
+/**
+ * What a bot does: `transcribe` (always), `record_audio` and
+ * `record_video` (as the meeting's retention allows), and
+ * `live_transcript`: the transcript while the call runs, on the
+ * meeting's stream. With it Recall transcribes in its low-latency
+ * mode, in English only, and its final transcript is those words;
+ * `MEETING_LIVE_TRANSCRIPT_UNAVAILABLE` where Synaxis has no public
+ * address for Recall to send them to.
+ *
+ */
 export const zBotCapability = z.enum([
   'record_audio',
   'record_video',
   'transcribe',
+  'live_transcript',
 ]);
 
 export const zBotStatus = z.enum([
@@ -358,6 +370,15 @@ export const zSegment = z.object({
 export const zSegmentPage = z.object({
   items: z.array(zSegment),
   nextAfter: z.int().nullable(),
+});
+
+/**
+ * New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them.
+ */
+export const zLiveSegments = z.object({
+  transcriptId: z.uuid(),
+  channelId: z.uuid(),
+  items: z.array(zSegment),
 });
 
 export const zSpeakerMappingRequest = z.object({
@@ -560,6 +581,21 @@ export const zDownloadMeetingRecordingPath = z.object({
  * The link
  */
 export const zDownloadMeetingRecordingResponse = zDownloadLink;
+
+export const zRecallRealtimeEventBody = z.record(z.string(), z.unknown());
+
+export const zRecallRealtimeEventPath = z.object({
+  botId: z.uuid(),
+});
+
+export const zRecallRealtimeEventQuery = z.object({
+  token: z.string().min(16).max(200),
+});
+
+/**
+ * Taken
+ */
+export const zRecallRealtimeEventResponse = z.void();
 
 export const zListMeetingTranscriptsPath = z.object({
   organizationId: z.uuid(),
@@ -794,7 +830,7 @@ export const zStreamMeetingPath = z.object({
 });
 
 /**
- * `event: meeting`, `id: <change>`, `data: <Meeting as JSON>`
+ * `event: meeting`, `id: <change>`, `data: <Meeting as JSON>`; or `event: segments`, `data: <LiveSegments as JSON>`
  */
 export const zStreamMeetingResponse = z.string();
 

@@ -92,6 +92,7 @@ export class MediaCollector
     this.running = true;
     try {
       await runWithLogContext({}, () => this.tick());
+      await this.transcripts.sweepLive();
     } catch (error) {
       this.logger.error(`Collecting media failed: ${(error as Error).message}`);
     } finally {
@@ -181,6 +182,8 @@ export class MediaCollector
 
     if (!failed || last) {
       await this.provider.release(bot.organizationId, bot.id);
+      // The final transcript is kept, or given up: the live one goes.
+      await this.transcripts.discardLive(bot.id);
     }
     return failed && !last;
   }

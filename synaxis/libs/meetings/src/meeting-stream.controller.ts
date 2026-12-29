@@ -19,7 +19,8 @@ const KEEP_ALIVE_MS = 15_000;
 /**
  * A meeting's changes as server-sent events (docs/synaxis.md, Real-time):
  * first the meeting as it is now (no ID), unless resuming with
- * `Last-Event-ID`, then each change as `event: meeting` with its ID.
+ * `Last-Event-ID`, then each change as `event: meeting` with its ID, and a
+ * live transcript's new segments as `event: segments`.
  * Refusals before the stream are problem details.
  */
 @Controller('organizations/:organizationId/meetings')
@@ -52,7 +53,9 @@ export class MeetingStreamController {
     const subscription = this.changes.stream(meetingId, lastEventId).subscribe({
       next: (change) =>
         write(
-          `id: ${change.id}\nevent: meeting\ndata: ${JSON.stringify(change.meeting)}\n\n`,
+          `id: ${change.id}\nevent: ${change.kind}\ndata: ${JSON.stringify(
+            change.kind === 'meeting' ? change.meeting : change.segments,
+          )}\n\n`,
         ),
       error: () => response.end(),
       complete: () => response.end(),

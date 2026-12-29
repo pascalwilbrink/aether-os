@@ -13,11 +13,23 @@ import type { ApiTypes, Env } from '@synaxis/core';
 
 import { MeetingChangeEntity } from './entities/index.js';
 
-/** One meeting as it was after a change, with the change's ID. */
-export interface MeetingChange {
-  id: string;
-  meeting: ApiTypes.Meeting;
-}
+/**
+ * One change on a meeting's stream, with its ID: the meeting as it was
+ * after a change, or a live transcript's new segments.
+ */
+export type MeetingChange =
+  | {
+      id: string;
+      meetingId: string;
+      kind: 'meeting';
+      meeting: ApiTypes.Meeting;
+    }
+  | {
+      id: string;
+      meetingId: string;
+      kind: 'segments';
+      segments: ApiTypes.LiveSegments;
+    };
 
 const BATCH = 500;
 
@@ -51,7 +63,25 @@ export class MeetingChangesService
       meetingId: meeting.id,
       organizationId: meeting.organizationId,
       projectId: meeting.projectId,
+      kind: 'meeting',
       meeting,
+      segments: null,
+      at: new Date(),
+    });
+  }
+
+  /** Records a live transcript's new segments, in the caller's transaction. */
+  async recordSegments(
+    meeting: { id: string; organizationId: string; projectId: string | null },
+    segments: ApiTypes.LiveSegments,
+  ): Promise<void> {
+    await this.rows.insert({
+      meetingId: meeting.id,
+      organizationId: meeting.organizationId,
+      projectId: meeting.projectId,
+      kind: 'segments',
+      meeting: null,
+      segments,
       at: new Date(),
     });
   }
@@ -72,7 +102,7 @@ export class MeetingChangesService
         subscriber.next(change);
       };
       const live = this.changes$
-        .pipe(filter((change) => change.meeting.id === meetingId))
+        .pipe(filter((change) => change.meetingId === meetingId))
         .subscribe({
           next: (change) => (waiting ? waiting.push(change) : deliver(change)),
           complete: () => subscriber.complete(),
@@ -151,5 +181,17 @@ export class MeetingChangesService
 }
 
 function toChange(row: MeetingChangeEntity): MeetingChange {
-  return { id: row.id, meeting: row.meeting };
+  return row.kind === 'segments' && row.segments
+    ? {
+        id: row.id,
+        meetingId: row.meetingId,
+        kind: 'segments',
+        segments: row.segments,
+      }
+    : {
+        id: row.id,
+        meetingId: row.meetingId,
+        kind: 'meeting',
+        meeting: row.meeting!,
+      };
 }

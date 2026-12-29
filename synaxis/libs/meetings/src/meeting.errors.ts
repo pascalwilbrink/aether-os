@@ -92,3 +92,12 @@ export class MeetingConversationInvalidError extends DomainError {
     super(detail, 'MEETING_CONVERSATION_INVALID');
   }
 }
+
+export class MeetingLiveTranscriptUnavailableError extends DomainError {
+  constructor() {
+    super(
+      "Live transcripts need Synaxis's public address for the provider to send them to (SYNAXIS_PUBLIC_URL); ask whoever runs Aether-os.",
+      'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE',
+    );
+  }
+}

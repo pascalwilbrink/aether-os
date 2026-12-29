@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Synaxis events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Synaxis publishes to the `synaxis.events` topic exchange on
     RabbitMQ (`../docs/synaxis.md`, Events); the routing key is the event
@@ -334,7 +334,7 @@ components:
           enum: [not_admitted, meeting_not_found, provider_refused, provider_unavailable, timeout, removed, null]
         capabilities:
           type: array
-          items: { type: string, enum: [record_audio, record_video, transcribe] }
+          items: { type: string, enum: [record_audio, record_video, transcribe, live_transcript] }
     RecordingChanged:
       type: object
       additionalProperties: false
