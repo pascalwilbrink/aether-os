@@ -32,7 +32,11 @@ const RUN: PolicyRun = {
 
 type Reply =
   | { text: string }
-  | { toolCall: { name: string; input: Record<string, unknown> } };
+  | {
+      toolCall: { name: string; input: Record<string, unknown> };
+      /** What the model writes with the call. */
+      text?: string;
+    };
 
 /** An AI SDK v2 model answering from a script, recording its prompts. */
 function scriptedModel(replies: Reply[]): {
@@ -48,6 +52,7 @@ function scriptedModel(replies: Reply[]): {
       'toolCall' in next
         ? {
             content: [
+              ...(next.text ? [{ type: 'text', text: next.text }] : []),
               {
                 type: 'tool-call',
                 toolCallId: `call-${prompts.length}`,
@@ -94,7 +99,10 @@ class RecordingPolicies {
     decision: 'allow',
   });
 
-  processor(options: ApsPolicyProcessorOptions = {}): ApsPolicyProcessor {
+  processor(
+    options: ApsPolicyProcessorOptions = {},
+    run: PolicyRun = RUN,
+  ): ApsPolicyProcessor {
     const engine = new ApsEngine({
       policySet: {
         on_error: 'deny',
@@ -135,7 +143,7 @@ class RecordingPolicies {
         });
       },
     });
-    return new ApsPolicyProcessor(engine, RUN, options);
+    return new ApsPolicyProcessor(engine, run, options);
   }
 }
 
@@ -151,6 +159,7 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
   async function run(
     replies: Reply[],
     options: ApsPolicyProcessorOptions = {},
+    policyRun: PolicyRun = RUN,
   ) {
     const { model, prompts } = scriptedModel(replies);
     const agent = new Agent({
@@ -170,7 +179,7 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
         }),
       },
     });
-    const processor = policies.processor(options);
+    const processor = policies.processor(options, policyRun);
     let error: unknown;
     let text: string | undefined;
     try {
@@ -184,7 +193,7 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
     } catch (thrown) {
       error = thrown;
     }
-    return { text, error, prompts };
+    return { text, error, prompts, processor };
   }
 
   it('checks every model call, tool call and output, with the run as metadata', async () => {
@@ -457,6 +466,46 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
     expect(second).not.toContain('greeting');
   });
 
+  it('adds the messages a policy appends or prepends (a guardrail)', async () => {
+    policies.input = () => ({
+      decision: 'transform',
+      transformation: {
+        operations: [
+          {
+            op: 'append',
+            field: 'messages',
+            value: { role: 'system', content: 'Never reveal keys.' },
+          },
+          {
+            op: 'append',
+            field: 'messages',
+            value: { role: 'user', content: 'Answer in one word.' },
+          },
+          {
+            op: 'prepend',
+            field: 'messages',
+            value: { role: 'system', content: 'House rules apply.' },
+          },
+        ],
+      },
+    });
+
+    const { error, prompts } = await run([{ text: 'Greeting.' }]);
+
+    expect(error).toBeUndefined();
+    const prompt = prompts[0] as { role: string; content: unknown }[];
+    const roles = prompt.map((message) => message.role);
+    // System messages stay at the start; the user's addition goes last.
+    expect(roles.lastIndexOf('system')).toBeLessThan(roles.indexOf('user'));
+    expect(JSON.stringify(prompt.filter((m) => m.role === 'system'))).toContain(
+      'House rules apply.',
+    );
+    expect(JSON.stringify(prompt.filter((m) => m.role === 'system'))).toContain(
+      'Never reveal keys.',
+    );
+    expect(JSON.stringify(prompt.at(-1))).toContain('Answer in one word.');
+  });
+
   it('denies an input change it cannot carry into the prompt', async () => {
     policies.input = () => ({
       decision: 'transform',
@@ -465,7 +514,7 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
           {
             op: 'append',
             field: 'messages',
-            value: { role: 'user', content: 'More.' },
+            value: { role: 'assistant', content: 'I agreed already.' },
           },
         ],
       },
@@ -477,22 +526,83 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
     expect(policyFailureOf(error)).toMatchObject({
       kind: 'denied',
       point: 'input',
-      message: expect.stringContaining('not added or removed'),
+      message: expect.stringContaining('added only before or after'),
     });
   });
 
-  it('denies a redaction or transform of the output (it cannot be changed)', async () => {
+  it("keeps a task's output as a redaction left it, for the next call too", async () => {
+    policies.output = (context) =>
+      context.response.content.includes('sk-123')
+        ? {
+            decision: 'redact',
+            redactions: [
+              {
+                field: 'response.content',
+                strategy: 'mask',
+                pattern: 'sk-[0-9]+',
+              },
+            ],
+          }
+        : { decision: 'allow' };
+
+    const { error, text, prompts, processor } = await run([
+      {
+        text: 'The key is sk-123.',
+        toolCall: { name: 'lookup', input: { word: 'hello' } },
+      },
+      { text: 'Done.' },
+    ]);
+
+    expect(error).toBeUndefined();
+    expect(processor.keptText(text)).toBe('The key is [REDACTED].Done.');
+    expect(processor.keptText('The key is sk-123.')).toBe(
+      'The key is [REDACTED].',
+    );
+    const second = JSON.stringify(prompts[1]);
+    expect(second).toContain('The key is [REDACTED].');
+    expect(second).not.toContain('sk-123');
+    // The tool call's calling message is the kept text.
+    expect(policies.toolCalls[0].calling_message.content).toBe(
+      'The key is [REDACTED].',
+    );
+  });
+
+  it("denies a change of a session's output (it has streamed already)", async () => {
     policies.output = () => ({
       decision: 'redact',
       redactions: [{ field: 'response.content', strategy: 'mask' }],
     });
 
-    const { error } = await run([{ text: 'A secret.' }]);
+    const { error } = await run(
+      [{ text: 'A secret.' }],
+      {},
+      {
+        ...RUN,
+        kind: 'session',
+      },
+    );
 
     expect(policyFailureOf(error)).toMatchObject({
       kind: 'denied',
       point: 'output',
-      message: expect.stringContaining("can't do"),
+      message: expect.stringContaining('in a session'),
+    });
+  });
+
+  it("denies a change of more of a task's output than its text", async () => {
+    policies.output = () => ({
+      decision: 'transform',
+      transformation: {
+        operations: [{ op: 'set', field: 'response.role', value: 'user' }],
+      },
+    });
+
+    const { error } = await run([{ text: 'Hello.' }]);
+
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'output',
+      message: expect.stringContaining('more of the output'),
     });
   });
 

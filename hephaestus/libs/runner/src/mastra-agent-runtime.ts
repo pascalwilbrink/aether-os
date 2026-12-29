@@ -435,7 +435,14 @@ export class MastraAgentRuntime extends AgentRuntime {
         },
         onStepFinish: (step) => {
           if (activity) {
-            recordStep(activity, step as ReportedStep);
+            const reported = step as ReportedStep;
+            // The text as the policies left it (a task's output may change).
+            recordStep(
+              activity,
+              policy
+                ? { ...reported, text: policy.keptText(reported.text) }
+                : reported,
+            );
           }
         },
       });
@@ -445,7 +452,10 @@ export class MastraAgentRuntime extends AgentRuntime {
       if (result.finishReason === 'error' || result.error) {
         throw failureOf(result.error);
       }
-      return { outcome: 'completed', summary: result.text };
+      return {
+        outcome: 'completed',
+        summary: policy ? policy.keptText(result.text) : result.text,
+      };
     } catch (error) {
       if (error instanceof BudgetExceededError) throw error;
       throw failureOf(error);
