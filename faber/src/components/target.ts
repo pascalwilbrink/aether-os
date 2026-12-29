@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 
 import type * as pulumi from '@pulumi/pulumi';
 
-import type { EnvVar, RoomsSpec, RouteSpec, WorkloadSpec } from './model.js';
+import type {
+  BackupSpec,
+  EnvVar,
+  RoomsSpec,
+  RouteSpec,
+  WorkloadSpec,
+} from './model.js';
 
 /**
  * What a target makes for one service (CLAUDE.md, Components and targets).
@@ -179,4 +185,126 @@ export function livekitConfig(spec: RoomsSpec, webhookUrl: string): string {
     webhook: { api_key: spec.apiKey, urls: [webhookUrl] },
     room: { empty_timeout: 3600 },
   });
+}
+
+/** How long backups are kept, by default (../../../docs/backups.md). */
+export const BACKUP_RETENTION_DAYS = 35;
+/** Docker: hours between Postgres's base backups, by default. */
+export const BACKUP_INTERVAL_HOURS = 6;
+/** The variable holding the backup bucket's secret key, where it's needed. */
+export const BACKUP_SECRET_VARIABLE = 'BACKUP_SECRET_ACCESS_KEY';
+/** The variable holding Loculus's storage's secret key, for the copy. */
+export const FILES_SECRET_VARIABLE = 'FILES_SECRET_ACCESS_KEY';
+/** CloudNativePG's base backups: daily at 03:00 UTC (its cron has seconds). */
+export const BASE_BACKUP_SCHEDULE = '0 0 3 * * *';
+
+/** Where a kind of backup goes: `<bucket>/<prefix><part>`. */
+export const backupPath = (spec: BackupSpec, part: string): string =>
+  `${spec.bucket}/${spec.prefix ?? ''}${part}`;
+
+/**
+ * rclone's remote for an S3-compatible store, as environment variables
+ * (`RCLONE_CONFIG_<REMOTE>_*`). Its secret key isn't here: the container
+ * has it under another name, which the command exports (`rcloneSecrets`).
+ */
+export function rcloneRemote(
+  remote: string,
+  store: { endpoint: string; region?: string; accessKeyId: string },
+): string[] {
+  const prefix = `RCLONE_CONFIG_${remote.toUpperCase()}_`;
+  return [
+    `${prefix}TYPE=s3`,
+    `${prefix}PROVIDER=Other`,
+    `${prefix}ENDPOINT=${store.endpoint}`,
+    `${prefix}ACCESS_KEY_ID=${store.accessKeyId}`,
+    `${prefix}FORCE_PATH_STYLE=true`,
+    ...(store.region ? [`${prefix}REGION=${store.region}`] : []),
+  ];
+}
+
+/** Exports each remote's secret key under rclone's own name, in a shell. */
+const rcloneSecrets = (remotes: Record<string, string>): string[] =>
+  Object.entries(remotes).map(
+    ([remote, variable]) =>
+      `export RCLONE_CONFIG_${remote.toUpperCase()}_SECRET_ACCESS_KEY="$${variable}"`,
+  );
+
+/** rclone's copy of Loculus's bucket into the backup bucket's `files`. */
+const filesSync = (backup: BackupSpec, filesBucket: string): string =>
+  `rclone sync files:${filesBucket} backup:${backupPath(backup, 'files')} --fast-list --checksum`;
+
+/**
+ * Copies Loculus's bucket into the backup bucket's `files` (a shell
+ * command): `sync`, so the copy follows deletions, which the backup
+ * bucket's versioning keeps for the retention period (a restore reads the
+ * files as they were at its moment, `--s3-version-at`).
+ */
+export function filesCopyCommand(
+  backup: BackupSpec,
+  filesBucket: string,
+): string {
+  return [
+    ...rcloneSecrets({
+      backup: BACKUP_SECRET_VARIABLE,
+      files: FILES_SECRET_VARIABLE,
+    }),
+    filesSync(backup, filesBucket),
+  ].join('\n');
+}
+
+/**
+ * Docker: the loop beside Postgres taking a base backup of the whole
+ * instance every `intervalHours` (one consistent moment for every
+ * database), over Postgres's socket (a volume they share), which its
+ * image's `pg_hba.conf` trusts for replication, so no other access is
+ * opened. It writes into one staging directory, renamed for the time it
+ * started (UTC) once complete, so the uploader never sees half of one; the
+ * uploader moves finished ones to the bucket.
+ */
+export function baseBackupLoop(intervalHours: number): string {
+  return [
+    'mkdir -p /backups/postgres',
+    'while true; do',
+    '  name=$(date -u +%Y%m%dT%H%M%SZ)',
+    '  if pg_basebackup -h /var/run/postgresql -U postgres -D /backups/staging -Ft -z -X stream -c fast; then',
+    '    mv /backups/staging "/backups/postgres/$name"',
+    '  else',
+    '    echo "base backup $name failed" >&2',
+    '    rm -rf /backups/staging',
+    '  fi',
+    `  sleep ${intervalHours * 3600}`,
+    'done',
+  ].join('\n');
+}
+
+/**
+ * Docker: the loop moving finished base backups to the bucket every hour,
+ * then writing `latest.json` (the newest and when it was copied), deleting
+ * those older than the retention period from the bucket, and copying
+ * Loculus's files.
+ */
+export function uploadLoop(backup: BackupSpec, filesBucket?: string): string {
+  const days = backup.retentionDays ?? BACKUP_RETENTION_DAYS;
+  const postgres = `backup:${backupPath(backup, 'postgres')}`;
+  return [
+    ...rcloneSecrets({
+      backup: BACKUP_SECRET_VARIABLE,
+      ...(filesBucket ? { files: FILES_SECRET_VARIABLE } : {}),
+    }),
+    'while true; do',
+    '  newest=$(ls -1 /backups/postgres 2>/dev/null | sort | tail -n 1)',
+    `  if rclone move /backups/postgres ${postgres} --delete-empty-src-dirs; then`,
+    `    [ -z "$newest" ] || printf '{"backup":"%s","copiedAt":"%s"}' "$newest" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" | rclone rcat ${postgres}/latest.json`,
+    '  else',
+    '    echo "moving base backups failed" >&2',
+    '  fi',
+    `  rclone delete ${postgres} --min-age ${days}d --exclude latest.json || echo "pruning base backups failed" >&2`,
+    ...(filesBucket
+      ? [
+          `  ${filesSync(backup, filesBucket)} || echo "copying files failed" >&2`,
+        ]
+      : []),
+    '  sleep 3600',
+    'done',
+  ].join('\n');
 }

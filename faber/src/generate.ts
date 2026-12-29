@@ -19,12 +19,14 @@ import {
   type PlatformVariable,
 } from './components/environment.js';
 import {
+  BACKUP_SECRET_PATH,
   type RoomsSpec,
   type StorageSpec,
   TARGETS,
   type TargetName,
 } from './components/model.js';
 import {
+  BACKUP_RETENTION_DAYS,
   LIVEKIT_RTC_TCP_PORT,
   LIVEKIT_RTC_UDP_PORT,
 } from './components/target.js';
@@ -238,6 +240,10 @@ export function platformProgram(
       path: 'platform/BOOTSTRAP.md',
       text: bootstrap(target, descriptors, uses),
     },
+    {
+      path: 'platform/RESTORE.md',
+      text: restore(target, databases, Boolean(storage)),
+    },
   ];
 }
 
@@ -257,6 +263,8 @@ export function storageOf(descriptors: Descriptor[]): StorageSpec | undefined {
   return loculus
     ? {
         host: STORAGE_HOST,
+        // Loculus's `S3_BUCKET`, or its schema's default.
+        bucket: loculus.config.S3_BUCKET ?? 'loculus',
         accessKeyId: loculus.config.S3_ACCESS_KEY_ID,
         secretPath: loculus.secrets.S3_SECRET_ACCESS_KEY,
       }
@@ -345,6 +353,11 @@ function bootstrap(
   if (rooms) {
     paths.push([rooms.secretPath, 'platform (LiveKit)', 'its API secret']);
   }
+  paths.push([
+    BACKUP_SECRET_PATH,
+    'platform (backups, with aether:backup; a copy offline with the unseal keys)',
+    'its secret key',
+  ]);
   paths.sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d));
   // What the platform starts once it can read its secrets.
   const starts = [
@@ -359,6 +372,7 @@ function bootstrap(
           `the shared OPA, with TLS (\`aether:${target === 'docker' ? 'tlsEmail' : 'tlsIssuer'}\`: its token URL must be https)`,
         ]
       : []),
+    'the backups, with `aether:backup` (RESTORE.md)',
   ];
 
   const lines = [
@@ -477,5 +491,147 @@ function bootstrap(
       '',
     );
   }
+  return lines.join('\n');
+}
+
+/**
+ * The person's steps to bring the platform back to one moment from its
+ * backups (../../docs/backups.md, Restoring), for the target and the
+ * deployment's databases. Faber runs none of them.
+ */
+function restore(
+  target: TargetName,
+  databases: string[],
+  files: boolean,
+): string {
+  const docker = target === 'docker';
+  const psql = docker
+    ? 'docker exec -i aether-postgres psql -U postgres'
+    : 'kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres';
+  const step = (() => {
+    let n = 0;
+    return (text: string) => `${++n}. ${text}`;
+  })();
+  const lines = [
+    "<!-- Written by `faber generate` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->",
+    '',
+    '# Restoring the platform',
+    '',
+    `How to bring this deployment, on the **${target}** target, back to one moment from its backups (\`aether:backup\`, \`../../docs/backups.md\`): every service's database, Loculus's files and OpenBao together, never one service or one organization alone. Backups are kept ${BACKUP_RETENTION_DAYS} days by default (\`aether:backup.retentionDays\`). Faber runs none of these steps.`,
+    '',
+    "You need: the backup bucket's credentials (kept offline with OpenBao's unseal keys, since OpenBao may be what was lost), the unseal keys themselves, and `rclone` with the remote `backup` set up for the bucket (`rclone config`).",
+    '',
+    `The databases: ${databases.map((d) => `\`${d}\``).join(', ')}.`,
+    '',
+    step(
+      '**Choose the moment**, in UTC: the last moment before the data was lost or damaged, or the latest backup after losing the host or cluster. Every step below uses it (`$MOMENT`, e.g. `2026-12-29T10:00:00Z`).',
+    ),
+    '',
+    step(
+      '**List what was deleted since**, while the damaged databases can still be read: a restore brings it back. Accounts erased (Pistis) and organizations deleted or asked to be (Polis) after the moment:',
+    ),
+    '',
+    '   ```bash',
+    `   ${psql} -d pistis -c "SELECT id FROM users WHERE status = 'deleted' AND deleted_at > '$MOMENT'"`,
+    `   ${psql} -d polis -c "SELECT id, status FROM organizations WHERE deletion_requested_at > '$MOMENT'"`,
+    '   ```',
+    '',
+    step(
+      docker
+        ? '**Stop the services** (their containers: `docker stop` each `aether-<service>-<n>`), so nothing writes while the data is replaced. Leave OpenBao and RabbitMQ running.'
+        : '**Stop the services**: `kubectl scale deployment -n aether --all --replicas=0`, so nothing writes while the data is replaced.',
+    ),
+    '',
+    step(
+      `**OpenBao**, only if it was lost: until its snapshots are built (\`../../docs/backups.md\`, step 2) restore the copy of its ${docker ? 'volume (`aether-openbao`)' : 'volume (`data-openbao-0`)'} people keep, then unseal it with the threshold of keys (\`bao operator unseal\`).`,
+    ),
+    '',
+  ];
+  if (docker) {
+    lines.push(
+      step(
+        '**Postgres**: the newest base backup taken before the moment (each is named for when it started), unpacked into an empty data volume:',
+      ),
+      '',
+      '   ```bash',
+      '   rclone lsf backup:<bucket>/<prefix>postgres/   # pick the newest name before $MOMENT',
+      '   rclone copy backup:<bucket>/<prefix>postgres/<name> ./base',
+      '   docker stop aether-postgres aether-postgres-backup',
+      '   docker run --rm -v aether-postgres:/data -v "$PWD/base:/base:ro" alpine sh -c \'find /data -mindepth 1 -delete && tar -xzf /base/base.tar.gz -C /data && mkdir -p /data/pg_wal && tar -xzf /base/pg_wal.tar.gz -C /data/pg_wal && chown -R 999:999 /data\'',
+      '   docker start aether-postgres aether-postgres-backup',
+      '   ```',
+      '',
+      '   The data comes back as it was when that backup was taken (no point-in-time recovery on Docker), roles and passwords with it.',
+      '',
+    );
+  } else {
+    lines.push(
+      step(
+        "**Postgres**: a new cluster recovered from the bucket to the moment (CloudNativePG's `bootstrap.recovery`), which then replaces the old one. Write it beside the old one:",
+      ),
+      '',
+      '   ```yaml',
+      '   apiVersion: postgresql.cnpg.io/v1',
+      '   kind: Cluster',
+      '   metadata: { name: aether-postgres-restored, namespace: aether }',
+      '   spec:',
+      '     instances: 1',
+      "     imageName: <the platform cluster's image>",
+      '     storage: { size: <its size> }',
+      '     bootstrap:',
+      '       recovery:',
+      '         source: aether-postgres',
+      '         recoveryTarget: { targetTime: "$MOMENT" }',
+      '     externalClusters:',
+      '       - name: aether-postgres',
+      "         barmanObjectStore: <the platform cluster's spec.backup.barmanObjectStore>",
+      '   ```',
+      '',
+      "   Once it's ready, check it (step 11's counts), then delete the old cluster and recreate `aether-postgres` from the restored one the same way (`source: aether-postgres-restored`, its own backups), or point the services' `DATABASE_URL` hosts at `aether-postgres-restored-rw` until then. Roles and passwords come back with it.",
+      '',
+    );
+  }
+  if (files) {
+    lines.push(
+      step(
+        "**Loculus's files**, as they were at the moment (the backup bucket keeps every version for the retention period):",
+      ),
+      '',
+      '   ```bash',
+      `   rclone sync backup:<bucket>/<prefix>files files:loculus --s3-version-at "$MOMENT"   # files: Loculus's storage`,
+      '   ```',
+      '',
+    );
+  }
+  lines.push(
+    step(
+      docker
+        ? '**RabbitMQ**: empty it (the services declare their queues again when they start): `docker exec aether-rabbitmq rabbitmqctl list_queues -q name | xargs -r -n1 docker exec aether-rabbitmq rabbitmqctl delete_queue`.'
+        : "**RabbitMQ**: empty it (the services declare their queues again when they start): `kubectl exec -n aether aether-rabbitmq-server-0 -- sh -c 'rabbitmqctl list_queues -q name | xargs -r -n1 rabbitmqctl delete_queue'`.",
+    ),
+    '',
+    step(
+      "**Send the last hour's events again**: in every database, mark the outbox's recently published events as unpublished; the services' relays send them again and every consumer drops the ones it had already handled (inboxes remember 30 days):",
+    ),
+    '',
+    '   ```bash',
+    `   for db in ${databases.join(' ')}; do`,
+    `     ${psql} -d "$db" -c "UPDATE outbox SET published_at = NULL WHERE published_at > timestamptz '$MOMENT' - interval '1 hour'"`,
+    '   done',
+    '   ```',
+    '',
+    step(
+      `**Start the services** in the order \`faber list --order\` prints (${docker ? '`docker start`, or `pulumi up` in each' : '`pulumi up` in each, which scales them back'}); their migrations run first, bringing an older schema forward.`,
+    ),
+    '',
+    step(
+      "**Re-apply the deletions** listed in step 2: each account with Pistis's `DELETE /v1/users/{id}` (a platform token with `platform:manage`); an organization deleted since is deleted again by its owners (`../../docs/backups.md`, open question 4).",
+    ),
+    '',
+    step(
+      "**Check** it: every service's `/health` answers `200`; the main tables' row counts are close to what they were; a few of Loculus's files download and match their SHA-256; a person signs in. Then tell the organizations what happened after the moment and is lost. Record the date and how long it took.",
+    ),
+    '',
+  );
   return lines.join('\n');
 }

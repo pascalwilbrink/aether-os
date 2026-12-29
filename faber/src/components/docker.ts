@@ -4,17 +4,25 @@ import * as random from '@pulumi/random';
 
 import { NotDeployableError, openbaoTokenPath } from './environment.js';
 import { appUrl, OPA_CLIENT } from './clients.js';
+import { BACKUP_SECRET_PATH } from './model.js';
 import type {
   DockerPlatform,
   EnvVar,
   PlatformOutputs,
+  BackupSpec,
   RoomsSpec,
   RouteSpec,
   StorageSpec,
   WorkloadSpec,
 } from './model.js';
 import {
+  BACKUP_INTERVAL_HOURS,
+  BACKUP_SECRET_VARIABLE,
+  baseBackupLoop,
   busPermissions,
+  FILES_SECRET_VARIABLE,
+  rcloneRemote,
+  uploadLoop,
   cpus,
   fillTemplate,
   LIVEKIT_KEYS_VARIABLE,
@@ -47,6 +55,7 @@ export const DOCKER_IMAGES = {
   opa: 'openpolicyagent/opa:1.4.2',
   rustfs: 'rustfs/rustfs:1.0.5',
   livekit: 'livekit/livekit-server:v1.9.4',
+  rclone: 'rclone/rclone:1.69.1',
 };
 
 const LABELS = [{ label: 'aether-os.part-of', value: 'aether-os' }];
@@ -409,6 +418,8 @@ export interface DockerPlatformArgs {
   storage?: StorageSpec;
   /** The media server for Synaxis's rooms (LiveKit), once OpenBao is bootstrapped. */
   rooms?: RoomsSpec;
+  /** Where backups go (../../../docs/backups.md), once OpenBao is bootstrapped. */
+  backup?: BackupSpec;
   /** How the platform reads its secrets (default: OpenBao, with BAO_TOKEN). */
   readSecret?: SecretReader;
   /** Let's Encrypt's account address: with it, Traefik serves HTTPS. */
@@ -466,6 +477,8 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
     const on = (alias: string) => [{ name: network.name, aliases: [alias] }];
 
     const postgresAdmin = password('postgres-admin');
+    // Its socket, shared with the backups (../../../docs/backups.md).
+    const postgresSocket = volume('aether-postgres-socket');
     new docker.Container(
       'postgres',
       {
@@ -476,6 +489,10 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
           {
             volumeName: volume('aether-postgres').name,
             containerPath: '/var/lib/postgresql/data',
+          },
+          {
+            volumeName: postgresSocket.name,
+            containerPath: '/var/run/postgresql',
           },
         ],
         networksAdvanced: on('postgres'),
@@ -712,6 +729,62 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
       rooms = {
         url: appUrl(tls ? 'wss' : 'ws', args.domain, route),
       };
+    }
+
+    if (args.backup && bootstrapped) {
+      // Postgres's base backups into a volume, moved to the bucket with
+      // Loculus's files by the uploader (../../../docs/backups.md).
+      const backups = volume('aether-backups');
+      new docker.Container(
+        'postgres-backup',
+        {
+          name: 'aether-postgres-backup',
+          image: image('postgres'),
+          // Root, to write the backups' volume; Postgres trusts its socket.
+          user: '0',
+          entrypoints: ['/bin/sh', '-c'],
+          command: [
+            baseBackupLoop(args.backup.intervalHours ?? BACKUP_INTERVAL_HOURS),
+          ],
+          volumes: [
+            { volumeName: backups.name, containerPath: '/backups' },
+            {
+              volumeName: postgresSocket.name,
+              containerPath: '/var/run/postgresql',
+            },
+          ],
+          networksAdvanced: [{ name: network.name }],
+          ...hardened,
+        },
+        parent,
+      );
+      const files = storage && args.storage;
+      new docker.Container(
+        'backup-upload',
+        {
+          name: 'aether-backup-upload',
+          image: image('rclone'),
+          entrypoints: ['/bin/sh', '-c'],
+          command: [uploadLoop(args.backup, files ? files.bucket : undefined)],
+          envs: [
+            ...rcloneRemote('backup', args.backup),
+            pulumi.interpolate`${BACKUP_SECRET_VARIABLE}=${secret(BACKUP_SECRET_PATH)}`,
+            ...(files
+              ? [
+                  ...rcloneRemote('files', {
+                    endpoint: `http://rustfs:${RUSTFS_PORT}`,
+                    accessKeyId: files.accessKeyId,
+                  }),
+                  pulumi.interpolate`${FILES_SECRET_VARIABLE}=${secret(files.secretPath)}`,
+                ]
+              : []),
+          ],
+          volumes: [{ volumeName: backups.name, containerPath: '/backups' }],
+          networksAdvanced: [{ name: network.name }],
+          ...hardened,
+        },
+        parent,
+      );
     }
 
     this.outputs = pulumi

@@ -76,6 +76,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    | Path | Service | Variable |
    |---|---|---|
+   | `platform/backups/secret-access-key` | platform (backups, with aether:backup; a copy offline with the unseal keys) | `its secret key` |
    | `platform/livekit/api-secret` | platform (LiveKit) | `its API secret` |
    | `platform/livekit/api-secret` | synaxis | `LIVEKIT_API_SECRET` |
    | `platform/pistis-clients/agora` | agora | `PISTIS_CLIENT_SECRET` |
@@ -108,7 +109,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.
 
-6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and LiveKit, for Synaxis’s rooms (its media on the host’s ports 7881/tcp and 7882/udp: open them in the firewall) and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) (with `BAO_TOKEN` set to the token of step 4):
+6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and LiveKit, for Synaxis’s rooms (its media on the host’s ports 7881/tcp and 7882/udp: open them in the firewall) and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) and the backups, with `aether:backup` (RESTORE.md) (with `BAO_TOKEN` set to the token of step 4):
 
    ```bash
    pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform

@@ -136,6 +136,30 @@ export interface RoomsSpec {
 
 export interface StorageSpec {
   host: string;
+  /** Loculus's bucket (its `S3_BUCKET`), which the backups copy. */
+  bucket: string;
   accessKeyId: string;
   secretPath: string;
 }
+
+/**
+ * Where the platform's backups go (`aether:backup`, ../../../docs/backups.md):
+ * an S3-compatible bucket off the platform, versioned. Its secret key is in
+ * OpenBao (`BACKUP_SECRET_PATH`), never here.
+ */
+export interface BackupSpec {
+  /** The S3 API's address, e.g. `https://s3.eu-central-1.amazonaws.com`. */
+  endpoint: string;
+  bucket: string;
+  region?: string;
+  accessKeyId: string;
+  /** Inside the bucket, e.g. `prod/` (none: its root). */
+  prefix?: string;
+  /** How long backups are kept (35). */
+  retentionDays?: number;
+  /** Docker: hours between Postgres's base backups (6). */
+  intervalHours?: number;
+}
+
+/** The backup bucket's secret key in OpenBao. */
+export const BACKUP_SECRET_PATH = 'platform/backups/secret-access-key';

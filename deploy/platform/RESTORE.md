@@ -1,0 +1,56 @@
+<!-- Written by `faber generate` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->
+
+# Restoring the platform
+
+How to bring this deployment, on the **docker** target, back to one moment from its backups (`aether:backup`, `../../docs/backups.md`): every service's database, Loculus's files and OpenBao together, never one service or one organization alone. Backups are kept 35 days by default (`aether:backup.retentionDays`). Faber runs none of these steps.
+
+You need: the backup bucket's credentials (kept offline with OpenBao's unseal keys, since OpenBao may be what was lost), the unseal keys themselves, and `rclone` with the remote `backup` set up for the bucket (`rclone config`).
+
+The databases: `agora`, `archeion`, `episteme`, `ergon`, `hephaestus`, `initium`, `kairos`, `kerykes`, `kriterion`, `loculus`, `mnemon`, `pistis`, `polis`, `proxenos`, `pylon`, `seshat`, `synaxis`, `themis`.
+
+1. **Choose the moment**, in UTC: the last moment before the data was lost or damaged, or the latest backup after losing the host or cluster. Every step below uses it (`$MOMENT`, e.g. `2026-12-29T10:00:00Z`).
+
+2. **List what was deleted since**, while the damaged databases can still be read: a restore brings it back. Accounts erased (Pistis) and organizations deleted or asked to be (Polis) after the moment:
+
+   ```bash
+   docker exec -i aether-postgres psql -U postgres -d pistis -c "SELECT id FROM users WHERE status = 'deleted' AND deleted_at > '$MOMENT'"
+   docker exec -i aether-postgres psql -U postgres -d polis -c "SELECT id, status FROM organizations WHERE deletion_requested_at > '$MOMENT'"
+   ```
+
+3. **Stop the services** (their containers: `docker stop` each `aether-<service>-<n>`), so nothing writes while the data is replaced. Leave OpenBao and RabbitMQ running.
+
+4. **OpenBao**, only if it was lost: until its snapshots are built (`../../docs/backups.md`, step 2) restore the copy of its volume (`aether-openbao`) people keep, then unseal it with the threshold of keys (`bao operator unseal`).
+
+5. **Postgres**: the newest base backup taken before the moment (each is named for when it started), unpacked into an empty data volume:
+
+   ```bash
+   rclone lsf backup:<bucket>/<prefix>postgres/   # pick the newest name before $MOMENT
+   rclone copy backup:<bucket>/<prefix>postgres/<name> ./base
+   docker stop aether-postgres aether-postgres-backup
+   docker run --rm -v aether-postgres:/data -v "$PWD/base:/base:ro" alpine sh -c 'find /data -mindepth 1 -delete && tar -xzf /base/base.tar.gz -C /data && mkdir -p /data/pg_wal && tar -xzf /base/pg_wal.tar.gz -C /data/pg_wal && chown -R 999:999 /data'
+   docker start aether-postgres aether-postgres-backup
+   ```
+
+   The data comes back as it was when that backup was taken (no point-in-time recovery on Docker), roles and passwords with it.
+
+6. **Loculus's files**, as they were at the moment (the backup bucket keeps every version for the retention period):
+
+   ```bash
+   rclone sync backup:<bucket>/<prefix>files files:loculus --s3-version-at "$MOMENT"   # files: Loculus's storage
+   ```
+
+7. **RabbitMQ**: empty it (the services declare their queues again when they start): `docker exec aether-rabbitmq rabbitmqctl list_queues -q name | xargs -r -n1 docker exec aether-rabbitmq rabbitmqctl delete_queue`.
+
+8. **Send the last hour's events again**: in every database, mark the outbox's recently published events as unpublished; the services' relays send them again and every consumer drops the ones it had already handled (inboxes remember 30 days):
+
+   ```bash
+   for db in agora archeion episteme ergon hephaestus initium kairos kerykes kriterion loculus mnemon pistis polis proxenos pylon seshat synaxis themis; do
+     docker exec -i aether-postgres psql -U postgres -d "$db" -c "UPDATE outbox SET published_at = NULL WHERE published_at > timestamptz '$MOMENT' - interval '1 hour'"
+   done
+   ```
+
+9. **Start the services** in the order `faber list --order` prints (`docker start`, or `pulumi up` in each); their migrations run first, bringing an older schema forward.
+
+10. **Re-apply the deletions** listed in step 2: each account with Pistis's `DELETE /v1/users/{id}` (a platform token with `platform:manage`); an organization deleted since is deleted again by its owners (`../../docs/backups.md`, open question 4).
+
+11. **Check** it: every service's `/health` answers `200`; the main tables' row counts are close to what they were; a few of Loculus's files download and match their SHA-256; a person signs in. Then tell the organizations what happened after the moment and is lost. Record the date and how long it took.

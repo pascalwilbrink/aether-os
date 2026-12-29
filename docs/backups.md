@@ -1,0 +1,74 @@
+# Backups and restore
+
+Status: **design** (2026-12-29); **step 1 built** (Postgres and Loculus's files backed up on both of Faber's targets, `RESTORE.md` written by `faber generate`), not yet run against a real deployment. **(Proposal)** marks what to confirm.
+
+How a deployment of Aether-os keeps copies of what it can't rebuild, and how a person brings it back. Read with `../faber/CLAUDE.md` (the platform Faber deploys), `deletion.md` (what erasure promises) and `events.md` (the outbox and inbox a restore relies on).
+
+## What holds state
+
+| What | Holds | Backed up? |
+|---|---|---|
+| **Postgres** (one instance or CloudNativePG cluster, a database per service) | Everything the services own: organizations, users, agents, tasks, knowledge, audit log, outboxes and inboxes | **Yes** (step 1) |
+| **Loculus's storage** (RustFS, one bucket) | Files: uploads, file artifacts, recordings, Episteme's attachments, Archeion's packages | **Yes** (step 1) |
+| **OpenBao** | Tenants' secrets (provider keys, the GitHub App, tool credentials, routine tokens) and the platform's own | **Yes** (step 2; by hand until then) |
+| RabbitMQ | Messages in flight | No: rebuilt empty, and the outboxes resend (Restoring) |
+| OPA's bundle cache, LiveKit, Echo, Hephaestus's sandboxes and clones, Traefik's certificates | Copies or work in progress | No: fetched, made or issued again |
+| Pulumi's state | The deployment's resources | Pulumi Cloud's own |
+| Repositories | Code agents wrote | GitHub |
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| **Where** (Proposal) | **Off the platform**: one S3-compatible bucket at another provider or account than the deployment (`aether:backup`), never the platform's own RustFS, so losing the host, the cluster or the account doesn't lose the backups. The bucket has **versioning** on, and **Object Lock** (governance mode) for the retention period where the provider has it, so a compromised deployment can't delete its own backups. Its secret key is in OpenBao (`platform/backups/secret-access-key`) **and** kept offline with OpenBao's unseal keys: restoring OpenBao needs it before OpenBao runs. |
+| **How long** (Proposal) | **35 days**, for everything (`aether:backup.retentionDays`). This is the longest any copy of erased data lives (`deletion.md`): an erased account or deleted organization is gone from every backup 35 days after it was erased. |
+| **One point in time** | A restore brings the **whole platform** back to one moment: every service's database, the files and the secrets. Never one service alone (each keeps copies of others' data from their events: restoring Polis alone would leave every copy of its persons ahead of it), and never one organization (there's no per-tenant restore; an organization that lost data asks for it to be re-created, not restored). |
+| **Postgres on Kubernetes** (Proposal) | CloudNativePG's **Barman** backups to the bucket: WAL archived continuously (`archive_timeout` 5 minutes) and a base backup daily (03:00 UTC), kept 35 days (`retentionPolicy`). Every service's database is in the one cluster and its one WAL, so a **point-in-time recovery** restores all of them to the same moment. Recovery point: **5 minutes**. |
+| **Postgres on Docker** (Proposal) | A **`pg_basebackup`** of the whole instance every 6 hours (`aether:backup.intervalHours`), from a container beside Postgres, uploaded to the bucket and kept 35 days. One physical backup is one consistent moment across every database. No point-in-time recovery: the recovery point is the interval. (WAL archiving with WAL-G would give it; open question 2.) |
+| **Files** (Proposal) | Loculus's bucket is **copied every hour** (`rclone sync`, a CronJob on Kubernetes, a container on Docker) into the backup bucket's `files/`. The backup bucket's versioning keeps what changed or was deleted, so a restore reads the files **as they were at the chosen moment** (`rclone --s3-version-at`). A file uploaded in the hour before that moment may not have been copied yet: its row comes back, its bytes don't (Open questions). |
+| **OpenBao** (step 2, Proposal) | Its storage moves to **integrated storage** (Raft), so a consistent snapshot can be taken while it runs (`bao operator raft snapshot save`, hourly, to the bucket). A snapshot is encrypted by OpenBao's own keys: it's useless without the unseal keys people keep offline, which is why both are needed to restore. Until then, BOOTSTRAP.md's people copy its volume by hand after a secret changes (Restoring, OpenBao). |
+| **RabbitMQ** | **Not backed up.** A restore starts it empty, so messages in flight at the chosen moment are lost from the broker. They aren't lost from the platform: each service's outbox keeps a published event for 7 days and each inbox remembers a handled one for 30 (Krepis), so the restore **marks the outbox rows published in the hour before the moment as unpublished**; the relays send them again and every consumer drops the ones it had already handled. |
+| **Deletions after the moment** | A restore undoes what happened after its moment, **erasures included**. Before restoring, while the damaged databases can still be read, the person lists the accounts erased (Pistis's users with `status = 'deleted'`) and organizations and projects deleted or asked to be after the moment (Polis), and re-applies them afterwards: Pistis's `DELETE /v1/users/{id}` (`platform:manage`), and the owners ask again for an organization's deletion (open question 4). An organization whose deletion was asked before the moment comes back `deleting` and is deleted when its grace period ends, as before. |
+| **Restore drills** (Proposal) | A restore that's never been tried isn't a backup. **Monthly**, and after any change to how backups are taken, a person restores the latest backup into a **separate** stack (another namespace, or another Docker host) following `RESTORE.md`, and checks it (Restore drills); the time it took is the recovery time, recorded with the date. |
+| **Watching** (Proposal) | A backup that silently stops is found only by a restore. CloudNativePG reports the last successful backup and WAL archive on the cluster's status; on Docker, the backup container writes `latest.json` (the time and the backup's name) to the bucket after each upload. Who's told when it's older than twice the interval is open (question 5): nothing in the platform alerts people today. |
+
+## Restoring
+
+Faber writes **`deploy/platform/RESTORE.md`** with `faber generate`, for the target and the deployment's databases (its steps are the runbook; this is why each is there).
+
+1. **Choose the moment.** After data loss or corruption, the last moment before it; after losing the host or cluster, the latest backup. Write it down in UTC: every step uses it.
+2. **List the deletions since** (above), while the damaged databases can be read.
+3. **Stop the services**, so nothing writes while the data is replaced (scale to zero, or stop their containers).
+4. **OpenBao**, if it was lost: restore its snapshot (step 2) or volume copy, then unseal it with the threshold of keys.
+5. **Postgres.** Kubernetes: a new CloudNativePG cluster bootstrapped from the bucket (`bootstrap.recovery`, `recoveryTarget.targetTime` the moment), which the platform then uses in place of the old one. Docker: the latest base backup taken before the moment, unpacked into a fresh volume for the Postgres container. Database roles and passwords come back with it.
+6. **Files**: Loculus's bucket copied back from the backup bucket as it was at the moment (`rclone sync --s3-version-at <moment>`).
+7. **RabbitMQ**: emptied (its queues deleted; the services declare them again when they start).
+8. **The outboxes**: in every service's database, `UPDATE outbox SET published_at = NULL WHERE published_at > <moment> - interval '1 hour'`.
+9. **Start the services**, in `faber list --order`. Their migrations run first as usual (a backup taken before a release comes back at its older schema and is brought forward).
+10. **Re-apply the deletions** listed in step 2.
+11. **Check** (Restore drills), and tell the organizations what was lost: what happened after the moment.
+
+## Restore drills
+
+After a restore, drill or real:
+
+- every service's `/health` is `200`, and its migrations have nothing pending;
+- for each database, the row counts of its main tables are close to the live ones at the moment (a drill keeps the live deployment to compare with);
+- a sample of Loculus's files is downloadable and matches its SHA-256;
+- a person signs in, and the e2e flow (`pnpm --filter @aether-os/e2e flow`) passes against the restored stack.
+
+## Build order
+
+1. **Postgres and files on both targets** (built, Faber): `aether:backup`, the platform's backups (Barman and a `ScheduledBackup` on Kubernetes; `pg_basebackup` and an uploading container on Docker), the hourly copy of Loculus's bucket, the secret in BOOTSTRAP.md, and `RESTORE.md`. Not yet run against a real deployment.
+2. **OpenBao's snapshots**: integrated storage (Raft) on both targets, an hourly snapshot to the bucket, and its restore in `RESTORE.md`.
+3. **Drills by script**: a restore into a separate stack and the checks above, from one command.
+4. **An erasure ledger**: the IDs Pistis erased and Polis deleted, written outside the databases (the backup bucket's `erasures/`), so a restore re-applies them without reading the damaged databases.
+
+## Open questions
+
+1. **Nothing has run.** Like the rest of Faber's platform (`../faber/CLAUDE.md`, open question 6), the backups are tested under Pulumi's mocks only. CloudNativePG's Barman options, rclone's flags and `pg_basebackup` over the platform's network are written from their documentation; the first drill will tell. CloudNativePG 1.26 moves Barman into a plugin (the in-tree `barmanObjectStore` this uses is deprecated there): moving to it is a later change.
+2. **Docker's recovery point** is six hours. WAL archiving (WAL-G, or Barman's own tools in the Postgres image) would make it minutes, at the cost of a custom image. Worth it for a one-host deployment?
+3. **Files newer than their copy:** a row restored from Postgres can point to a file the hourly copy hadn't reached. Copy more often, have Loculus copy each file to the backup bucket when it's completed, or accept it and have Loculus report such files as missing?
+4. **An operator's organization deletion:** re-applying an organization deleted after the moment needs one of its owners today. Should Polis offer the operator `platform:manage` a way to delete an organization (as Pistis does for accounts)?
+5. **Alerting:** who learns that a backup is late, and how (Kerykes has no platform operators to tell; Uptime Kuma isn't deployed)?
+6. **Retention:** 35 days of daily backups, or also monthly ones kept longer (at the cost of erased data living as long)?
