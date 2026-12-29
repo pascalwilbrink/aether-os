@@ -1450,11 +1450,11 @@ components:
         id: { type: string, format: uuid }
         meetingId: { type: string, format: uuid }
         channelId: { type: string, format: uuid }
-        botId: { type: [string, "null"], format: uuid }
+        botId: { type: [string, "null"], format: uuid, description: "The notes bot that recorded it; null for a room's recording." }
         medium: { type: string, enum: [audio, video] }
-        format: { type: [string, "null"] }
-        provider: { type: string }
-        status: { $ref: "#/components/schemas/RecordingStatus" }
+        format: { type: [string, "null"], description: "mp4, mp3, ogg (a room's audio), …" }
+        provider: { type: string, description: "recall (a notes bot) or livekit (a room, its egress)." }
+        status: { $ref: "#/components/schemas/RecordingStatus", description: "A room's recording is `processing` while the room is live." }
         failure: { type: [string, "null"], description: "Why it couldn't be kept." }
         sizeBytes: { type: [integer, "null"] }
         sha256: { type: [string, "null"] }

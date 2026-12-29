@@ -9,9 +9,14 @@ rtc:
   use_external_ip: false
   # Browsers on this machine reach the media here.
   node_ip: 127.0.0.1
+# Egress (rooms' recordings) finds LiveKit through Redis.
+redis:
+  address: redis:6379
+  password: aether
 keys:
   synaxis-dev: synaxis-dev-livekit-secret-0123456789abcdef
-# People joining and leaving: Synaxis on the host records attendance.
+# People joining and leaving (attendance) and recordings ending: Synaxis on
+# the host.
 webhook:
   api_key: synaxis-dev
   urls:

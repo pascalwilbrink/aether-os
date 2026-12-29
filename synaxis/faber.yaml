@@ -29,4 +29,7 @@ secrets:
 
 # Optional, not set (add to config or secrets to set): SYNAXIS_PUBLIC_URL
 # (Recall.ai's live transcripts), LIVEKIT_URL and LIVEKIT_API_KEY (rooms; with
-# LIVEKIT_API_SECRET in OpenBao, e.g. platform/livekit/synaxis).
+# LIVEKIT_API_SECRET in OpenBao, e.g. platform/livekit/synaxis), and
+# ROOM_RECORDINGS_S3_BUCKET, _ENDPOINT, _REGION, _ACCESS_KEY_ID (rooms'
+# recordings, LiveKit's egress's staging bucket; with
+# ROOM_RECORDINGS_S3_SECRET_ACCESS_KEY in OpenBao).

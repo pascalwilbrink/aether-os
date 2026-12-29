@@ -6,7 +6,7 @@ import type { App } from 'supertest/types.js';
 import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
 import { configureSynaxisApp, EventConsumer } from '@synaxis/core';
 import { MeetingBotProvider } from '@synaxis/bots';
-import { MediaFiles } from '@synaxis/media';
+import { MediaFiles, RoomRecordingStorage } from '@synaxis/media';
 import { MeetingConversations, RoomProvider } from '@synaxis/meetings';
 import { PolisClient } from '@synaxis/tenancy';
 
@@ -16,6 +16,7 @@ import { FakeBots, FakeMediaFiles } from './fake-bots.js';
 import { FakeConversations } from './fake-conversations.js';
 import { FakePolis } from './fake-polis.js';
 import { FakeRooms } from './fake-rooms.js';
+import { FakeRoomRecordingStorage } from './fake-room-storage.js';
 import { tokens } from './tokens.js';
 
 /** The whole Synaxis app, configured as in server.ts, on an empty database. */
@@ -26,12 +27,14 @@ export async function createApp(): Promise<{
   files: FakeMediaFiles;
   conversations: FakeConversations;
   rooms: FakeRooms;
+  staging: FakeRoomRecordingStorage;
 }> {
   const polis = new FakePolis();
   const bots = new FakeBots();
   const files = new FakeMediaFiles();
   const conversations = new FakeConversations();
   const rooms = new FakeRooms();
+  const staging = new FakeRoomRecordingStorage();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
@@ -43,6 +46,8 @@ export async function createApp(): Promise<{
     .useValue(conversations)
     .overrideProvider(RoomProvider)
     .useValue(rooms)
+    .overrideProvider(RoomRecordingStorage)
+    .useValue(staging)
     .compile();
   const app = configureSynaxisApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -59,6 +64,7 @@ export async function createApp(): Promise<{
     files,
     conversations,
     rooms,
+    staging,
   };
 }
 

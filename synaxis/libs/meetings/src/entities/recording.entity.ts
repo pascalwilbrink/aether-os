@@ -23,6 +23,13 @@ import { MeetingEntity } from './meeting.entity.js';
   unique: true,
   where: 'bot_id IS NOT NULL',
 })
+@Index('uq_recordings_room_channel', ['channelId'], {
+  unique: true,
+  where: 'egress_key IS NOT NULL',
+})
+@Index('ix_recordings_room_due', ['collectAfter'], {
+  where: "egress_key IS NOT NULL AND status = 'processing'",
+})
 export class RecordingEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -73,6 +80,23 @@ export class RecordingEntity {
 
   @Column({ type: 'text', nullable: true })
   sha256: string | null;
+
+  /**
+   * A room's recording (provider `livekit`): where egress writes it in the
+   * staging bucket, its ID at LiveKit once started, and when the
+   * `RoomRecorder` looks at it next (null: never again).
+   */
+  @Column({ type: 'text', nullable: true })
+  egressKey: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  egressId: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  collectAfter: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  collectAttempts: number;
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;

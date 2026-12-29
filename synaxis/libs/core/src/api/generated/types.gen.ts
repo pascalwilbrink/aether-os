@@ -382,10 +382,22 @@ export type Recording = {
   id: string;
   meetingId: string;
   channelId: string;
+  /**
+   * The notes bot that recorded it; null for a room's recording.
+   */
   botId: string | null;
   medium: 'audio' | 'video';
+  /**
+   * mp4, mp3, ogg (a room's audio), …
+   */
   format: string | null;
+  /**
+   * recall (a notes bot) or livekit (a room, its egress).
+   */
   provider: string;
+  /**
+   * A room's recording is `processing` while the room is live.
+   */
   status: RecordingStatus;
   /**
    * Why it couldn't be kept.

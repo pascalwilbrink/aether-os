@@ -1,6 +1,10 @@
 import { Logger } from '@nestjs/common';
 import {
   AccessToken,
+  EgressClient,
+  EgressStatus,
+  EncodedFileOutput,
+  EncodedFileType,
   RoomServiceClient,
   WebhookReceiver,
 } from 'livekit-server-sdk';
@@ -15,6 +19,22 @@ export interface RoomPresence {
   name: string;
   at: Date;
 }
+
+/** A room's recording (egress) finished, one way or another. */
+export interface RoomRecordingEnded {
+  egressId: string;
+}
+
+/** What a webhook says, for Synaxis: someone came or went, or a recording ended. */
+export type RoomWebhookEvent =
+  | ({ kind: 'presence' } & RoomPresence)
+  | ({ kind: 'recording_ended' } & RoomRecordingEnded);
+
+/** Where a room's recording is, as the provider sees it. */
+export type RoomRecordingState =
+  | { status: 'active' }
+  | { status: 'complete' }
+  | { status: 'failed'; error: string };
 
 /** A webhook whose signature isn't the provider's. */
 export class RoomWebhookRefusedError extends Error {}
@@ -43,13 +63,31 @@ export abstract class RoomProvider {
     ttlSeconds: number,
   ): Promise<string>;
   /**
-   * A webhook's presence change, or null for any other event; throws
-   * `RoomWebhookRefusedError` when it isn't signed by the provider.
+   * Whether rooms can be recorded here: the provider's egress writes them
+   * into the staging storage Synaxis reads them from (docs/synaxis.md,
+   * Live transcripts and rooms).
    */
-  abstract presence(
+  abstract readonly recordable: boolean;
+  /**
+   * Starts recording a room into the staging storage at `key`: the room
+   * mixed into one file, `audioOnly` or with its video. Returns the
+   * recording's ID at the provider; it ends when the room closes.
+   */
+  abstract startRecording(
+    roomName: string,
+    options: { audioOnly: boolean; key: string },
+  ): Promise<string>;
+  /** Where a recording is: still going, written, or failed. */
+  abstract recordingState(egressId: string): Promise<RoomRecordingState>;
+  /**
+   * A webhook's presence change or ended recording, or null for any other
+   * event; throws `RoomWebhookRefusedError` when it isn't signed by the
+   * provider.
+   */
+  abstract webhook(
     body: string,
     authorization: string | undefined,
-  ): Promise<RoomPresence | null>;
+  ): Promise<RoomWebhookEvent | null>;
 }
 
 /** The room's name on the provider for a channel. */
@@ -60,20 +98,21 @@ export class LiveKitRooms extends RoomProvider {
   readonly available = true;
   private readonly logger = new Logger(LiveKitRooms.name);
   private readonly rooms: RoomServiceClient;
+  private readonly egress: EgressClient;
   private readonly receiver: WebhookReceiver;
 
   constructor(
     readonly url: string,
     private readonly apiKey: string,
     private readonly apiSecret: string,
+    /** Whether LiveKit's egress and its storage are set up. */
+    readonly recordable = false,
   ) {
     super();
     // The server API is LiveKit's same address over HTTP.
-    this.rooms = new RoomServiceClient(
-      url.replace(/^ws(s?):/, 'http$1:'),
-      apiKey,
-      apiSecret,
-    );
+    const host = url.replace(/^ws(s?):/, 'http$1:');
+    this.rooms = new RoomServiceClient(host, apiKey, apiSecret);
+    this.egress = new EgressClient(host, apiKey, apiSecret);
     this.receiver = new WebhookReceiver(apiKey, apiSecret);
   }
 
@@ -122,15 +161,57 @@ export class LiveKitRooms extends RoomProvider {
     return token.toJwt();
   }
 
-  async presence(
+  async startRecording(
+    roomName: string,
+    options: { audioOnly: boolean; key: string },
+  ): Promise<string> {
+    // Egress's own storage (its configuration) is the staging bucket: no
+    // credentials travel with the request.
+    const info = await this.egress.startRoomCompositeEgress(
+      roomName,
+      new EncodedFileOutput({
+        fileType: options.audioOnly ? EncodedFileType.OGG : EncodedFileType.MP4,
+        filepath: options.key,
+      }),
+      { audioOnly: options.audioOnly, layout: 'grid' },
+    );
+    return info.egressId;
+  }
+
+  async recordingState(egressId: string): Promise<RoomRecordingState> {
+    const [info] = await this.egress.listEgress({ egressId });
+    if (!info) return { status: 'failed', error: 'Unknown at LiveKit' };
+    switch (info.status) {
+      case EgressStatus.EGRESS_STARTING:
+      case EgressStatus.EGRESS_ACTIVE:
+      case EgressStatus.EGRESS_ENDING:
+        return { status: 'active' };
+      case EgressStatus.EGRESS_COMPLETE:
+        return { status: 'complete' };
+      default:
+        return {
+          status: 'failed',
+          // Egress starts once someone publishes; a room nobody spoke or
+          // shared in is aborted with this.
+          error: /start signal not received/i.test(info.error)
+            ? 'Nobody spoke or shared anything in the room'
+            : info.error || EgressStatus[info.status] || 'failed',
+        };
+    }
+  }
+
+  async webhook(
     body: string,
     authorization: string | undefined,
-  ): Promise<RoomPresence | null> {
+  ): Promise<RoomWebhookEvent | null> {
     let event: Awaited<ReturnType<WebhookReceiver['receive']>>;
     try {
       event = await this.receiver.receive(body, authorization);
     } catch (error) {
       throw new RoomWebhookRefusedError((error as Error).message);
+    }
+    if (event.event === 'egress_ended' && event.egressInfo?.egressId) {
+      return { kind: 'recording_ended', egressId: event.egressInfo.egressId };
     }
     if (
       (event.event !== 'participant_joined' &&
@@ -141,6 +222,7 @@ export class LiveKitRooms extends RoomProvider {
       return null;
     }
     return {
+      kind: 'presence',
       eventId: event.id,
       action: event.event === 'participant_joined' ? 'joined' : 'left',
       roomName: event.room.name,
@@ -154,6 +236,7 @@ export class LiveKitRooms extends RoomProvider {
 /** No rooms here: an `aether_room` channel is refused. */
 export class UnconfiguredRooms extends RoomProvider {
   readonly available = false;
+  readonly recordable = false;
   readonly url = null;
   open(): Promise<void> {
     return Promise.reject(new Error('Rooms are not configured'));
@@ -164,7 +247,13 @@ export class UnconfiguredRooms extends RoomProvider {
   joinToken(): Promise<string> {
     return Promise.reject(new Error('Rooms are not configured'));
   }
-  presence(): Promise<RoomPresence | null> {
+  startRecording(): Promise<string> {
+    return Promise.reject(new Error('Rooms are not configured'));
+  }
+  recordingState(): Promise<RoomRecordingState> {
+    return Promise.reject(new Error('Rooms are not configured'));
+  }
+  webhook(): Promise<RoomWebhookEvent | null> {
     return Promise.reject(
       new RoomWebhookRefusedError('Rooms are not configured'),
     );

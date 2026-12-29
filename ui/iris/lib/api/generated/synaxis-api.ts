@@ -983,12 +983,18 @@ export interface components {
             meetingId: string;
             /** Format: uuid */
             channelId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The notes bot that recorded it; null for a room's recording.
+             */
             botId: string | null;
             /** @enum {string} */
             medium: "audio" | "video";
+            /** @description mp4, mp3, ogg (a room's audio), … */
             format: string | null;
+            /** @description recall (a notes bot) or livekit (a room, its egress). */
             provider: string;
+            /** @description A room's recording is `processing` while the room is live. */
             status: components["schemas"]["RecordingStatus"];
             /** @description Why it couldn't be kept. */
             failure: string | null;

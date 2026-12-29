@@ -97,7 +97,13 @@ import { MeetingsService } from './meetings.service.js';
             'LIVEKIT_URL needs LIVEKIT_API_KEY and LIVEKIT_API_SECRET',
           );
         }
-        return new LiveKitRooms(url, key, secret);
+        // Recorded only when egress writes into storage Synaxis reads.
+        return new LiveKitRooms(
+          url,
+          key,
+          secret,
+          Boolean(config.get('ROOM_RECORDINGS_S3_BUCKET', { infer: true })),
+        );
       },
     },
     MeetingChannelRuntime,
