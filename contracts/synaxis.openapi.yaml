@@ -735,6 +735,55 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "412": { $ref: "#/components/responses/VersionMismatch" }
 
+  /v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      tags: [meetings]
+      operationId: joinMeetingRoom
+      x-permission: "`meeting:read` (`org:meeting:read` outside a project), and the caller one of the meeting's person participants (linked to their user)"
+      description: |
+        A short-lived token to join a live `aether_room` channel's room on
+        LiveKit as the caller's participant (identity `participant:<id>`,
+        their name as the meeting has it): it may publish and subscribe, for
+        an hour. Only a person taking part, with their own token
+        (`MEETING_NOT_PARTICIPANT`); a channel that isn't a live room is
+        `MEETING_CHANNEL_INVALID`.
+      responses:
+        "200":
+          description: How to join the room
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoomJoin" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/livekit/webhook:
+    post:
+      tags: [meetings]
+      operationId: liveKitWebhook
+      x-permission: "none: LiveKit's signature (`Authorization`, a JWT signed with the API secret over the body's SHA-256), checked before anything else"
+      security: []
+      description: |
+        LiveKit's webhooks for the rooms Synaxis opened
+        (`../docs/synaxis.md`, Live transcripts and rooms): a participant
+        joining or leaving is the meeting's attendance (the identity names
+        the participant for certain). Other events and rooms Synaxis
+        doesn't know are acknowledged and dropped. Sent as
+        `application/webhook+json`.
+      requestBody:
+        required: true
+        content:
+          application/webhook+json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "204": { description: Taken }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /v1/organizations/{organizationId}/meetings/{meetingId}/stream:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -912,6 +961,7 @@ components:
         - SPEAKER_PARTICIPANT_INVALID
         - MEETING_CONVERSATION_INVALID
         - MEETING_LIVE_TRANSCRIPT_UNAVAILABLE
+        - MEETING_NOT_PARTICIPANT
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1212,8 +1262,8 @@ components:
     ChannelMedium:
       description: |
         Where the talk happens: `external_call` (a call on another platform,
-        reached by bots), `aether_room` (a room Aether-os hosts, later),
-        `aether_text` (a Hephaestus session, step 3).
+        reached by bots), `aether_room` (a room Aether-os hosts on LiveKit,
+        step 5), `aether_text` (a Hephaestus session, step 3).
       type: string
       enum: [external_call, aether_room, aether_text]
     ChannelStatus:
@@ -1226,12 +1276,12 @@ components:
       properties:
         medium:
           type: string
-          enum: [external_call, aether_text]
+          enum: [external_call, aether_room, aether_text]
         url:
           type: string
           format: uri
           maxLength: 2000
-          description: The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
+          description: The call's `https` link; an `external_call` needs one, an `aether_room` or `aether_text` channel has none.
     Channel:
       type: object
       additionalProperties: false
@@ -1244,6 +1294,7 @@ components:
           platform,
           sessionId,
           councilVersionId,
+          roomName,
           startedAt,
           endedAt,
         ]
@@ -1263,6 +1314,9 @@ components:
           type: [string, "null"]
           format: uuid
           description: The council version the session pinned, when a council takes part.
+        roomName:
+          type: [string, "null"]
+          description: An `aether_room` channel's room on LiveKit, once it's open; people join it with `…/join`.
         startedAt: { type: [string, "null"], format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
 
@@ -1485,6 +1539,18 @@ components:
         nextAfter:
           type: [integer, "null"]
           description: The `after` for the next page; null at the end.
+    RoomJoin:
+      type: object
+      additionalProperties: false
+      required: [url, token, identity, roomName, expiresAt]
+      properties:
+        url:
+          type: string
+          description: LiveKit's address for browsers (`wss://…`, `ws://` locally).
+        token: { type: string, description: The join token; given to LiveKit's client, never kept. }
+        identity: { type: string, description: "`participant:<id>`" }
+        roomName: { type: string }
+        expiresAt: { type: string, format: date-time }
     LiveSegments:
       type: object
       additionalProperties: false

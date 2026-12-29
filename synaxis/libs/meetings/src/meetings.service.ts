@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   PreconditionFailedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isDeepStrictEqual } from 'node:util';
@@ -34,10 +35,9 @@ import {
 } from './entities/index.js';
 import { MeetingAccess } from './meeting-access.service.js';
 import { MeetingChangesService } from './meeting-changes.service.js';
-import {
-  MeetingConversations,
-  type ConversationPerson,
-} from './meeting-conversations.js';
+import { MeetingChannelRuntime } from './meeting-channel-runtime.js';
+import { type ConversationPerson } from './meeting-conversations.js';
+import { roomNameOf } from './meeting-rooms.js';
 import { contentFields, contentProblems } from './meeting-content.js';
 import {
   MeetingChannelInvalidError,
@@ -92,7 +92,7 @@ export class MeetingsService {
     private readonly changes: MeetingChangesService,
     private readonly events: SynaxisEvents,
     private readonly mapper: MeetingMapper,
-    private readonly conversations: MeetingConversations,
+    private readonly runtime: MeetingChannelRuntime,
   ) {}
 
   /** Soonest first by schedule (or creation), keyset-paginated. */
@@ -333,6 +333,9 @@ export class MeetingsService {
           if (channel.medium === 'aether_text') {
             await this.openConversation(entity, channel);
           }
+          if (channel.medium === 'aether_room') {
+            await this.openRoom(entity, channel);
+          }
           Object.assign(channel, { status: 'live', startedAt: now });
         }
       }
@@ -342,6 +345,9 @@ export class MeetingsService {
         if (channel.status === 'pending' || channel.status === 'live') {
           Object.assign(channel, { status: 'ended', endedAt: now });
           if (channel.sessionId) channel.collectAfter = now;
+          if (channel.roomName) {
+            await this.runtime.rooms.close(channel.roomName);
+          }
         }
       }
     }
@@ -453,6 +459,9 @@ export class MeetingsService {
     if (channel.medium === 'aether_text' && channel.status === 'live') {
       await this.openConversation(entity, channel);
     }
+    if (channel.medium === 'aether_room' && channel.status === 'live') {
+      await this.openRoom(entity, channel);
+    }
     entity.channels.push(channel);
     return this.save(entity, 'meeting.changed');
   }
@@ -473,7 +482,8 @@ export class MeetingsService {
         "A conversation that has started stays until the meeting ends: it becomes the meeting's transcript.",
       );
     }
-    entity.channels.splice(index, 1);
+    const [removed] = entity.channels.splice(index, 1);
+    if (removed.roomName) await this.runtime.rooms.close(removed.roomName);
     return this.save(entity, 'meeting.changed');
   }
 
@@ -652,6 +662,7 @@ export class MeetingsService {
       sessionId: null,
       startedBy: null,
       councilVersionId: null,
+      roomName: null,
       collectedAt: null,
       collectAttempts: 0,
       collectAfter: null,
@@ -669,7 +680,7 @@ export class MeetingsService {
           "Agents work in a project: only a project's meeting has a conversation with them.",
         );
       }
-      if (!this.conversations.available) {
+      if (!this.runtime.conversations.available) {
         throw new MeetingChannelInvalidError(
           "Conversations with agents aren't available here.",
         );
@@ -678,6 +689,18 @@ export class MeetingsService {
         throw new MeetingChannelInvalidError(
           'The meeting has a conversation already.',
         );
+      }
+      return { ...base, url: null, platform: null };
+    }
+    if (request.medium === 'aether_room') {
+      if (request.url) {
+        throw new MeetingChannelInvalidError('A room has no link.');
+      }
+      if (!this.runtime.rooms.available) {
+        throw new MeetingChannelInvalidError("Rooms aren't available here.");
+      }
+      if (meeting.channels.some((c) => c.medium === 'aether_room')) {
+        throw new MeetingChannelInvalidError('The meeting has a room already.');
       }
       return { ...base, url: null, platform: null };
     }
@@ -718,17 +741,20 @@ export class MeetingsService {
       );
     }
     const startedBy = this.access.subject();
-    const session = await this.conversations.open(meeting.organizationId, {
-      projectId: meeting.projectId as string,
-      meetingId: meeting.id,
-      ...(council
-        ? { councilId: council.councilId as string }
-        : { agentId: agents[0].agentId as string }),
-      startedBy,
-      people: peopleOf(meeting, startedBy),
-      title: meeting.title.slice(0, 200),
-      brief: briefOf(meeting),
-    });
+    const session = await this.runtime.conversations.open(
+      meeting.organizationId,
+      {
+        projectId: meeting.projectId as string,
+        meetingId: meeting.id,
+        ...(council
+          ? { councilId: council.councilId as string }
+          : { agentId: agents[0].agentId as string }),
+        startedBy,
+        people: peopleOf(meeting, startedBy),
+        title: meeting.title.slice(0, 200),
+        brief: briefOf(meeting),
+      },
+    );
     Object.assign(channel, {
       sessionId: session.sessionId,
       startedBy,
@@ -736,12 +762,32 @@ export class MeetingsService {
     });
   }
 
+  /** Opens an `aether_room` channel's room on the provider. */
+  private async openRoom(
+    meeting: MeetingEntity,
+    channel: MeetingChannelEntity,
+  ): Promise<void> {
+    const roomName = roomNameOf(channel.id);
+    try {
+      await this.runtime.rooms.open(roomName, {
+        organizationId: meeting.organizationId,
+        meetingId: meeting.id,
+        channelId: channel.id,
+      });
+    } catch (error) {
+      throw new ServiceUnavailableException(
+        `The room couldn't be opened: ${(error as Error).message}`,
+      );
+    }
+    channel.roomName = roomName;
+  }
+
   /** Gives a live conversation the meeting's people as they are now. */
   private async syncPeople(meeting: MeetingEntity): Promise<void> {
     if (meeting.status !== 'live') return;
     for (const channel of meeting.channels) {
       if (channel.sessionId && channel.status === 'live') {
-        await this.conversations.setPeople(
+        await this.runtime.conversations.setPeople(
           meeting.organizationId,
           channel.sessionId,
           peopleOf(meeting, channel.startedBy),

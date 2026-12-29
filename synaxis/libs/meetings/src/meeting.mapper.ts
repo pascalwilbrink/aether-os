@@ -80,6 +80,7 @@ export class MeetingMapper {
       platform: entity.platform,
       sessionId: entity.sessionId,
       councilVersionId: entity.councilVersionId,
+      roomName: entity.roomName,
       startedAt: iso(entity.startedAt),
       endedAt: iso(entity.endedAt),
     };

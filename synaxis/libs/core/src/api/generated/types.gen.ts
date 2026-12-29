@@ -21,7 +21,8 @@ export type DomainErrorCode =
   | 'RECORDING_NOT_AVAILABLE'
   | 'SPEAKER_PARTICIPANT_INVALID'
   | 'MEETING_CONVERSATION_INVALID'
-  | 'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE';
+  | 'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE'
+  | 'MEETING_NOT_PARTICIPANT';
 
 /**
  * Problem details for a business-rule violation.
@@ -225,8 +226,8 @@ export type Participant = {
 
 /**
  * Where the talk happens: `external_call` (a call on another platform,
- * reached by bots), `aether_room` (a room Aether-os hosts, later),
- * `aether_text` (a Hephaestus session, step 3).
+ * reached by bots), `aether_room` (a room Aether-os hosts on LiveKit,
+ * step 5), `aether_text` (a Hephaestus session, step 3).
  *
  */
 export type ChannelMedium = 'external_call' | 'aether_room' | 'aether_text';
@@ -234,9 +235,9 @@ export type ChannelMedium = 'external_call' | 'aether_room' | 'aether_text';
 export type ChannelStatus = 'pending' | 'live' | 'ended' | 'failed';
 
 export type ChannelRequest = {
-  medium: 'external_call' | 'aether_text';
+  medium: 'external_call' | 'aether_room' | 'aether_text';
   /**
-   * The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
+   * The call's `https` link; an `external_call` needs one, an `aether_room` or `aether_text` channel has none.
    */
   url?: string;
 };
@@ -255,6 +256,10 @@ export type Channel = {
    * The council version the session pinned, when a council takes part.
    */
   councilVersionId: string | null;
+  /**
+   * An `aether_room` channel's room on LiveKit, once it's open; people join it with `…/join`.
+   */
+  roomName: string | null;
   startedAt: string | null;
   endedAt: string | null;
 };
@@ -455,6 +460,23 @@ export type SegmentPage = {
    * The `after` for the next page; null at the end.
    */
   nextAfter: number | null;
+};
+
+export type RoomJoin = {
+  /**
+   * LiveKit's address for browsers (`wss://…`, `ws://` locally).
+   */
+  url: string;
+  /**
+   * The join token; given to LiveKit's client
+   */
+  token: string;
+  /**
+   * `participant:<id>`
+   */
+  identity: string;
+  roomName: string;
+  expiresAt: string;
 };
 
 /**
@@ -2019,6 +2041,87 @@ export type RemoveMeetingChannelResponses = {
 
 export type RemoveMeetingChannelResponse =
   RemoveMeetingChannelResponses[keyof RemoveMeetingChannelResponses];
+
+export type JoinMeetingRoomData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    channelId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join';
+};
+
+export type JoinMeetingRoomErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type JoinMeetingRoomError =
+  JoinMeetingRoomErrors[keyof JoinMeetingRoomErrors];
+
+export type JoinMeetingRoomResponses = {
+  /**
+   * How to join the room
+   */
+  200: RoomJoin;
+};
+
+export type JoinMeetingRoomResponse =
+  JoinMeetingRoomResponses[keyof JoinMeetingRoomResponses];
+
+export type LiveKitWebhookData = {
+  body: {
+    [key: string]: unknown;
+  };
+  path?: never;
+  query?: never;
+  url: '/v1/livekit/webhook';
+};
+
+export type LiveKitWebhookErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+};
+
+export type LiveKitWebhookError =
+  LiveKitWebhookErrors[keyof LiveKitWebhookErrors];
+
+export type LiveKitWebhookResponses = {
+  /**
+   * Taken
+   */
+  204: void;
+};
+
+export type LiveKitWebhookResponse =
+  LiveKitWebhookResponses[keyof LiveKitWebhookResponses];
 
 export type StreamMeetingData = {
   body?: never;

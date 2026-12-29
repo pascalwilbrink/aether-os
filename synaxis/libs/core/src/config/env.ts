@@ -50,6 +50,16 @@ export const zEnv = z.object({
    * (`MEETING_LIVE_TRANSCRIPT_UNAVAILABLE`).
    */
   SYNAXIS_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * LiveKit, where `aether_room` channels' rooms are (docs/synaxis.md, Live
+   * transcripts and rooms): its address as browsers reach it (`wss://`,
+   * `ws://` locally; the server API is the same address over HTTP) and
+   * Synaxis's API key and secret, which also sign its webhooks. Without
+   * them a meeting has no room.
+   */
+  LIVEKIT_URL: z.url({ protocol: /^wss?$/ }).optional(),
+  LIVEKIT_API_KEY: z.string().min(1).optional(),
+  LIVEKIT_API_SECRET: z.string().min(32).optional(),
   /** How often each instance's dispatcher looks at bots due (ms); 0 turns it off (tests). */
   BOT_DISPATCH_POLL_MS: z.coerce.number().int().nonnegative().default(5000),
   /** The largest recording or transcript fetched from a provider, in bytes. */

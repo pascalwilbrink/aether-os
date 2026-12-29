@@ -26,6 +26,7 @@ import { MediaPurge } from './media-purge.js';
 import { MediaController } from './media.controller.js';
 import { MediaMapper } from './media.mapper.js';
 import { LiveTranscriptsService } from './live-transcripts.service.js';
+import { LiveKitWebhookController } from './livekit-webhook.controller.js';
 import { RecallRealtimeController } from './recall-realtime.controller.js';
 import { RecordingsService } from './recordings.service.js';
 import { TranscriptsService } from './transcripts.service.js';
@@ -44,7 +45,11 @@ import { TranscriptsService } from './transcripts.service.js';
       AttendanceEntity,
     ]),
   ],
-  controllers: [MediaController, RecallRealtimeController],
+  controllers: [
+    MediaController,
+    RecallRealtimeController,
+    LiveKitWebhookController,
+  ],
   providers: [
     {
       provide: MediaFiles,

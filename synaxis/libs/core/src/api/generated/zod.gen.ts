@@ -18,6 +18,7 @@ export const zDomainErrorCode = z.enum([
   'SPEAKER_PARTICIPANT_INVALID',
   'MEETING_CONVERSATION_INVALID',
   'MEETING_LIVE_TRANSCRIPT_UNAVAILABLE',
+  'MEETING_NOT_PARTICIPANT',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -132,8 +133,8 @@ export const zParticipant = z.object({
 
 /**
  * Where the talk happens: `external_call` (a call on another platform,
- * reached by bots), `aether_room` (a room Aether-os hosts, later),
- * `aether_text` (a Hephaestus session, step 3).
+ * reached by bots), `aether_room` (a room Aether-os hosts on LiveKit,
+ * step 5), `aether_text` (a Hephaestus session, step 3).
  *
  */
 export const zChannelMedium = z.enum([
@@ -145,7 +146,7 @@ export const zChannelMedium = z.enum([
 export const zChannelStatus = z.enum(['pending', 'live', 'ended', 'failed']);
 
 export const zChannelRequest = z.object({
-  medium: z.enum(['external_call', 'aether_text']),
+  medium: z.enum(['external_call', 'aether_room', 'aether_text']),
   url: z.url().max(2000).optional(),
 });
 
@@ -176,6 +177,7 @@ export const zChannel = z.object({
     .nullable(),
   sessionId: z.uuid().nullable(),
   councilVersionId: z.uuid().nullable(),
+  roomName: z.string().nullable(),
   startedAt: z.iso.datetime().nullable(),
   endedAt: z.iso.datetime().nullable(),
 });
@@ -370,6 +372,14 @@ export const zSegment = z.object({
 export const zSegmentPage = z.object({
   items: z.array(zSegment),
   nextAfter: z.int().nullable(),
+});
+
+export const zRoomJoin = z.object({
+  url: z.string(),
+  token: z.string(),
+  identity: z.string(),
+  roomName: z.string(),
+  expiresAt: z.iso.datetime(),
 });
 
 /**
@@ -819,6 +829,24 @@ export const zRemoveMeetingChannelPath = z.object({
  * The meeting
  */
 export const zRemoveMeetingChannelResponse = zMeeting;
+
+export const zJoinMeetingRoomPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  channelId: z.uuid(),
+});
+
+/**
+ * How to join the room
+ */
+export const zJoinMeetingRoomResponse = zRoomJoin;
+
+export const zLiveKitWebhookBody = z.record(z.string(), z.unknown());
+
+/**
+ * Taken
+ */
+export const zLiveKitWebhookResponse = z.void();
 
 export const zStreamMeetingHeaders = z.object({
   'Last-Event-ID': z.string().max(40).optional(),

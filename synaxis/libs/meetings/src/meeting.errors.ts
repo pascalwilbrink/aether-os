@@ -101,3 +101,12 @@ export class MeetingLiveTranscriptUnavailableError extends DomainError {
     );
   }
 }
+
+export class MeetingNotParticipantError extends DomainError {
+  constructor() {
+    super(
+      'Only a person taking part in the meeting joins its room, with their own sign-in.',
+      'MEETING_NOT_PARTICIPANT',
+    );
+  }
+}

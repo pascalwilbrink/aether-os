@@ -50,6 +50,10 @@ export class MeetingChannelEntity {
   @Column({ type: 'text', nullable: true })
   startedBy: string | null;
 
+  /** An `aether_room` channel's room on the provider, once it's open. */
+  @Column({ type: 'text', nullable: true })
+  roomName: string | null;
+
   /** The council version an `aether_text` channel's session pinned. */
   @Column({ type: 'uuid', nullable: true })
   councilVersionId: string | null;

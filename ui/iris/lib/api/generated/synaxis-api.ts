@@ -509,6 +509,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/channels/{channelId}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A short-lived token to join a live `aether_room` channel's room on
+         *     LiveKit as the caller's participant (identity `participant:<id>`,
+         *     their name as the meeting has it): it may publish and subscribe, for
+         *     an hour. Only a person taking part, with their own token
+         *     (`MEETING_NOT_PARTICIPANT`); a channel that isn't a live room is
+         *     `MEETING_CHANNEL_INVALID`.
+         */
+        post: operations["joinMeetingRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/livekit/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description LiveKit's webhooks for the rooms Synaxis opened
+         *     (`../docs/synaxis.md`, Live transcripts and rooms): a participant
+         *     joining or leaving is the meeting's attendance (the identity names
+         *     the participant for certain). Other events and rooms Synaxis
+         *     doesn't know are acknowledged and dropped. Sent as
+         *     `application/webhook+json`.
+         */
+        post: operations["liveKitWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meetings/{meetingId}/stream": {
         parameters: {
             query?: never;
@@ -599,7 +651,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID" | "MEETING_CONVERSATION_INVALID" | "MEETING_LIVE_TRANSCRIPT_UNAVAILABLE";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID" | "MEETING_CONVERSATION_INVALID" | "MEETING_LIVE_TRANSCRIPT_UNAVAILABLE" | "MEETING_NOT_PARTICIPANT";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DomainErrorCode"];
@@ -795,8 +847,8 @@ export interface components {
         };
         /**
          * @description Where the talk happens: `external_call` (a call on another platform,
-         *     reached by bots), `aether_room` (a room Aether-os hosts, later),
-         *     `aether_text` (a Hephaestus session, step 3).
+         *     reached by bots), `aether_room` (a room Aether-os hosts on LiveKit,
+         *     step 5), `aether_text` (a Hephaestus session, step 3).
          * @enum {string}
          */
         ChannelMedium: "external_call" | "aether_room" | "aether_text";
@@ -804,10 +856,10 @@ export interface components {
         ChannelStatus: "pending" | "live" | "ended" | "failed";
         ChannelRequest: {
             /** @enum {string} */
-            medium: "external_call" | "aether_text";
+            medium: "external_call" | "aether_room" | "aether_text";
             /**
              * Format: uri
-             * @description The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
+             * @description The call's `https` link; an `external_call` needs one, an `aether_room` or `aether_text` channel has none.
              */
             url?: string;
         };
@@ -829,6 +881,8 @@ export interface components {
              * @description The council version the session pinned, when a council takes part.
              */
             councilVersionId: string | null;
+            /** @description An `aether_room` channel's room on LiveKit, once it's open; people join it with `…/join`. */
+            roomName: string | null;
             /** Format: date-time */
             startedAt: string | null;
             /** Format: date-time */
@@ -1001,6 +1055,17 @@ export interface components {
             items: components["schemas"]["Segment"][];
             /** @description The `after` for the next page; null at the end. */
             nextAfter: number | null;
+        };
+        RoomJoin: {
+            /** @description LiveKit's address for browsers (`wss://…`, `ws://` locally). */
+            url: string;
+            /** @description The join token; given to LiveKit's client */
+            token: string;
+            /** @description `participant:<id>` */
+            identity: string;
+            roomName: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         /** @description New segments of a live transcript, as they're kept; speakers as the transcript's `speakers` name them. */
         LiveSegments: {
@@ -1955,6 +2020,59 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    joinMeetingRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How to join the room */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomJoin"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    liveKitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/webhook+json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     streamMeeting: {

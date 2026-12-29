@@ -26,3 +26,7 @@ calls:
   - proxenos
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/synaxis
+
+# Optional, not set (add to config or secrets to set): SYNAXIS_PUBLIC_URL
+# (Recall.ai's live transcripts), LIVEKIT_URL and LIVEKIT_API_KEY (rooms; with
+# LIVEKIT_API_SECRET in OpenBao, e.g. platform/livekit/synaxis).
