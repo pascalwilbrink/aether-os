@@ -13,7 +13,7 @@ What exists today and what this proposes are marked throughout: **built** is in 
 | **Hephaestus** sessions (`interaction.md`, `councils.md`) | A person's conversation with an agent or a **council** in a project, over AG-UI: messages with authors, deliberation rounds, modes, plans, decisions (proposed to Seshat), syntheses. Every agent turn goes through Pylon (keys, budgets, metering), APS (policies) and traces. Only the person who started a session sees it, or in a meeting's session its people; it needs a person's own token and a project. | **Agent-only and text meetings already run here.** Synaxis must not run agents: it wraps a session as one of the meeting's channels. |
 | **Agora** | Agents, councils (facilitator, members, collaboration settings) in published versions. | A meeting names a council or agents; Synaxis never keeps their definitions. |
 | **Proxenos** | Connections to outside systems (the GitHub App): secrets in OpenBao, verified webhooks stored once and turned into events. `interaction.md` proposed Recall.ai there, with the meeting record. | Keeps the Recall.ai connection, keys and webhooks; not the meeting. |
-| **Echo** | A scaffold (Python, uv, FastAPI, `/health`); designed as a Pipecat server for voice, an AG-UI client of a Hephaestus session. | The voice of agents in a live meeting, later. |
+| **Echo** | A scaffold (Python, uv, FastAPI, `/health`); designed as a Pipecat server for voice, an AG-UI client of a Hephaestus session. | Later, in a room: an agent's voice, and the room's transcriber. It processes audio; Synaxis keeps what it hears (Live transcripts and rooms). |
 | **Loculus** | A project's files, and an organization's own files outside any project (`files:manage`, platform services only), with signed uploads and downloads and SHA-256 checks. | Where recordings and transcripts are kept. |
 | **Seshat** | Project and department knowledge; agents propose items, people accept them; documents indexed from Loculus files of the project. | Gets what a meeting decided, as proposals, through an extraction task. |
 | **Kairos** | Automations on the platform's events (a curated catalogue) and workflows. | Starts the extraction task when a transcript is final. |
@@ -31,6 +31,7 @@ Asked and answered on 2026-12-28.
 | **First slice** | **Meetings with people, notes through Recall.ai**: schedule a meeting with a link, send a notes bot, keep the transcript (and what the organization allows of the recording), propose knowledge from it. |
 | **Ownership** | **A project's, or the organization's** (a department's or a team's, outside projects, as Ergon's work). |
 | **What's kept** | **The organization chooses**: the transcript only, plus audio, or plus video. |
+| **Live transcripts and rooms** | **Synaxis's, with Echo as a worker** (asked and answered 2026-12-29). A live transcript is meeting data (personal, under the meeting's retention, read with `meeting:read`, on its stream, purged with its tenant), so Synaxis keeps it, whatever made it. A room's state (opening and closing it, who may join, attendance, recordings) is Synaxis's; LiveKit carries the media. Echo processes audio and keeps nothing: it joins rooms as an agent's voice and as their transcriber, and sends what it hears to Synaxis. |
 | **Scheduling** | **By hand first** (a link and a time, from Iris, the API or a Kairos workflow); calendars later. |
 
 ## Challenging the brief
@@ -134,7 +135,7 @@ A **channel** is one place where a meeting's talk happens:
 | `medium` | What it is | Who reaches it |
 |---|---|---|
 | `external_call` | A call on Zoom, Google Meet or Teams, by its URL (`platform` read from it). | Bots (Recall.ai), never Aether-os's own media. |
-| `aether_room` | A room Aether-os hosts (LiveKit), for people and voice agents. **Later.** | People from Iris; agents through Echo. |
+| `aether_room` | A room Aether-os hosts (LiveKit), for people and voice agents. **Later.** | People from Iris; agents through Echo, which also transcribes the room. |
 | `aether_text` | A conversation with agents: a Hephaestus session, by `sessionId`. | People in Iris; agents in Hephaestus. |
 
 Fields: `medium`, `status` (`pending`, `live`, `ended`, `failed`), `startedAt`, `endedAt`, and per medium its reference (`url` and `platform`; `roomName`; `sessionId`). A meeting usually has one channel; several when it moves (a call that continues in a room) or runs side by side (a call, and a text conversation with an assistant agent during it). One `external_call` per URL in a meeting; at most 5 channels.
@@ -218,6 +219,7 @@ One or more per channel: a **live** transcript while the meeting runs (later), a
 9. A speaker maps to a participant of the same meeting; mapping changes no segment.
 10. An ended or cancelled meeting doesn't change, apart from Transcripts, Recordings and speakers finishing, and deletion.
 11. What was said is data, never instructions: transcripts are untrusted input to any agent that reads them (`git.md`, Untrusted input).
+12. A live transcript is deleted once its channel's final transcript is kept (or given up); it's never the record.
 
 ## Architecture
 
@@ -249,6 +251,8 @@ flowchart TB
   Synaxis -- files --> Loculus
   Synaxis -- room tokens, later --> LiveKit[(LiveKit, platform-run)]
   Echo -- joins rooms, later --> LiveKit
+  Echo -- live segments, later --> Synaxis
+  Synaxis -- transcribe this room, later --> Echo
   Echo -- AG-UI --> Hephaestus
   Synaxis -- synaxis.events --> MQ
   MQ --> Kairos & Kerykes & Mnemon & Ergon
@@ -301,10 +305,31 @@ interface TextChannelProvider {     // Hephaestus sessions
 
 - **Recall.ai through Proxenos.** Proxenos keeps the organization's Recall.ai key (OpenBao, written like the GitHub App's secrets), and gets a small platform API for Synaxis (`@PlatformAccess`, Synaxis's own token): create a bot (meeting URL, name, recording settings, its idempotency key), read one, make it leave, its media's download links, delete its media. Recall's webhooks arrive at Proxenos, are verified and stored once, and become `meeting-bot.status-changed` and `meeting-bot.media-ready` on `proxenos.events` (the bot's provider ID and Synaxis's bot ID from the bot's metadata, never media). Synaxis downloads the media from the links it's given and uploads it to Loculus itself, so Proxenos stays a credentialed pass-through and never handles files. This changes `interaction.md`, where Proxenos kept the meeting and fetched the transcript.
 - **LiveKit is the platform's**, like OPA or RustFS: one deployment (Faber adds it, `docker-compose.yml` locally), its API key and secret Synaxis's own (OpenBao, `loadOwnSecrets`). Synaxis creates rooms and signs short-lived participant tokens itself; recordings through LiveKit's egress to storage Synaxis then registers in Loculus. Not Proxenos: no organization's account is involved.
-- **Pipecat is Echo's.** Echo joins a LiveKit room as the agent's voice (Pipecat's LiveKit transport), speech to text, then an AG-UI client of the meeting's Hephaestus session, then text to speech. Synaxis only gives Echo a room token for the agent participant.
+- **Pipecat is Echo's.** Echo joins a LiveKit room as the agent's voice (Pipecat's LiveKit transport), speech to text, then an AG-UI client of the meeting's Hephaestus session, then text to speech; and as the room's **transcriber** (speech to text only, Live transcripts and rooms below). Synaxis gives Echo a room token for each, and keeps everything Echo hears; Echo keeps nothing.
 - **Hephaestus is the text provider.** Below.
 
 **Choosing one.** Per bot, the first configured provider whose `supports` answers yes for the channel's platform and the capabilities asked (only Recall.ai at first); per channel, the medium decides (an external call → a bot provider; a room → LiveKit; text → Hephaestus); per final transcript, the bot's provider's own transcript by default, another one later. An organization without a provider connected for what's asked gets `409 MEETING_PROVIDER_UNAVAILABLE` when it asks, not a bot that fails later.
+
+### Live transcripts and rooms
+
+**Proposed** (2026-12-29; Build order, steps 4 to 6). Synaxis keeps live transcripts and rooms; what makes them is a worker:
+
+| | Outside call (`external_call`) | Room (`aether_room`) |
+|---|---|---|
+| **Media** | The meeting platform's; a Recall.ai bot in it | LiveKit's (platform-run); people from Iris, agents and the transcriber through Echo |
+| **Live segments from** | Recall's real-time transcript (a webhook per few words, Proxenos or a direct path, What gets hard at scale) | Echo's transcriber |
+| **Speakers** | Recall's participants, mapped as the final transcript's are | LiveKit identities Synaxis issued: mapped for certain, no diarization (one audio track per participant) |
+| **Final transcript** | Recall's, as today | The room's audio again (from LiveKit's egress, when audio is kept, by Echo's speech to text in batch) or else the live segments joined up |
+| **Recordings** | Recall's media, as today | LiveKit's egress into storage Synaxis registers in Loculus |
+| **Attendance** | Recall's participant events | LiveKit's webhooks (participant joined, left), to Synaxis |
+
+**A live transcript** is a `transcripts` row with `status: live` beside the channel, its segments written as they come (several a second at most, batched per second) and pushed on the meeting's stream (`event: segments`, not one event per segment), never on RabbitMQ. It's kept only while the meeting's retention allows a transcript, and read with `meeting:read` like the final one. Once the final transcript exists the live one is deleted (Invariants, 12).
+
+**A room** (`RoomProvider`, `LiveKitRooms`): Synaxis opens it when its channel goes live (the meeting starts, or the channel is added to a live meeting), signs each person's short-lived join token in Iris (`POST …/channels/{id}/join`: a meeting's participant only, the LiveKit identity `participant:<id>`), records attendance from LiveKit's webhooks, starts egress when the retention keeps audio or video, and closes the room when the meeting ends.
+
+**Echo as the transcriber:** when a room goes live and its meeting may keep a transcript, Synaxis asks Echo to transcribe it (`POST /v1/transcriptions` on Echo, with Synaxis's own token: the room, a hidden participant's join token that may only subscribe, the channel and the organization), and Echo sends segments back (`POST /v1/organizations/{o}/meetings/{m}/channels/{c}/live-segments` on Synaxis, a platform route for Echo's own token, each batch numbered so a retry is idempotent). Echo keeps nothing between batches. Synaxis holds a lease on the transcription (renewed by each batch, or a heartbeat in silence) and asks again when it lapses, so an Echo that restarts loses seconds, marked as a gap, not the meeting. A voice agent's own speech needs no speech to text: its Echo pipeline sends the text it spoke as the agent's segments. The speech-to-text provider and key are the organization's (Echo's providers, OpenBao), as for voice.
+
+**Why not in Echo:** the data (retention, permissions, the stream, purges, events) would be split across two services and two languages, and a room's state would live in a process that should be free to restart. Echo stays a pool of short-lived audio pipelines, scaled by how many rooms and voices are live.
 
 ### Agent meetings on Hephaestus
 
@@ -555,9 +580,9 @@ Consumed: Polis's (`organization.*`, `project.*`, `person.*`, deletion), Pistis'
 1. **Meetings** (**built**, 2026-12-28; Synaxis's shell, registered everywhere: workspace, contracts, Krepis permissions, Pistis client, Faber, compose's database): meetings in a project or the organization, participants (people, guests, agents named but not run), agenda, context, channels of `external_call`, the organization's settings, the transitions, events, SSE. Iris's **Meetings** pages (a project's, and the organization's) and its meeting settings page. Useful alone as a meeting record, and everything after builds on it.
 2. **Recall.ai notes** (**built**, 2026-12-28, except Loculus's project files below; the adapter follows Recall's documentation and hasn't met a live account yet) (the first slice's value): Proxenos's Recall.ai connection, platform API and webhooks; Synaxis's bots, dispatcher and `ProxenosRecallBots`; attendance from Recall's participant events; the final transcript and the recordings the settings allow into Loculus (with Loculus's project files for platform services); speakers mapped where certain and by hand; deletion at Recall; `transcript.finalized` in Kairos's catalogue and the "Extract knowledge from a meeting" template (`interaction.md`); Kerykes's bot failures. Iris: send a bot, follow it live, the transcript with speakers, downloads. The template is a starter kit in Archeion's shared catalog, `meeting-knowledge` (an agent and the automation on `synaxis.transcript.finalized` starting it), its agent reading the meeting and its transcript with Hephaestus's meeting tools (`read_meeting`, `read_transcript`: the task's token, `meeting:read`, only the task's project's meetings, speakers named as mapped or marked unconfirmed) and proposing knowledge with a `meeting` reference (Seshat's `KnowledgeReference`; Iris's knowledge item links the meeting). **Not built yet:** Loculus's project files for platform services (recordings and transcripts are the organization's files, read through Synaxis's permissions), and the bot as a participant row (it's on the meeting as `bots`).
 3. **Text meetings with agents and councils** (**built**, 2026-12-28 and 2026-12-29, Agent meetings on Hephaestus above): Hephaestus's sessions for meetings (several people, the platform routes, the meeting's brief), `aether_text` channels, the council as a participant with its members read from the session, the final transcript from the session. Iris: the meeting page holds the session's chat. Mostly a change to Hephaestus; Synaxis's part is small because steps 1 and 2 built the meeting around it.
-4. **Live transcripts**: Recall's real-time transcript into `live` transcripts, segments on the SSE stream, live speaker labels. The volume question (below) is answered here.
-5. **Rooms**: LiveKit (platform-run), `aether_room` channels, people joining from Iris, recordings through LiveKit's egress.
-6. **Voice agents**: Echo with Pipecat in LiveKit rooms, speaking for an agent participant through the meeting's Hephaestus session.
+4. **Live transcripts** (in outside calls): `live` transcripts in Synaxis, segments batched on the SSE stream, live speaker labels, Iris following them on the meeting page; Recall's real-time transcript as their first source. The volume question (below) is answered here. (Live transcripts and rooms above.)
+5. **Rooms**: LiveKit (platform-run, Faber and `docker-compose.yml`), `aether_room` channels, Synaxis's `LiveKitRooms` (rooms, join tokens, attendance from LiveKit's webhooks, recordings through its egress), people joining from Iris; and Echo's first meeting work, the **transcriber** (Pipecat's LiveKit transport and speech to text, segments to Synaxis's live transcript, the room's final transcript).
+6. **Voice agents**: Echo with Pipecat in LiveKit rooms, speaking for an agent participant through the meeting's Hephaestus session (its speech also the agent's segments). Needs Echo's voice pipeline (`interaction.md`, Voice) first.
 7. **Later**: calendars (Proxenos's Google and Microsoft connections, or Recall's calendar integration), a bot that speaks in outside calls (Recall's output media with Echo), unattended agent meetings, action items as proposed work in Ergon, transcripts as Seshat documents by a project setting.
 
 ## What gets hard at scale
@@ -581,6 +606,7 @@ Consumed: Polis's (`organization.*`, `project.*`, `person.*`, deletion), Pistis'
 
 - ~~**Recall.ai's connection:** on Iris's meeting settings page, or with GitHub in Atlas's integrations?~~ Answered (step 2): on Iris's meeting settings page, with everything else about meetings.
 
+- **Speech to text in rooms:** a per-organization provider (Deepgram, a Whisper server, …) in Echo like voice's, or one the platform runs? And per channel or per meeting language?
 - **Costs:** meter bot minutes and speech in Pylon (a usage kind beside model calls), or leave them to the provider's bill?
 - **Who reads recordings:** every reader of the meeting, or only the organizer and admins unless the organization says otherwise?
 - **Consent:** is the bot's announcement enough, or must the organizer confirm that participants agreed (some jurisdictions need all parties' consent)?
