@@ -600,6 +600,15 @@ export interface components {
              */
             joinAt?: string | null;
             capabilities: components["schemas"]["MeetingBotCapability"][];
+            /**
+             * Format: uri
+             * @description Where Recall sends the transcript while the call runs (Synaxis's
+             *     `…/recall/realtime/{botId}/?token=`, `../docs/synaxis.md`, Live
+             *     transcripts and rooms): its `transcript.data` events, with
+             *     Recall's streaming transcription in its low-latency mode
+             *     (English). Only with `transcribe`; `https` only.
+             */
+            realtimeTranscriptUrl?: string | null;
         };
         /**
          * @description Recall's status in Aether-os's words: `requested` (Recall took it),
