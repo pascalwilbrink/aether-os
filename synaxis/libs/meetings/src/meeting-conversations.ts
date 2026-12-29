@@ -44,6 +44,10 @@ export interface ConversationMessage {
     userId: string | null;
   };
   content: string;
+  /** An assistant message's tool calls: a council's rounds, decisions and syntheses among them. */
+  toolCalls: { id: string; name: string; arguments: string }[];
+  /** A tool message's call. */
+  toolCallId: string | null;
   roundId: string | null;
   createdAt: Date;
 }
@@ -172,6 +176,12 @@ export class HephaestusConversations extends MeetingConversations {
             userId: message.author.userId,
           },
           content: message.content,
+          toolCalls: message.toolCalls.map((call) => ({
+            id: call.id,
+            name: call.name,
+            arguments: call.arguments,
+          })),
+          toolCallId: message.toolCallId,
           roundId: message.roundId,
           createdAt: new Date(message.createdAt),
         });

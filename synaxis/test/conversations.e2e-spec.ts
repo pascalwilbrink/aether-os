@@ -254,16 +254,66 @@ describe('Conversations with agents (e2e)', () => {
     expect(
       conversations.sessions.get(channel.sessionId)?.request,
     ).toMatchObject({ councilId });
+    const chair = {
+      kind: 'facilitator' as const,
+      agentId: facilitator,
+      userId: null,
+    };
     conversations.say(channel.sessionId, {
       role: 'assistant',
-      author: { kind: 'facilitator', agentId: facilitator, userId: null },
+      author: chair,
       content: 'Let us hear the critic.',
+      toolCalls: [
+        {
+          id: 'call-1',
+          name: 'start_round',
+          arguments: JSON.stringify({ question: 'Ship on Friday?' }),
+        },
+      ],
     });
     conversations.say(channel.sessionId, {
       role: 'assistant',
       author: { kind: 'member', agentId: member, userId: null },
       content: 'Too much scope.',
       roundId: randomUUID(),
+    });
+    conversations.say(channel.sessionId, {
+      role: 'tool',
+      author: chair,
+      toolCallId: 'call-1',
+      content: JSON.stringify({ round: 1, answers: [] }),
+    });
+    conversations.say(channel.sessionId, {
+      role: 'assistant',
+      author: chair,
+      toolCalls: [
+        {
+          id: 'call-2',
+          name: 'record_decision',
+          arguments: JSON.stringify({
+            title: 'Ship next week',
+            decision: 'We cut scope and ship on the 5th.',
+            rationale: 'The critic’s point.',
+          }),
+        },
+        {
+          id: 'call-3',
+          name: 'write_synthesis',
+          arguments: JSON.stringify({ content: 'Refused anyway.' }),
+        },
+      ],
+    });
+    conversations.say(channel.sessionId, {
+      role: 'tool',
+      author: chair,
+      toolCallId: 'call-2',
+      content: JSON.stringify({ decision: randomUUID(), status: 'proposed' }),
+    });
+    conversations.say(channel.sessionId, {
+      role: 'tool',
+      author: chair,
+      toolCallId: 'call-3',
+      content: JSON.stringify({ refused: 'No round to sum up.' }),
     });
     await transition(meeting.id, 'end');
     await app.get(ConversationCollector).tick();
@@ -297,7 +347,12 @@ describe('Conversations with agents (e2e)', () => {
         )
         .expect(200)
     ).body.items as { text: string }[];
-    expect(segments[1].text).toBe('(In a deliberation round) Too much scope.');
+    expect(segments.map((segment) => segment.text)).toEqual([
+      'Let us hear the critic.',
+      'Round 1 opened: Ship on Friday?',
+      '(Round 1) Too much scope.',
+      'Decision recorded: Ship next week\n\nWe cut scope and ship on the 5th.\n\nWhy: The critic’s point.',
+    ]);
     const finalized = (await outboxEvents(app)).find(
       (e) => e.eventType === 'transcript.finalized',
     );

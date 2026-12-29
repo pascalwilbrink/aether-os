@@ -95,6 +95,8 @@ export class FakeConversations extends MeetingConversations {
       role: 'user',
       author: { kind: 'user', agentId: null, userId: null },
       content: '',
+      toolCalls: [],
+      toolCallId: null,
       roundId: null,
       createdAt: new Date(),
       ...message,
