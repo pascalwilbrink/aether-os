@@ -62,7 +62,7 @@ export function SendBotForm({
                 type="checkbox"
                 name="capabilities"
                 value={capability.value}
-                defaultChecked
+                defaultChecked={capability.value !== "live_transcript"}
                 disabled={capability.value === "transcribe"}
               />
               {capability.label}
@@ -78,7 +78,9 @@ export function SendBotForm({
       <p className="text-xs text-zinc-500">
         It joins under the organization&apos;s bot name, says it&apos;s
         recording, and is sent 15 minutes before the meeting starts (at once
-        when that has passed). Someone in the call may have to let it in.
+        when that has passed). Someone in the call may have to let it in. A live
+        transcript shows what&apos;s said on this page as the call goes on
+        (English only), and the final transcript replaces it afterwards.
       </p>
       <FormError error={state.error} />
     </form>
