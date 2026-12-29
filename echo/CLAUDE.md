@@ -20,6 +20,13 @@ Read the root `../CLAUDE.md` first, then `../docs/interaction.md` (Voice): the d
 - Speech-to-text and text-to-speech providers are configured per organization, keys in OpenBao.
 - Platform conventions though it isn't NestJS: `/v1` paths, problem details, OTLP traces and logs, `/health` and `/health/live`.
 
+## In meetings (Synaxis, proposed: `../docs/synaxis.md`, Live transcripts and rooms)
+
+Echo is a worker for Synaxis's rooms (LiveKit, platform-run), never their owner: Synaxis keeps rooms, attendance, recordings and live transcripts (retention, `meeting:read`, its stream, purges); Echo processes audio and keeps nothing.
+
+- **The transcriber:** Synaxis asks Echo to transcribe a room (`POST /v1/transcriptions`, Synaxis's own token: the room, a subscribe-only join token, the channel and organization). Echo joins with Pipecat's LiveKit transport, runs speech to text per participant track (LiveKit identities Synaxis issued, so speakers are certain) and posts numbered batches of segments to Synaxis's `…/channels/{c}/live-segments` with its own token. Synaxis holds a lease and asks again when it lapses, so a restart loses seconds. Synaxis may also ask for a room's final transcript from its kept audio (batch speech to text).
+- **An agent's voice:** in a room, the voice pipeline above with the meeting's Hephaestus session; what the agent says is sent as its segments too, with no speech to text.
+
 ## To do next
 
 1. The Pipecat pipeline (VAD, speech-to-text, the AG-UI client, text-to-speech) behind small interfaces, so providers can change.

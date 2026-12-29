@@ -27,6 +27,7 @@ async function Page({ params }: Props) {
       token={session.accessToken}
       scope={scope}
       meetingId={meetingId}
+      me={session.sub}
     />
   );
 }

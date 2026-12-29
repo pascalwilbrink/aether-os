@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { ActionButton } from "@/app/components/action-forms";
 import { loadAssignees } from "@/app/components/work/assignees";
@@ -34,6 +35,7 @@ import {
   type MeetingRef,
 } from "./actions";
 import { LiveMeeting } from "./live-meeting";
+import { MeetingConversation } from "./meeting-conversation";
 import { settingsOrDefaults, timeZones } from "./meeting-list";
 import {
   AddChannelForm,
@@ -60,10 +62,13 @@ export async function MeetingView({
   token,
   scope,
   meetingId,
+  me,
 }: {
   token: string;
   scope: MeetingScope;
   meetingId: string;
+  /** The person reading (their Pistis `sub`), for the conversation's chat. */
+  me: string;
 }) {
   const meeting = await getMeeting(token, scope.organizationId, meetingId);
   if ((meeting.projectId ?? null) !== scope.projectId) {
@@ -235,8 +240,8 @@ export async function MeetingView({
                     className="underline"
                   >
                     {channel.status === "live"
-                      ? "Join the conversation"
-                      : "Read the conversation"}
+                      ? "Its session"
+                      : "Read it in its session"}
                   </Link>
                 ) : channel.medium === "aether_text" ? (
                   <span className="text-xs text-zinc-500">
@@ -274,6 +279,28 @@ export async function MeetingView({
           />
         ) : null}
       </section>
+
+      {scope.projectId
+        ? meeting.channels
+            .filter(
+              (channel) =>
+                channel.medium === "aether_text" && channel.sessionId,
+            )
+            .map((channel) => (
+              <Suspense
+                key={channel.id}
+                fallback={<p className="text-sm">Loading the conversation…</p>}
+              >
+                <MeetingConversation
+                  token={token}
+                  organizationId={scope.organizationId}
+                  projectId={scope.projectId!}
+                  sessionId={channel.sessionId!}
+                  me={me}
+                />
+              </Suspense>
+            ))
+        : null}
 
       <MeetingMedia token={token} scope={scope} meeting={meeting} />
 
