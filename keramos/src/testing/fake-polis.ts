@@ -15,6 +15,8 @@ interface FakeProject {
   name: string;
   slug: string;
   status: 'active' | 'archived';
+  description?: string;
+  version?: number;
 }
 
 /**
@@ -190,19 +192,62 @@ export class FakePolis {
       return {
         status: 200,
         body: {
-          items: all.slice(at, at + 1).map((project) => ({
-            ...project,
-            organizationId: id,
-            description: null,
-            departmentId: null,
-            createdBy: this.pistis.person.sub,
-            createdAt: '2026-12-30T10:00:00.000Z',
-            updatedAt: '2026-12-30T10:00:00.000Z',
-            version: 1,
-          })),
+          items: all
+            .slice(at, at + 1)
+            .map((project) => this.projectResponse(id, project)),
           nextCursor: at + 1 < all.length ? String(at + 1) : null,
         },
       };
+    }
+
+    if (request.method === 'POST' && projects) {
+      const id = projects[1]!;
+      if (claims.org_id !== id)
+        return problem(
+          403,
+          'FORBIDDEN',
+          'Not with a token for another organization.',
+        );
+      const { name, slug, description } = JSON.parse(body) as {
+        name: string;
+        slug: string;
+        description: string;
+      };
+      if ((this.projects.get(id) ?? []).some((p) => p.slug === slug))
+        return problem(409, 'SLUG_TAKEN', `The slug "${slug}" is taken.`);
+      const project = { id: randomUUID(), name, slug, description };
+      this.addProject(id, project);
+      return {
+        status: 201,
+        body: this.projectResponse(id, this.project(id, project.id)!),
+      };
+    }
+
+    const oneProject = url.pathname.match(
+      /^\/v1\/organizations\/([^/]+)\/projects\/([^/]+)(\/archive)?$/,
+    );
+    if (oneProject) {
+      const [, id, projectId, archive] = oneProject as unknown as string[];
+      if (claims.org_id !== id)
+        return problem(
+          403,
+          'FORBIDDEN',
+          'Not with a token for another organization.',
+        );
+      const project = this.project(id!, projectId!);
+      if (!project) return problem(404, 'NOT_FOUND', 'No such project.');
+      if (request.method === 'GET' && !archive)
+        return { status: 200, body: this.projectResponse(id!, project) };
+      if (request.method === 'POST' && archive) {
+        const ifMatch = request.headers['if-match'];
+        if (ifMatch && ifMatch !== `"${project.version ?? 1}"`)
+          return problem(412, 'VERSION_MISMATCH', 'It has changed since.');
+        if (project.status !== 'archived') {
+          project.status = 'archived';
+          project.version = (project.version ?? 1) + 1;
+        }
+        return { status: 200, body: this.projectResponse(id!, project) };
+      }
     }
 
     if (request.method === 'POST' && url.pathname === '/v1/organizations') {
@@ -221,6 +266,26 @@ export class FakePolis {
       return { status: 201, body: this.response(organization) };
     }
     return problem(404, 'NOT_FOUND', 'No such route.');
+  }
+
+  private project(
+    organizationId: string,
+    projectId: string,
+  ): FakeProject | undefined {
+    return this.projects.get(organizationId)?.find((p) => p.id === projectId);
+  }
+
+  private projectResponse(organizationId: string, project: FakeProject) {
+    return {
+      description: '',
+      ...project,
+      organizationId,
+      departmentId: null,
+      createdBy: this.pistis.person.sub,
+      createdAt: '2026-12-30T10:00:00.000Z',
+      updatedAt: '2026-12-30T10:00:00.000Z',
+      version: project.version ?? 1,
+    };
   }
 
   private response(organization: FakeOrganization) {

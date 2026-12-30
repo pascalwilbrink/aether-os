@@ -8,7 +8,7 @@ Keramos is Aether-os's **command-line interface**: one `keramos` command for the
 
 Package: **`@aether-os/keramos`** (the executable `keramos`), in `keramos/`.
 
-Status: **roadmap steps 1 to 5 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization); **the local workspace** (`workspace init`: `keramos.yaml`, checked in Polis when signed in). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
+Status: **roadmap steps 1 to 6 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization); **the local workspace** (`workspace init`: `keramos.yaml`, checked in Polis when signed in); **projects** (`project list` / `show` / `use` / `create` / `archive`, with the organization's token). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
 
 - Statements without a marker are **decided**:
   - Keramos is a client, never a service.
@@ -49,7 +49,7 @@ The commands below are the target. The Roadmap says which come first, and the se
 | `account create` | Pistis | Open question 2: Pistis has no self-service sign-up yet. |
 | `organization create` / `list` / `show` / `use` | Polis | `list` shows the person's memberships. `use` takes a slug or an ID, found among them. `create` makes the person the owner (Polis). Built (Organizations, below). |
 | `workspace init` | (local) | Makes a local workspace (Local workspace, below). Built. |
-| `project create` / `list` / `show` / `use` / `archive` | Polis | A local workspace's remote side is a Polis project (decided, open question 1). Polis archives projects; it doesn't delete them. |
+| `project create` / `list` / `show` / `use` / `archive` | Polis | A local workspace's remote side is a Polis project (decided, open question 1). Polis archives projects; Keramos doesn't delete them. Built (Projects, below). |
 | `agent create` / `list` / `show` | Agora | Agents and their versions. `create` from flags or from a file in the local workspace. |
 | `agent publish` / `deprecate` / `archive` | Agora | In place of the brief's `agent deploy` (decided, open question 3). |
 | `agent run` | Hephaestus | **(Proposal)** creates a task with the agent in the current project, then follows its activity until it ends (`--detach` returns the task ID). Running a version is Hephaestus's job, always. |
@@ -106,6 +106,19 @@ Built (step 4, `src/commands/organization.ts`, `src/organizations.ts`, `src/clie
 - `organization use [organization]`: a slug or an ID, or with one membership that one (several: exit 2 naming one). It gets a token for it (refreshing the kept sign-in, or signing in in the browser, `--no-browser` printing the address; an ended sign-in signs in again), then writes its **ID** to the current profile, unsetting the profile's project when the organization changed. When `KERAMOS_ORGANIZATION` or `keramos.yaml` still decides, it says so. With `KERAMOS_API_KEY` it only accepts the key's organization.
 - `organization create <name>`: `POST /v1/organizations` with the person's token; the slug comes from the name (lowercase ASCII letters, digits and single hyphens, 63 at most) unless `--slug` gives one; Polis makes the person the owner and refuses a taken slug (exit 1). `--use` then uses it as `organization use` does.
 - **Tests:** `src/testing/fake-polis.ts` answers memberships (one per page, to follow cursors), an organization with a token for it and creation, from the fake Pistis's person and API keys, so a sign-in and Polis agree (`organization.spec.ts`). Tried once against a running Pistis and Polis: signing in, `create --use`, `list`, `show`, switching between two organizations, `whoami` with each organization's token.
+
+## Projects
+
+Built (step 6, `src/commands/project.ts`, `src/projects.ts`):
+
+- Every project command acts in the context's organization (exit 2 without one) with **that organization's token** (exit 3 naming `organization use` without a sign-in to it): Polis's project routes are under the organization.
+- **A project given by slug** is found in the organization's projects the person can read (`GET /v1/organizations/{id}/projects`, every cursor followed); **one given by ID** is read directly (`GET …/projects/{id}`, `project:read` in it). Polis has no lookup by slug for projects (Rules, IDs at the edges). Neither found is exit 4, naming the organization by its slug.
+- `project list`: the projects as a table (slug, name, status, ID, `*` on the current one), the archived ones only with `--archived` (their number said otherwise); `{ items, nextCursor: null }` in JSON.
+- `project show [project]`: a project, by default the context's (exit 2 naming `project use` without one).
+- `project use <project>`: writes the project's **ID** to the current profile, with its organization's ID when the profile named another (said); an archived project is said, and used. When `KERAMOS_PROJECT` or `keramos.yaml` still decides, it says so. Unlike `organization use`, it never picks a project by itself: the context rule's one exception stays `organization use`'s.
+- `project create <name>`: `POST …/projects` with the organization's token; the slug from the name as `organization create`'s (or `--slug`), `--description`; Polis gives the creator a role in it and refuses a taken slug (exit 1). `--use` then uses it.
+- `project archive <project>`: always named, never the current one by default; archived as read (`If-Match` with the version listed, so a change in between is Polis's `412`), and "archived already" when it was. Archiving the current project says so. Deleting an archived project stays in Atlas (`../docs/deletion.md`).
+- **Tests:** the fake Polis answers projects (listed one per page, one by ID, created, archived with `If-Match`) with the organization's token only (`project.spec.ts`).
 
 ## Configuration
 
@@ -180,6 +193,7 @@ keramos/src/
   auth/               # Pistis (openid-client), the token store, credentials (refresh, API key), the loopback, the browser
   clients/            # one client per service, behind an interface, generated from the contracts (Polis's built); problem details to errors
   organizations.ts    # the person's memberships, and a slug or ID found among them
+  projects.ts         # the organization's token, and a project found by slug or ID
 ```
 
 Every run gets its environment (`Deps`: output streams, environment variables, working directory, home), never the process's globals (and the token store, the browser and the sign-in's timeout), so tests run the whole program in a temporary directory (`src/testing/sandbox.ts`).
@@ -253,7 +267,7 @@ Foundation first, each step usable on its own:
    - the credential store, refresh and `KERAMOS_API_KEY`.
 4. **Organizations (built):** `organization list` / `show` / `use` / `create`, Polis's generated client and problem details, slugs resolved for every command and `account login`, tokens per organization.
 5. **Local workspace (built):** `workspace init`, Polis's project list in its client.
-6. **Projects:** `project create` / `list` / `show` / `use` / `archive`.
+6. **Projects (built):** `project create` / `list` / `show` / `use` / `archive`.
 7. **Clients:** generation from the contracts for the services the next steps need (Polis's came with step 4), and `services list` / `status`.
 8. **Agents and knowledge:**
    - `agent create` / `list` / `show` / `publish` / `deprecate` / `archive` / `run`;

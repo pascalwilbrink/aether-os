@@ -8,7 +8,7 @@
 
 Keramos is one `keramos` command for the people who use [Aether-os](../CLAUDE.md). Developers use it to build agents and integrations, organization owners and admins to manage their organization, and operators to see how the services are doing. It's a client, never a service: it calls the services' public APIs with the signed-in person's token, as Iris does, and every rule stays in the service that owns it.
 
-> **Status: the foundation, signing in, organizations and the local workspace are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`; `organization list`, `show`, `use`, `create`; `workspace init`); Pistis and Polis are called. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
+> **Status: the foundation, signing in, organizations, the local workspace and projects are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`; `organization list`, `show`, `use`, `create`; `workspace init`; `project list`, `show`, `use`, `create`, `archive`); Pistis and Polis are called. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
 
 ## Trying it
 

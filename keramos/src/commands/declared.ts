@@ -13,7 +13,6 @@ interface Declared {
   }[];
 }
 
-const PROJECTS = 'step 6, projects';
 const CLIENTS = 'step 7, clients and services';
 const AGENTS = 'step 8, agents and knowledge';
 
@@ -23,25 +22,6 @@ const AGENTS = 'step 8, agents and knowledge';
  * brings it. Building one moves it into a resource's own file.
  */
 export const DECLARED: readonly Declared[] = [
-  {
-    resource: 'project',
-    description: "Projects in Polis: a local workspace's remote side",
-    actions: [
-      {
-        name: 'list',
-        description: "The organization's projects you can read",
-        step: PROJECTS,
-      },
-      { name: 'show', description: 'One project', step: PROJECTS },
-      {
-        name: 'use',
-        description: 'Choose the project commands act in',
-        step: PROJECTS,
-      },
-      { name: 'create', description: 'Create a project', step: PROJECTS },
-      { name: 'archive', description: 'Archive a project', step: PROJECTS },
-    ],
-  },
   {
     resource: 'agent',
     description: 'Agents and their versions in Agora',

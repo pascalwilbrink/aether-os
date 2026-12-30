@@ -1,8 +1,11 @@
 import { answer } from '../problem.js';
 import { createClient } from './generated/client/index.js';
 import {
+  archiveProject,
   createOrganization,
+  createProject,
   getOrganization,
+  getProject,
   listMembershipsOfSubject,
   listProjects,
 } from './generated/sdk.gen.js';
@@ -34,6 +37,25 @@ export interface Polis {
   organization(token: string, organizationId: string): Promise<Organization>;
   /** The organization's projects the caller can read, every cursor followed. */
   projects(token: string, organizationId: string): Promise<Project[]>;
+  /** One project, with `project:read` in it. */
+  project(
+    token: string,
+    organizationId: string,
+    projectId: string,
+  ): Promise<Project>;
+  /** A new project; its creator gets a role in it (Polis decides which). */
+  createProject(
+    token: string,
+    organizationId: string,
+    request: { name: string; slug: string; description: string },
+  ): Promise<Project>;
+  /** Archives a project, as of the version read (`If-Match`). */
+  archiveProject(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    version: number,
+  ): Promise<Project>;
   /** A new organization, whose owner the caller becomes. */
   createOrganization(
     token: string,
@@ -94,6 +116,48 @@ export class HttpPolis implements Polis {
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
     return items;
+  }
+
+  project(
+    token: string,
+    organizationId: string,
+    projectId: string,
+  ): Promise<Project> {
+    return answer('Polis', this.url, () =>
+      getProject({
+        client: this.client(token),
+        path: { organizationId, projectId },
+      }),
+    );
+  }
+
+  createProject(
+    token: string,
+    organizationId: string,
+    request: { name: string; slug: string; description: string },
+  ): Promise<Project> {
+    return answer('Polis', this.url, () =>
+      createProject({
+        client: this.client(token),
+        path: { organizationId },
+        body: request,
+      }),
+    );
+  }
+
+  archiveProject(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    version: number,
+  ): Promise<Project> {
+    return answer('Polis', this.url, () =>
+      archiveProject({
+        client: this.client(token),
+        path: { organizationId, projectId },
+        headers: { 'If-Match': `"${version}"` },
+      }),
+    );
   }
 
   createOrganization(

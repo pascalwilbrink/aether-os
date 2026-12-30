@@ -56,23 +56,23 @@ describe('the program', () => {
 
   it('declares the commands not built yet, each failing with exit code 2 and its roadmap step', async () => {
     const sandbox = new Sandbox();
-    const list = await sandbox.run('project', 'list');
+    const list = await sandbox.run('services', 'list');
     expect(list).toMatchObject({ code: 2, stdout: '' });
     expect(list.stderr).toContain(
-      "`keramos project list` isn't implemented yet",
+      "`keramos services list` isn't implemented yet",
     );
-    expect(list.stderr).toContain('step 6');
+    expect(list.stderr).toContain('step 7');
     // As a problem document in JSON mode, stdout left empty.
     const json = await sandbox.run(
       '--output',
       'json',
-      'project',
-      'use',
-      'platform-team',
+      'agent',
+      'show',
+      'triage',
     );
     expect(json.stdout).toBe('');
     expect(JSON.parse(json.stderr)).toMatchObject({
-      title: expect.stringContaining('project use'),
+      title: expect.stringContaining('agent show'),
       exitCode: 2,
     });
   });
