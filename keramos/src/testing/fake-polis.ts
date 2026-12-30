@@ -10,16 +10,26 @@ interface FakeOrganization {
   status: 'active' | 'suspended' | 'deleting';
 }
 
+interface FakeProject {
+  id: string;
+  name: string;
+  slug: string;
+  status: 'active' | 'archived';
+}
+
 /**
  * A minimal Polis for Keramos's tests, answering as the contract says
  * (`../contracts/polis.openapi.yaml`): the caller's own memberships, an
- * organization with a token for it, and creating one (the caller its owner).
+ * organization with a token for it, creating one (the caller its owner) and
+ * an organization's projects.
  * Memberships are the fake Pistis's person's roles (and its API keys'
  * service accounts), so a sign-in and Polis agree. Tokens are read, not
  * verified: verifying is the services' job, tested there.
  */
 export class FakePolis {
   readonly organizations = new Map<string, FakeOrganization>();
+  /** Projects by organization ID. */
+  readonly projects = new Map<string, FakeProject[]>();
   readonly requests: string[] = [];
   /** Set to answer every request with this status (a problem document). */
   failWith: number | undefined;
@@ -39,6 +49,17 @@ export class FakePolis {
       ...organization,
     });
     if (roles.length) this.pistis.person.roles[organization.id] = roles;
+  }
+
+  /** A project in an organization, readable by the person. */
+  addProject(
+    organizationId: string,
+    project: Omit<FakeProject, 'status'> & Partial<Pick<FakeProject, 'status'>>,
+  ): void {
+    this.projects.set(organizationId, [
+      ...(this.projects.get(organizationId) ?? []),
+      { status: 'active', ...project },
+    ]);
   }
 
   async start(): Promise<this> {
@@ -150,6 +171,38 @@ export class FakePolis {
       if (!organization)
         return problem(404, 'NOT_FOUND', 'No such organization.');
       return { status: 200, body: this.response(organization) };
+    }
+
+    const projects = url.pathname.match(
+      /^\/v1\/organizations\/([^/]+)\/projects$/,
+    );
+    if (request.method === 'GET' && projects) {
+      const id = projects[1]!;
+      if (claims.org_id !== id)
+        return problem(
+          403,
+          'FORBIDDEN',
+          'Not with a token for another organization.',
+        );
+      // One per page, to follow the cursors.
+      const all = this.projects.get(id) ?? [];
+      const at = Number(url.searchParams.get('cursor') ?? 0);
+      return {
+        status: 200,
+        body: {
+          items: all.slice(at, at + 1).map((project) => ({
+            ...project,
+            organizationId: id,
+            description: null,
+            departmentId: null,
+            createdBy: this.pistis.person.sub,
+            createdAt: '2026-12-30T10:00:00.000Z',
+            updatedAt: '2026-12-30T10:00:00.000Z',
+            version: 1,
+          })),
+          nextCursor: at + 1 < all.length ? String(at + 1) : null,
+        },
+      };
     }
 
     if (request.method === 'POST' && url.pathname === '/v1/organizations') {

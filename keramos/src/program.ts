@@ -5,6 +5,7 @@ import { declaredCommands } from './commands/declared.js';
 import { organizationCommand } from './commands/organization.js';
 import { profileCommand } from './commands/profile.js';
 import { type Deps, earlyFormat } from './commands/run.js';
+import { workspaceCommand } from './commands/workspace.js';
 import type { GlobalFlags } from './context.js';
 import { KeramosError, UsageError } from './errors.js';
 import { writeError } from './output.js';
@@ -70,6 +71,7 @@ export function buildProgram(deps: Deps): Command {
   for (const command of [
     accountCommand(deps),
     organizationCommand(deps),
+    workspaceCommand(deps),
     configCommand(deps),
     profileCommand(deps),
     ...declaredCommands(),

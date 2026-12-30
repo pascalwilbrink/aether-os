@@ -24,18 +24,6 @@ const AGENTS = 'step 8, agents and knowledge';
  */
 export const DECLARED: readonly Declared[] = [
   {
-    resource: 'workspace',
-    description: 'A local workspace: keramos.yaml in a directory',
-    actions: [
-      {
-        name: 'init',
-        description: 'Make keramos.yaml in a directory',
-        local: true,
-        step: 'step 5, the local workspace',
-      },
-    ],
-  },
-  {
     resource: 'project',
     description: "Projects in Polis: a local workspace's remote side",
     actions: [

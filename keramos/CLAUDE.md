@@ -8,7 +8,7 @@ Keramos is Aether-os's **command-line interface**: one `keramos` command for the
 
 Package: **`@aether-os/keramos`** (the executable `keramos`), in `keramos/`.
 
-Status: **roadmap steps 1 to 4 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
+Status: **roadmap steps 1 to 5 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization); **the local workspace** (`workspace init`: `keramos.yaml`, checked in Polis when signed in). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
 
 - Statements without a marker are **decided**:
   - Keramos is a client, never a service.
@@ -48,7 +48,7 @@ The commands below are the target. The Roadmap says which come first, and the se
 | `account login` / `logout` / `whoami` / `status` | Pistis | Signing in (Authentication, below). `whoami` shows the user, the organization and its role from the token. `status` also shows whether the token is still valid and when it expires (exit code 3 when not signed in). Built. |
 | `account create` | Pistis | Open question 2: Pistis has no self-service sign-up yet. |
 | `organization create` / `list` / `show` / `use` | Polis | `list` shows the person's memberships. `use` takes a slug or an ID, found among them. `create` makes the person the owner (Polis). Built (Organizations, below). |
-| `workspace init` | (local) | Makes a local workspace (Local workspace, below). |
+| `workspace init` | (local) | Makes a local workspace (Local workspace, below). Built. |
 | `project create` / `list` / `show` / `use` / `archive` | Polis | A local workspace's remote side is a Polis project (decided, open question 1). Polis archives projects; it doesn't delete them. |
 | `agent create` / `list` / `show` | Agora | Agents and their versions. `create` from flags or from a file in the local workspace. |
 | `agent publish` / `deprecate` / `archive` | Agora | In place of the brief's `agent deploy` (decided, open question 3). |
@@ -123,15 +123,19 @@ Keramos has two kinds of configuration, which never mix:
 
 ```yaml
 # keramos.yaml: written by `keramos workspace init`, then edited.
-organization: acme        # slug (or ID) in Polis
-project: platform-team    # slug (or ID) in Polis; open question 1
+# The organization and project in Polis this workspace belongs to, by slug
+# or ID. Committed with the workspace: never a credential (keramos/CLAUDE.md).
+organization: acme
+project: platform-team
 ```
+
+Built (step 5, `src/commands/workspace.ts`): `init` writes the file above into the directory given (made if needed; here by default), with the organization and project in effect from `--organization` and `--project`, `KERAMOS_ORGANIZATION` and `KERAMOS_PROJECT`, or the profile, never from a `keramos.yaml` above it (a workspace inside another is said, and comes first there). What isn't given stays a commented line, with the `config set --local` that sets it; a project needs its organization (exit 2).
 
 Rules:
 
 - `init` writes `keramos.yaml` and **only the directories a command reads**. At first that's just `keramos.yaml`. `agents/` appears with the first command that reads agent files (`agent create --file`, later a `sync`), `knowledge/` with `knowledge sync`. The brief's `workflows/` and `config/` have no command that would read them, so they aren't made (open question 5).
 - `init` refuses a directory that already has a `keramos.yaml`, as `faber init` refuses an existing descriptor.
-- `init` checks the organization and project exist when signed in, and writes them unchecked (saying so) when not.
+- `init` checks the organization and project exist when signed in, and writes them unchecked (saying so) when not. Built: the organization among the person's memberships, the project in the organization's projects it can read (`GET /v1/organizations/{id}/projects`, with that organization's token; signed in only to the platform, the project is written unchecked and `organization use` named), each written as its slug; one Polis doesn't know is exit 4 and nothing is written. An archived project is said, and written.
 - **(Proposal)** Agent files are YAML in the shape of Agora's create request (`../contracts/agora.openapi.yaml`), validated with the Zod schemas generated from it. Keramos doesn't invent a format of its own.
 
 ## Output and exit codes
@@ -248,7 +252,7 @@ Foundation first, each step usable on its own:
    - `account login` / `logout` / `whoami` / `status`;
    - the credential store, refresh and `KERAMOS_API_KEY`.
 4. **Organizations (built):** `organization list` / `show` / `use` / `create`, Polis's generated client and problem details, slugs resolved for every command and `account login`, tokens per organization.
-5. **Local workspace:** `workspace init`.
+5. **Local workspace (built):** `workspace init`, Polis's project list in its client.
 6. **Projects:** `project create` / `list` / `show` / `use` / `archive`.
 7. **Clients:** generation from the contracts for the services the next steps need (Polis's came with step 4), and `services list` / `status`.
 8. **Agents and knowledge:**

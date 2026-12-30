@@ -4,9 +4,11 @@ import {
   createOrganization,
   getOrganization,
   listMembershipsOfSubject,
+  listProjects,
 } from './generated/sdk.gen.js';
 import type {
   OrganizationResponse,
+  ProjectResponse,
   SubjectMembershipResponse,
   SubjectType,
 } from './generated/types.gen.js';
@@ -19,6 +21,7 @@ import type {
  */
 export type Organization = OrganizationResponse;
 export type Membership = SubjectMembershipResponse;
+export type Project = ProjectResponse;
 
 export interface Polis {
   /** Every organization membership of a principal (Polis lists the caller's own). */
@@ -29,6 +32,8 @@ export interface Polis {
   ): Promise<Membership[]>;
   /** An organization, with a token for it. */
   organization(token: string, organizationId: string): Promise<Organization>;
+  /** The organization's projects the caller can read, every cursor followed. */
+  projects(token: string, organizationId: string): Promise<Project[]>;
   /** A new organization, whose owner the caller becomes. */
   createOrganization(
     token: string,
@@ -71,6 +76,24 @@ export class HttpPolis implements Polis {
         path: { organizationId },
       }),
     );
+  }
+
+  async projects(token: string, organizationId: string): Promise<Project[]> {
+    const client = this.client(token);
+    const items: Project[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await answer('Polis', this.url, () =>
+        listProjects({
+          client,
+          path: { organizationId },
+          query: { limit: 100, cursor },
+        }),
+      );
+      items.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return items;
   }
 
   createOrganization(
