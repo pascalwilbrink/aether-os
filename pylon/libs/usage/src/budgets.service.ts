@@ -30,7 +30,13 @@ export interface ExhaustedBudget {
 }
 
 /** Checked narrowest first: the budget that ran out is the one named. */
-const SCOPES: BudgetScope[] = ['task_tree', 'agent', 'project', 'organization'];
+const SCOPES: BudgetScope[] = [
+  'task_tree',
+  'api_key',
+  'agent',
+  'project',
+  'organization',
+];
 
 const scopeIdOf = (context: BudgetContext, scope: BudgetScope) =>
   ({
@@ -38,6 +44,7 @@ const scopeIdOf = (context: BudgetContext, scope: BudgetScope) =>
     project: context.projectId,
     agent: context.agentId,
     task_tree: context.taskTreeId,
+    api_key: context.apiKeyId ?? null,
   })[scope];
 
 /** Whose calls a scope's budget counts. */
@@ -47,6 +54,7 @@ const callsOf = (scope: BudgetScope, scopeId: string): SpendScope =>
     project: { projectId: scopeId },
     agent: { agentId: scopeId },
     task_tree: { taskTreeId: scopeId },
+    api_key: { apiKeyId: scopeId },
   })[scope];
 
 /**

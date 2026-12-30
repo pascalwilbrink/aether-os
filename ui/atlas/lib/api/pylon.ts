@@ -150,3 +150,35 @@ export const getAgentBudget = (
     `${organizationPath(organizationId)}/agents/${agentId}/budget`,
     token,
   );
+
+/**
+ * An API key's budget this month (docs/agent-calls.md): what the agents
+ * called with it spent, by Pistis's key ID (`org:read`).
+ */
+export const getApiKeyBudget = (
+  token: string,
+  organizationId: string,
+  apiKeyId: string,
+) =>
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/api-keys/${apiKeyId}/budget`,
+    token,
+  );
+
+/** Sets an API key's monthly limit, or removes it with null (`org:manage`). */
+export const setApiKeyBudget = (
+  token: string,
+  organizationId: string,
+  apiKeyId: string,
+  limitUsd: string | null,
+) =>
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/api-keys/${apiKeyId}/budget`,
+    token,
+    {
+      method: "PUT",
+      body: { limitUsd },
+    },
+  );

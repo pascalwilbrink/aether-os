@@ -88,14 +88,14 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
   - **Metering** (`ModelCallsService`, `model_calls`): one row per call.
     - Attribution: organization, project, task, task tree, agent, agent version, execution, `caller` (the token's `sub`), `purpose`.
     - What it used: `kind`, provider and model, `keySource`, tokens (input with cache reads and writes included), `costUsd` and `priceId`, `finishReason`.
-    - `spent` sums a budget's calls; `usage` serves `GET /v1/organizations/{id}/usage`, with filters (`executionId` and `taskTreeId` repeated, up to 100: Hephaestus's executions, Kriterion's evaluations) and `groupBy`, for `org:read` or `platform:read`.
-  - **Budgets** (`BudgetsService`, `budgets`): one row per scope (`organization`, `project`, `agent`, `task_tree`).
+    - `spent` sums a budget's calls; `usage` serves `GET /v1/organizations/{id}/usage`, with filters (`executionId`, `taskTreeId` and `apiKeyId` repeated, up to 100: Hephaestus's executions, Kriterion's evaluations, Atlas's keys) and `groupBy`, for `org:read` or `platform:read`.
+  - **Budgets** (`BudgetsService`, `budgets`): one row per scope (`organization`, `project`, `agent`, `task_tree`, `api_key`: the key a service account's token came from, `api_key_id`, `../docs/agent-calls.md`; migration `ApiKeyBudgets`).
     - Spending is summed from `model_calls`: per month in UTC, or over a task tree's life.
     - `set` asks Polis first, and publishes `budget.changed` when the limit changes.
     - `exhausted(context)` names the narrowest budget that ran out, among those the context names (a context without a tree or agent skips those).
     - `afterCall` publishes `budget.threshold-reached` at 80% and `budget.exhausted`, each once per window (`thresholdWindow`, `exhaustedWindow`).
   - **Budget routes** (`BudgetsController`):
-    - `…/budget` on organizations (`org:read` / `org:manage`), projects (`project:read` / `project:manage`) and agents (`agent:read` / `org:manage`; the agent must be in the copy).
+    - `…/budget` on organizations (`org:read` / `org:manage`), API keys (`…/api-keys/{apiKeyId}/budget`, `org:read` / `org:manage`; Pylon doesn't know keys, so it's set by ID), projects (`project:read` / `project:manage`) and agents (`agent:read` / `org:manage`; the agent must be in the copy).
     - `…/projects/{projectId}/task-trees/{taskTreeId}/budget`: `task:read` or `platform:read` to read, `task:create` to set. Hephaestus checks the tree and passes the caller's token on.
     - `POST …/budget-checks` (`platform:read`): Hephaestus, before an execution starts or resumes.
 - **`gateway`:**

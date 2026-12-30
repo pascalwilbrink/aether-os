@@ -1361,9 +1361,41 @@ export interface paths {
          *     account (read-only, like a person's; its model calls rest on
          *     `agent:invoke`), metered and budgeted in the project like any
          *     session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
-         *     a new `threadId` starts afresh. Councils aren't called this way yet.
+         *     a new `threadId` starts afresh. A council is called the same way at
+         *     `…/councils/{councilId}/agui`.
          */
         post: operations["invokeAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/councils/{councilId}/agui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                councilId: components["parameters"]["CouncilId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Calling a council from an organization's own systems over AG-UI
+         *     (`../docs/agent-calls.md`), as `…/agents/{agentId}/agui` calls an
+         *     agent: `threadId` is the session, opened on first use with the
+         *     council's published version, its facilitator's and its members'
+         *     pinned (`../docs/councils.md`), and continued only by the caller
+         *     who opened it with the same council (anything else is a 404). The
+         *     facilitator answers; members speak through it, each with its own
+         *     session token. A token whose API key names agents (`agent_ids`)
+         *     calls no council (404): its members are other agents.
+         */
+        post: operations["invokeCouncil"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3535,6 +3567,7 @@ export interface components {
         VersionId: string;
         WorkspaceId: string;
         ProjectId: string;
+        CouncilId: string;
         TaskId: string;
         TemplateId: string;
         ArtifactId: string;
@@ -5865,6 +5898,41 @@ export interface operations {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
                 agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAgentInput"];
+            };
+        };
+        responses: {
+            /** @description The run's AG-UI events, as server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    invokeCouncil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                councilId: components["parameters"]["CouncilId"];
             };
             cookie?: never;
         };

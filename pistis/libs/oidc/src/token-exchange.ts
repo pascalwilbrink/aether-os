@@ -70,6 +70,7 @@ interface ServiceAccountSubject {
   org_id: string;
   project_id?: string;
   agent_ids?: string[];
+  api_key_id?: string;
 }
 
 /**
@@ -194,6 +195,7 @@ export class TokenExchange {
       // A key may limit its tokens to a project and to agents
       // (docs/agent-calls.md).
       return this.issue(identity, ttl, {
+        apiKeyId: identity.apiKeyId,
         ...(identity.projectId ? { projectId: identity.projectId } : {}),
         ...(identity.agentIds ? { agentIds: identity.agentIds } : {}),
       });
@@ -502,6 +504,8 @@ export class TokenExchange {
         project_id: projectId,
         session_id: sessionId,
         ...(subject.agent_ids ? { agent_ids: subject.agent_ids } : {}),
+        // The key's budget counts its sessions' calls (Pylon).
+        ...(subject.api_key_id ? { api_key_id: subject.api_key_id } : {}),
         ...Object.fromEntries(
           Object.entries(optional).filter(([, value]) => value !== undefined),
         ),
@@ -558,6 +562,9 @@ export class TokenExchange {
           ? { project_id: claims.data.project_id }
           : {}),
         ...(claims.data.agent_ids ? { agent_ids: claims.data.agent_ids } : {}),
+        ...(claims.data.api_key_id
+          ? { api_key_id: claims.data.api_key_id }
+          : {}),
       };
     }
     if (
@@ -592,6 +599,8 @@ export class TokenExchange {
       projectId?: string;
       /** An API key's agents (`agent_ids`, docs/agent-calls.md). */
       agentIds?: string[];
+      /** The API key itself (`api_key_id`), for its budget in Pylon. */
+      apiKeyId?: string;
       taskId?: string;
       actor?: string;
       /**
@@ -648,6 +657,7 @@ export class TokenExchange {
             }
           : {}),
         ...(task.agentIds ? { agent_ids: task.agentIds } : {}),
+        ...(task.apiKeyId ? { api_key_id: task.apiKeyId } : {}),
         ...(task.actor
           ? { act: { sub: task.actor, sub_type: 'service' } }
           : {}),

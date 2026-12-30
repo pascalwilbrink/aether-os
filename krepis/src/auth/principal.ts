@@ -37,6 +37,11 @@ export interface Principal {
    * route's `:agentId` outside them is a 404 (`AuthGuard`).
    */
   readonly agentIds?: readonly string[] | null;
+  /**
+   * The API key a service account's token came from (`api_key_id`), and the
+   * sessions exchanged from it: Pylon's per-key budget (docs/agent-calls.md).
+   */
+  readonly apiKeyId?: string | null;
   /** Who acts on the principal's behalf (token exchange). */
   readonly actor: { readonly sub: string } | null;
   /** The token's scopes (`scope`). */
@@ -80,6 +85,7 @@ export const zAccessTokenClaims = z
     agent_version_id: zUuid.optional(),
     session_id: zUuid.optional(),
     agent_ids: z.array(zUuid).optional(),
+    api_key_id: zUuid.optional(),
     act: z.object({ sub: z.string() }).loose().optional(),
     scope: z.string().optional(),
     iat: z.number().optional(),
@@ -118,6 +124,7 @@ export function principalFromClaims(
     agentVersionId: claims.agent_version_id ?? null,
     sessionId: claims.session_id ?? null,
     agentIds: claims.agent_ids ?? null,
+    apiKeyId: claims.api_key_id ?? null,
     actor: claims.act ? { sub: claims.act.sub } : null,
     scopes: claims.scope?.split(' ').filter(Boolean) ?? [],
     ...(claims.iat === undefined ? {} : { issuedAt: claims.iat }),

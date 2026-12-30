@@ -308,6 +308,55 @@ describe('Model calls (e2e)', () => {
       .expect(403);
   });
 
+  it("counts an API key's calls against its budget (docs/agent-calls.md)", async () => {
+    const KEY = '0193a1b2-c3d4-7e5f-8a9b-00000000ee01';
+    const path = '/v1/providers/anthropic/v1/messages';
+    const body = { model: 'claude-sonnet-5-5', messages: [] };
+    const caller = await tokens.sign({
+      sub: '0193a1b2-c3d4-7e5f-8a9b-00000000aaaa',
+      sub_type: 'service_account',
+      org_id: orgId,
+      org_roles: ['member'],
+      project_roles: { [projectId]: 'editor' },
+      project_id: projectId,
+      session_id: SESSION_ID,
+      api_key_id: KEY,
+      act: { sub: 'hephaestus', sub_type: 'service' },
+      scope: 'api',
+    });
+    const budget = `/v1/organizations/${orgId}/api-keys/${KEY}/budget`;
+    await owner.put(budget).send({ limitUsd: '0.0001' }).expect(200);
+
+    await http().post(path).set('x-api-key', caller).send(body).expect(200);
+    await vi.waitFor(async () =>
+      expect(await usage(`?apiKeyId=${KEY}&groupBy=api_key`)).toEqual([
+        expect.objectContaining({ group: KEY, modelCalls: 1 }),
+      ]),
+    );
+    // 0.000096 of 0.0001: the next one goes past it.
+    await http().post(path).set('x-api-key', caller).send(body).expect(200);
+    await vi.waitFor(async () =>
+      expect((await owner.get(budget).expect(200)).body).toMatchObject({
+        scope: 'api_key',
+        scopeId: KEY,
+        spentUsd: '0.000192',
+      }),
+    );
+    const refused = await http()
+      .post(path)
+      .set('x-api-key', caller)
+      .send(body)
+      .expect(402);
+    expect(refused.body).toMatchObject({
+      code: 'BUDGET_EXHAUSTED',
+      budget: { scope: 'api_key', scopeId: KEY },
+    });
+    // Reading needs org:read, setting org:manage.
+    const member = await asMember(app, orgId, ['member']);
+    await member.get(budget).expect(200);
+    await member.put(budget).send({ limitUsd: null }).expect(403);
+  });
+
   it("refuses what it won't pass on, and models it won't call", async () => {
     const task = await asTask(app, orgId, projectId);
     await task.post('/v1/providers/anthropic/v1/models').send({}).expect(400);

@@ -32,6 +32,8 @@ export interface ServiceAccountIdentity {
 
 /** A service account through one of its keys, with what the key limits (docs/agent-calls.md). */
 export interface ApiKeyIdentity extends ServiceAccountIdentity {
+  /** The key, issued as `api_key_id`: its budget in Pylon (docs/agent-calls.md). */
+  apiKeyId: string;
   projectId: string | null;
   agentIds: string[] | null;
 }
@@ -187,6 +189,7 @@ export class ServiceAccountsService {
     return {
       serviceAccountId: entity.serviceAccountId,
       organizationId: entity.serviceAccount.organizationId,
+      apiKeyId: entity.id,
       projectId: entity.projectId,
       agentIds: entity.agentIds,
     };

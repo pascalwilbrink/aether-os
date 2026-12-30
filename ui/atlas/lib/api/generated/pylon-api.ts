@@ -250,7 +250,7 @@ export interface paths {
         };
         /**
          * @description What model calls cost and used, in total or per group, filtered by
-         *     project, agent, task tree, task, session, executions and time. Calls a provider
+         *     project, agent, task tree, task, session, API key, executions and time. Calls a provider
          *     didn't report tokens for count as 0 tokens; unpriced calls as no cost.
          */
         get: operations["getUsage"];
@@ -440,6 +440,36 @@ export interface paths {
          *     Tasks it paused resume once it has room (`budget.changed`).
          */
         put: operations["setAgentBudget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                apiKeyId: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description An API key's monthly budget for model calls (Pistis's key, by its ID:
+         *     the calls of the agents called with tokens from it,
+         *     `../docs/agent-calls.md`), and what this month's calls cost so far.
+         *     Pylon doesn't know keys: a budget for an ID no key of the
+         *     organization has never limits a call.
+         */
+        get: operations["getApiKeyBudget"];
+        /**
+         * @description Sets (or, with `limitUsd: null`, removes) the key's monthly limit. A
+         *     call past it is `402 BUDGET_EXHAUSTED` with `budget.scope: api_key`.
+         */
+        put: operations["setApiKeyBudget"];
         post?: never;
         delete?: never;
         options?: never;
@@ -689,11 +719,13 @@ export interface components {
         };
         /**
          * @description What a budget limits (docs/models.md, Budgets): an organization's,
-         *     a project's or an agent's model calls per calendar month (UTC), or a
-         *     task tree's over its whole life.
+         *     a project's, an agent's or an API key's model calls per calendar
+         *     month (UTC), or a task tree's over its whole life. An API key's
+         *     counts the calls made with tokens from it (`api_key_id`: agents
+         *     called with it, `../docs/agent-calls.md`).
          * @enum {string}
          */
-        BudgetScope: "organization" | "project" | "agent" | "task_tree";
+        BudgetScope: "organization" | "project" | "agent" | "task_tree" | "api_key";
         SetBudgetRequest: {
             /** @description The limit; null for none. */
             limitUsd: components["schemas"]["Usd"] | null;
@@ -702,7 +734,7 @@ export interface components {
             scope: components["schemas"]["BudgetScope"];
             /**
              * Format: uuid
-             * @description The organization, project, agent or top-level task.
+             * @description The organization, project, agent, top-level task or API key.
              */
             scopeId: string;
             limitUsd: components["schemas"]["Usd"] | null;
@@ -829,7 +861,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        UsageGroup: "project" | "agent" | "task_tree" | "task" | "execution" | "session" | "model";
+        UsageGroup: "project" | "agent" | "task_tree" | "task" | "execution" | "session" | "api_key" | "model";
         UsageTotals: {
             modelCalls: number;
             /** @description Every input token, cache reads and writes included. */
@@ -841,7 +873,7 @@ export interface components {
             costUsd: components["schemas"]["Usd"] | null;
         };
         UsageItem: components["schemas"]["UsageTotals"] & {
-            /** @description The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`. */
+            /** @description The group's key: a project, agent, task tree, task, execution, session or API key ID, or `provider/model`; null without `groupBy`. */
             group: string | null;
         };
         UsageResponse: {
@@ -999,6 +1031,7 @@ export interface components {
         OrganizationId: string;
         ProjectId: string;
         AgentId: string;
+        ApiKeyId: string;
         /** @description The tree's top-level task. */
         TaskTreeId: string;
         Provider: components["schemas"]["ModelProvider"];
@@ -1385,6 +1418,8 @@ export interface operations {
                 taskId?: string[];
                 /** @description A session's calls (Hephaestus's sessions, `../docs/interaction.md`). */
                 sessionId?: string;
+                /** @description Up to 100, repeated; the calls made with tokens from these API keys (Pistis's, `../docs/agent-calls.md`). */
+                apiKeyId?: string[];
                 /** @description Up to 100, repeated (`?executionId=…&executionId=…`). */
                 executionId?: string[];
                 from?: string;
@@ -1899,6 +1934,77 @@ export interface operations {
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getApiKeyBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                apiKeyId: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setApiKeyBudget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                apiKeyId: components["parameters"]["ApiKeyId"];
             };
             cookie?: never;
         };

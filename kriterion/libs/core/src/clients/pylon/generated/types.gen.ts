@@ -186,11 +186,14 @@ export type ModelPage = PageMeta & {
 
 /**
  * What a budget limits (docs/models.md, Budgets): an organization's,
- * a project's or an agent's model calls per calendar month (UTC), or a
- * task tree's over its whole life.
+ * a project's, an agent's or an API key's model calls per calendar
+ * month (UTC), or a task tree's over its whole life. An API key's
+ * counts the calls made with tokens from it (`api_key_id`: agents
+ * called with it, `../docs/agent-calls.md`).
  *
  */
-export type BudgetScope = 'organization' | 'project' | 'agent' | 'task_tree';
+export type BudgetScope =
+  'organization' | 'project' | 'agent' | 'task_tree' | 'api_key';
 
 export type SetBudgetRequest = {
   /**
@@ -202,7 +205,7 @@ export type SetBudgetRequest = {
 export type BudgetResponse = {
   scope: BudgetScope;
   /**
-   * The organization, project, agent or top-level task.
+   * The organization, project, agent, top-level task or API key.
    */
   scopeId: string;
   limitUsd: Usd | null;
@@ -350,6 +353,7 @@ export type UsageGroup =
   | 'task'
   | 'execution'
   | 'session'
+  | 'api_key'
   | 'model';
 
 export type UsageTotals = {
@@ -369,7 +373,7 @@ export type UsageTotals = {
 
 export type UsageItem = UsageTotals & {
   /**
-   * The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`.
+   * The group's key: a project, agent, task tree, task, execution, session or API key ID, or `provider/model`; null without `groupBy`.
    */
   group: string | null;
 };
@@ -450,6 +454,8 @@ export type OrganizationId = string;
 export type ProjectId = string;
 
 export type AgentId = string;
+
+export type ApiKeyId = string;
 
 /**
  * The tree's top-level task.
@@ -1301,6 +1307,10 @@ export type GetUsageData = {
      * A session's calls (Hephaestus's sessions, `../docs/interaction.md`).
      */
     sessionId?: string;
+    /**
+     * Up to 100, repeated; the calls made with tokens from these API keys (Pistis's, `../docs/agent-calls.md`).
+     */
+    apiKeyId?: Array<string>;
     /**
      * Up to 100, repeated (`?executionId=…&executionId=…`).
      */
@@ -2250,6 +2260,135 @@ export type SetAgentBudgetResponses = {
 
 export type SetAgentBudgetResponse =
   SetAgentBudgetResponses[keyof SetAgentBudgetResponses];
+
+export type GetApiKeyBudgetData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    apiKeyId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget';
+};
+
+export type GetApiKeyBudgetErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetApiKeyBudgetError =
+  GetApiKeyBudgetErrors[keyof GetApiKeyBudgetErrors];
+
+export type GetApiKeyBudgetResponses = {
+  /**
+   * OK
+   */
+  200: BudgetResponse;
+};
+
+export type GetApiKeyBudgetResponse =
+  GetApiKeyBudgetResponses[keyof GetApiKeyBudgetResponses];
+
+export type SetApiKeyBudgetData = {
+  body: SetBudgetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    apiKeyId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget';
+};
+
+export type SetApiKeyBudgetErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type SetApiKeyBudgetError =
+  SetApiKeyBudgetErrors[keyof SetApiKeyBudgetErrors];
+
+export type SetApiKeyBudgetResponses = {
+  /**
+   * OK
+   */
+  200: BudgetResponse;
+};
+
+export type SetApiKeyBudgetResponse =
+  SetApiKeyBudgetResponses[keyof SetApiKeyBudgetResponses];
 
 export type ListAgentModelKeysData = {
   body?: never;

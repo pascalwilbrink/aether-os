@@ -113,6 +113,10 @@ import type {
   InvokeAgentErrors,
   InvokeAgentResponse,
   InvokeAgentResponses,
+  InvokeCouncilData,
+  InvokeCouncilErrors,
+  InvokeCouncilResponse,
+  InvokeCouncilResponses,
   ListCouncilPlansData,
   ListCouncilPlansErrors,
   ListCouncilPlansResponses,
@@ -1786,7 +1790,8 @@ export const runSession = <ThrowOnError extends boolean = false>(
  * account (read-only, like a person's; its model calls rest on
  * `agent:invoke`), metered and budgeted in the project like any
  * session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
- * a new `threadId` starts afresh. Councils aren't called this way yet.
+ * a new `threadId` starts afresh. A council is called the same way at
+ * `…/councils/{councilId}/agui`.
  *
  */
 export const invokeAgent = <ThrowOnError extends boolean = false>(
@@ -1799,6 +1804,35 @@ export const invokeAgent = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Calling a council from an organization's own systems over AG-UI
+ * (`../docs/agent-calls.md`), as `…/agents/{agentId}/agui` calls an
+ * agent: `threadId` is the session, opened on first use with the
+ * council's published version, its facilitator's and its members'
+ * pinned (`../docs/councils.md`), and continued only by the caller
+ * who opened it with the same council (anything else is a 404). The
+ * facilitator answers; members speak through it, each with its own
+ * session token. A token whose API key names agents (`agent_ids`)
+ * calls no council (404): its members are other agents.
+ *
+ */
+export const invokeCouncil = <ThrowOnError extends boolean = false>(
+  options: Options<InvokeCouncilData, ThrowOnError, InvokeCouncilResponse>,
+): Promise<ServerSentEventsResult<InvokeCouncilResponses>> =>
+  (options.client ?? client).sse.post<
+    InvokeCouncilResponses,
+    InvokeCouncilErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/councils/{councilId}/agui',
     ...options,
     headers: {
       'Content-Type': 'application/json',

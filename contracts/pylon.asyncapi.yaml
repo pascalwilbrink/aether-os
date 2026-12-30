@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pylon events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Events Pylon publishes to the `pylon.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -85,7 +85,7 @@ components:
   schemas:
     Uuid: { type: string, format: uuid }
     BudgetScope:
-      enum: [organization, project, agent, task_tree]
+      enum: [organization, project, agent, task_tree, api_key]
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.

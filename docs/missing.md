@@ -62,7 +62,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Task plans: an entry's `inputs` from earlier entries' artifacts, and `satisfies` (`tasks.md`, Task plans). Groups (`parentKey`), milestones, templates and input files on entries, and a failed subtask's partial artifacts passed to the planning agent, are built (2026-12-30). Agents submitting a `task_plan` that becomes subtasks is built (2026-12-11), and a failed subtask going back to the planning agent to revise the plan or give up (2026-12-17).
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
 - ~~A tool call's start in the activity log, streaming instead of polling, retention~~ (built 2026-12-30, `tasks.md` Activity).
-- ~~Calling agents from an organization's own systems with an API key~~ (built 2026-12-30, `agent-calls.md`). Councils through the same endpoint, a budget per key, and the e2e flow's step to come.
+- ~~Calling agents from an organization's own systems with an API key~~ (built 2026-12-30, `agent-calls.md`). Councils through their own endpoint, a budget per key and the e2e flow's step built too.
 - ~~A migration dropping the model tables Pylon took over~~: done (2026-12-04, `DropModelTables`).
 - ~~Councils: asking for another round or stopping the discussion from Iris, members answering in parallel (`councils.md`).~~ Built (2026-12-30).
 
