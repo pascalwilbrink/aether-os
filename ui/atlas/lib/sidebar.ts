@@ -10,13 +10,11 @@ export type SidebarIconName =
   | "inbox"
   | "key"
   | "briefcase"
-  | "window"
   | "agent"
   | "council"
   | "puzzle"
   | "flask"
   | "target"
-  | "rocket"
   | "book"
   | "tag"
   | "layers"
@@ -57,7 +55,6 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Projects", icon: "briefcase", path: "/projects" },
       // Archeion's starter kits and templates; new projects from a kit.
       { label: "Templates & kits", icon: "layers", path: "/catalog" },
-      { label: "Applications", icon: "window" },
     ],
   },
   {
@@ -69,7 +66,6 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Evaluations", icon: "flask", path: "/evaluations" },
       // Kriterion's outcomes: whether each agent's versions are getting better.
       { label: "Agent quality", icon: "target", path: "/agent-quality" },
-      { label: "Deployments", icon: "rocket" },
     ],
   },
   {

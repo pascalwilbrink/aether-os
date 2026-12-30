@@ -83,7 +83,6 @@ export type DepartmentTab =
   | "people"
   | "agents"
   | "projects"
-  | "applications"
   | "knowledge";
 
 export const DEPARTMENT_TABS: {
@@ -96,7 +95,6 @@ export const DEPARTMENT_TABS: {
   { key: "people", label: "People" },
   { key: "agents", label: "Agents" },
   { key: "projects", label: "Projects" },
-  { key: "applications", label: "Applications", soon: true },
   { key: "knowledge", label: "Knowledge" },
 ];
 
