@@ -34,6 +34,10 @@ import { NotificationsService } from './notifications.service.js';
 import { PreferencesController } from './preferences.controller.js';
 import { PreferencesMapper } from './preferences.mapper.js';
 import { PreferencesService } from './preferences.service.js';
+import { PushSubscriptionSweep } from './push-subscription-sweep.js';
+import { PushSubscriptionEntity } from './push-subscription.entity.js';
+import { PushSubscriptionsController } from './push-subscriptions.controller.js';
+import { PushSubscriptionsService } from './push-subscriptions.service.js';
 
 /** Notifications: from events to the inbox and email, as each user prefers. */
 @Module({
@@ -43,11 +47,16 @@ import { PreferencesService } from './preferences.service.js';
       EmailDeliveryEntity,
       InvitationEmailEntity,
       NotificationPreferenceEntity,
+      PushSubscriptionEntity,
     ]),
     DirectoryModule,
     MembershipsModule,
   ],
-  controllers: [NotificationsController, PreferencesController],
+  controllers: [
+    NotificationsController,
+    PreferencesController,
+    PushSubscriptionsController,
+  ],
   providers: [
     NotificationsService,
     AccountErasure,
@@ -59,6 +68,8 @@ import { PreferencesService } from './preferences.service.js';
     InvitationEmailsService,
     PreferencesService,
     PreferencesMapper,
+    PushSubscriptionsService,
+    PushSubscriptionSweep,
     {
       provide: NOTIFICATIONS_OPTIONS,
       inject: [ConfigService],
@@ -69,6 +80,13 @@ import { PreferencesService } from './preferences.service.js';
         pollIntervalMs: config.get('EMAIL_POLL_INTERVAL_MS', { infer: true }),
         maxAttempts: config.get('EMAIL_MAX_ATTEMPTS', { infer: true }),
         backoffMs: config.get('EMAIL_RETRY_BACKOFF_MS', { infer: true }),
+        pushSubscriptionMaxIdleDays: config.get(
+          'PUSH_SUBSCRIPTION_MAX_IDLE_DAYS',
+          { infer: true },
+        ),
+        pushSweepIntervalMs: config.get('PUSH_SWEEP_INTERVAL_MS', {
+          infer: true,
+        }),
       }),
     },
     {
@@ -93,7 +111,7 @@ import { PreferencesService } from './preferences.service.js';
       },
     },
   ],
-  exports: [NotificationsService, EmailDispatcher],
+  exports: [NotificationsService, EmailDispatcher, PushSubscriptionSweep],
 })
 export class NotificationsModule {
   constructor(sender: EmailSender, @Optional() health?: HealthRegistry) {

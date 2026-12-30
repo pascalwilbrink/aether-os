@@ -55,6 +55,10 @@ export const zEnv = z
     EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     /** The wait after a failed try, doubled each time. */
     EMAIL_RETRY_BACKOFF_MS: z.coerce.number().int().min(0).default(30_000),
+    /** Push subscriptions not seen for this long are removed (../docs/push.md). */
+    PUSH_SUBSCRIPTION_MAX_IDLE_DAYS: z.coerce.number().int().min(1).default(90),
+    /** How often the push subscriptions' sweep runs; 0 turns it off. */
+    PUSH_SWEEP_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
   })
   .refine((env) => env.EMAIL_DRIVER !== 'smtp' || env.SMTP_URL, {
     message: 'SMTP_URL is required with EMAIL_DRIVER=smtp',

@@ -1,5 +1,6 @@
 import {
   createZodDto,
+  zGetNotificationPath,
   zListNotificationsPath,
   zListNotificationsQuery,
   zNotificationPage,
@@ -11,6 +12,8 @@ import {
 
 /** `:organizationId`. */
 export class NotificationsParams extends createZodDto(zListNotificationsPath) {}
+/** `:organizationId` and `:notificationId`, for reading one. */
+export class GetNotificationParams extends createZodDto(zGetNotificationPath) {}
 /** `:organizationId` and `:notificationId`. */
 export class NotificationParams extends createZodDto(zReadNotificationPath) {}
 export class ListNotificationsQuery extends createZodDto(

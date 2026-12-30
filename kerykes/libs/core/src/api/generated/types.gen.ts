@@ -99,6 +99,42 @@ export type NotificationResponse = {
   createdAt: string;
 };
 
+/**
+ * Where the token is from (`ios` later).
+ */
+export type PushPlatform = 'android';
+
+export type SetPushSubscriptionRequest = {
+  platform: PushPlatform;
+  /**
+   * The FCM registration token. Never returned, never on an event.
+   */
+  token: string;
+  /**
+   * The app's version name.
+   */
+  appVersion: string;
+};
+
+/**
+ * An installation, without its token.
+ */
+export type PushSubscriptionResponse = {
+  installationId: string;
+  platform: PushPlatform;
+  appVersion: string;
+  createdAt: string;
+  /**
+   * When Kerykes last heard from it; subscriptions unseen for 90 days are removed.
+   */
+  lastSeenAt: string;
+};
+
+export type PushSubscriptionPage = {
+  items: Array<PushSubscriptionResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
 export type NotificationPage = {
   items: Array<NotificationResponse>;
   nextCursor: CommonOpenapiNextCursor;
@@ -236,6 +272,11 @@ export type ProblemFieldError = {
 export type OrganizationId = string;
 
 export type NotificationId = string;
+
+/**
+ * A UUID the app generates once per installation.
+ */
+export type InstallationId = string;
 
 /**
  * Page size.
@@ -416,6 +457,57 @@ export type ReadAllNotificationsResponses = {
 
 export type ReadAllNotificationsResponse =
   ReadAllNotificationsResponses[keyof ReadAllNotificationsResponses];
+
+export type GetNotificationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    notificationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/notifications/{notificationId}';
+};
+
+export type GetNotificationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetNotificationError =
+  GetNotificationErrors[keyof GetNotificationErrors];
+
+export type GetNotificationResponses = {
+  /**
+   * OK
+   */
+  200: NotificationResponse;
+};
+
+export type GetNotificationResponse =
+  GetNotificationResponses[keyof GetNotificationResponses];
 
 export type ReadNotificationData = {
   body?: never;
@@ -612,3 +704,177 @@ export type SetNotificationPreferencesResponses = {
 
 export type SetNotificationPreferencesResponse =
   SetNotificationPreferencesResponses[keyof SetNotificationPreferencesResponses];
+
+export type ListPushSubscriptionsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/push-subscriptions';
+};
+
+export type ListPushSubscriptionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListPushSubscriptionsError =
+  ListPushSubscriptionsErrors[keyof ListPushSubscriptionsErrors];
+
+export type ListPushSubscriptionsResponses = {
+  /**
+   * Newest first
+   */
+  200: PushSubscriptionPage;
+};
+
+export type ListPushSubscriptionsResponse =
+  ListPushSubscriptionsResponses[keyof ListPushSubscriptionsResponses];
+
+export type DeletePushSubscriptionData = {
+  body?: never;
+  path: {
+    /**
+     * A UUID the app generates once per installation.
+     */
+    installationId: string;
+  };
+  query?: never;
+  url: '/v1/push-subscriptions/{installationId}';
+};
+
+export type DeletePushSubscriptionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `RATE_LIMITED`: past one of the operation's rate limits
+   * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+   *
+   */
+  429: CommonOpenapiProblem;
+};
+
+export type DeletePushSubscriptionError =
+  DeletePushSubscriptionErrors[keyof DeletePushSubscriptionErrors];
+
+export type DeletePushSubscriptionResponses = {
+  /**
+   * Removed
+   */
+  204: void;
+};
+
+export type DeletePushSubscriptionResponse =
+  DeletePushSubscriptionResponses[keyof DeletePushSubscriptionResponses];
+
+export type SetPushSubscriptionData = {
+  body: SetPushSubscriptionRequest;
+  path: {
+    /**
+     * A UUID the app generates once per installation.
+     */
+    installationId: string;
+  };
+  query?: never;
+  url: '/v1/push-subscriptions/{installationId}';
+};
+
+export type SetPushSubscriptionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `RATE_LIMITED`: past one of the operation's rate limits
+   * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+   *
+   */
+  429: CommonOpenapiProblem;
+};
+
+export type SetPushSubscriptionError =
+  SetPushSubscriptionErrors[keyof SetPushSubscriptionErrors];
+
+export type SetPushSubscriptionResponses = {
+  /**
+   * Replaced
+   */
+  200: PushSubscriptionResponse;
+  /**
+   * Created
+   */
+  201: PushSubscriptionResponse;
+};
+
+export type SetPushSubscriptionResponse =
+  SetPushSubscriptionResponses[keyof SetPushSubscriptionResponses];

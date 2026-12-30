@@ -753,8 +753,15 @@ describe('Notifications (e2e)', () => {
       { unread: 0 },
     );
 
+    // One, as a phone pushed its ID reads it.
+    expect(
+      (await editor.get(`${base}/${newest.id}`).expect(200)).body,
+    ).toMatchObject({ id: newest.id, type: 'task_failed' });
+
     // Someone else's is a 404; service accounts have no inbox.
     await (await as(APPROVER)).post(`${base}/${newest.id}/read`).expect(404);
+    await (await as(APPROVER)).get(`${base}/${newest.id}`).expect(404);
+    await editor.get(`${base}/${uuidv7()}`).expect(404);
     await (await asServiceAccount(app, organizationId)).get(base).expect(403);
     // Another organization's token can't read this one's.
     await (

@@ -2,7 +2,7 @@
 
 How a person's phone learns that something needs them: an Android app that signs in to Aether-os and receives push notifications through Firebase Cloud Messaging (FCM), and the push channel in **Kerykes** that sends them. iOS comes later (open question 1).
 
-Status: **Proposal** (2026-12-30). Step 1 built without the app itself (2026-12-30): Pistis's `aether-android` client, Faber's `kind: mobile-app` (`apps/android/faber.yaml`) and Iris's `assetlinks.json`. The rest is design. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
+Status: **Proposal** (2026-12-30). Step 1 built without the app itself (2026-12-30): Pistis's `aether-android` client, Faber's `kind: mobile-app` (`apps/android/faber.yaml`) and Iris's `assetlinks.json`. Step 2 built (2026-12-30): Kerykes's push subscriptions, their sweep and the single-notification route. The rest is design. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
 
 ## Decisions
 
@@ -31,7 +31,7 @@ The app signs in like Iris does, as a native app (RFC 8252).
 - **Iris's App Links** (built, `../ui/iris/CLAUDE.md`): `/.well-known/assetlinks.json` from `ANDROID_APP_PACKAGE` and `ANDROID_APP_CERT_FINGERPRINTS` (a `404` while unset), and a plain page at `/app/oauth/callback` for a browser that gets there without the app (the code is neither shown nor used).
 - **Signing out:** the app deletes its push subscription first (below), then revokes its refresh token at Pistis's revocation endpoint, then drops its tokens. Pistis's session in the browser stays until the person signs out there too.
 
-## Push subscriptions (Kerykes)
+## Push subscriptions (Kerykes, built)
 
 Kerykes keeps where each person's notifications can be pushed.
 
@@ -167,7 +167,7 @@ It calls only the services' public APIs, with the person's own token: Kerykes, H
 ## Build order
 
 1. **Signing in:** ~~Pistis's `aether-android` client (built in for development; `kind: mobile-app` in Faber writing it into `PISTIS_CLIENTS`), Iris's `assetlinks.json`~~ (built, 2026-12-30), the app's sign-in with AppAuth, organization choice and Keystore storage (with the app).
-2. **Subscriptions in Kerykes:** the table and its migration, the three routes with their rate limit, the sweep, `user.deleted`, the single-notification route.
+2. ~~**Subscriptions in Kerykes:** the table and its migration, the three routes with their rate limit, the sweep, `user.deleted`, the single-notification route.~~ Built (2026-12-30; `../kerykes/CLAUDE.md`, Push subscriptions).
 3. **Sending:** `PushSender` with FCM and the log sender, `push_deliveries` and `PushDispatcher`, the FCM key through `loadOwnSecrets`, push in the preferences (contract, Kerykes, Iris's preferences page), Faber's secret path and egress hosts.
 4. **The app's inbox:** fetching and showing a pushed notification, the inbox, deep links and App Links on Iris's paths, marking read.
 5. **Approving from the app:** a task's drafts and a workflow's approvals, and a task's status.

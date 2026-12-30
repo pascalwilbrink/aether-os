@@ -10,4 +10,8 @@ export interface NotificationsOptions {
   pollIntervalMs: number;
   maxAttempts: number;
   backoffMs: number;
+  /** Push subscriptions unseen for longer are swept (../docs/push.md). */
+  pushSubscriptionMaxIdleDays: number;
+  /** How often the sweep runs; 0: never on its own (tests). */
+  pushSweepIntervalMs: number;
 }

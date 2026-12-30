@@ -85,6 +85,28 @@ export const zNotificationResponse = z.object({
   createdAt: z.iso.datetime(),
 });
 
+/**
+ * Where the token is from (`ios` later).
+ */
+export const zPushPlatform = z.enum(['android']);
+
+export const zSetPushSubscriptionRequest = z.object({
+  platform: zPushPlatform,
+  token: z.string().min(1).max(4096),
+  appVersion: z.string().min(1).max(64),
+});
+
+/**
+ * An installation, without its token.
+ */
+export const zPushSubscriptionResponse = z.object({
+  installationId: z.uuid(),
+  platform: zPushPlatform,
+  appVersion: z.string(),
+  createdAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+});
+
 export const zUnreadCount = z.object({
   unread: z.int().gte(0),
 });
@@ -133,6 +155,11 @@ export const zCommonOpenapiNextCursor = z.string().nullable();
 
 export const zNextCursor = zCommonOpenapiNextCursor;
 
+export const zPushSubscriptionPage = z.object({
+  items: z.array(zPushSubscriptionResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
 export const zNotificationPage = z.object({
   items: z.array(zNotificationResponse),
   nextCursor: zCommonOpenapiNextCursor,
@@ -170,6 +197,11 @@ export const zProblem = zCommonOpenapiProblem;
 export const zOrganizationId = z.uuid();
 
 export const zNotificationId = z.uuid();
+
+/**
+ * A UUID the app generates once per installation.
+ */
+export const zInstallationId = z.uuid();
 
 /**
  * Page size.
@@ -230,6 +262,16 @@ export const zReadAllNotificationsPath = z.object({
  */
 export const zReadAllNotificationsResponse = zReadAllResponse;
 
+export const zGetNotificationPath = z.object({
+  organizationId: z.uuid(),
+  notificationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetNotificationResponse = zNotificationResponse;
+
 export const zReadNotificationPath = z.object({
   organizationId: z.uuid(),
   notificationId: z.uuid(),
@@ -270,3 +312,33 @@ export const zSetNotificationPreferencesPath = z.object({
  * OK
  */
 export const zSetNotificationPreferencesResponse = zNotificationPreferences;
+
+export const zListPushSubscriptionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListPushSubscriptionsResponse = zPushSubscriptionPage;
+
+export const zDeletePushSubscriptionPath = z.object({
+  installationId: z.uuid(),
+});
+
+/**
+ * Removed
+ */
+export const zDeletePushSubscriptionResponse = z.void();
+
+export const zSetPushSubscriptionBody = zSetPushSubscriptionRequest;
+
+export const zSetPushSubscriptionPath = z.object({
+  installationId: z.uuid(),
+});
+
+/**
+ * Replaced
+ */
+export const zSetPushSubscriptionResponse = zPushSubscriptionResponse;
