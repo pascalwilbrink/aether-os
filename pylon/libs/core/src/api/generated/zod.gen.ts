@@ -139,8 +139,10 @@ export const zModelResponse = z.object({
 
 /**
  * What a budget limits (docs/models.md, Budgets): an organization's,
- * a project's or an agent's model calls per calendar month (UTC), or a
- * task tree's over its whole life.
+ * a project's, an agent's or an API key's model calls per calendar
+ * month (UTC), or a task tree's over its whole life. An API key's
+ * counts the calls made with tokens from it (`api_key_id`: agents
+ * called with it, `../docs/agent-calls.md`).
  *
  */
 export const zBudgetScope = z.enum([
@@ -148,6 +150,7 @@ export const zBudgetScope = z.enum([
   'project',
   'agent',
   'task_tree',
+  'api_key',
 ]);
 
 export const zSetBudgetRequest = z.object({
@@ -258,6 +261,7 @@ export const zUsageGroup = z.enum([
   'task',
   'execution',
   'session',
+  'api_key',
   'model',
 ]);
 
@@ -360,6 +364,8 @@ export const zOrganizationId = z.uuid();
 export const zProjectId = z.uuid();
 
 export const zAgentId = z.uuid();
+
+export const zApiKeyId = z.uuid();
 
 /**
  * The tree's top-level task.
@@ -627,6 +633,7 @@ export const zGetUsageQuery = z.object({
   taskTreeId: z.array(z.uuid()).max(100).optional(),
   taskId: z.array(z.uuid()).max(100).optional(),
   sessionId: z.uuid().optional(),
+  apiKeyId: z.array(z.uuid()).max(100).optional(),
   executionId: z.array(z.uuid()).max(100).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
@@ -822,6 +829,32 @@ export const zSetAgentBudgetPath = z.object({
  * OK
  */
 export const zSetAgentBudgetResponse = zBudgetResponse;
+
+export const zGetApiKeyBudgetPath = z.object({
+  organizationId: z.uuid(),
+  apiKeyId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetApiKeyBudgetResponse = zBudgetResponse;
+
+export const zSetApiKeyBudgetBody = zSetBudgetRequest;
+
+export const zSetApiKeyBudgetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zSetApiKeyBudgetPath = z.object({
+  organizationId: z.uuid(),
+  apiKeyId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zSetApiKeyBudgetResponse = zBudgetResponse;
 
 export const zListAgentModelKeysPath = z.object({
   organizationId: z.uuid(),

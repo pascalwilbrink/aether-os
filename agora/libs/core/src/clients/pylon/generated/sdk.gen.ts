@@ -51,6 +51,9 @@ import type {
   GetAgentBudgetData,
   GetAgentBudgetErrors,
   GetAgentBudgetResponses,
+  GetApiKeyBudgetData,
+  GetApiKeyBudgetErrors,
+  GetApiKeyBudgetResponses,
   GetModelData,
   GetModelErrors,
   GetModelResponses,
@@ -87,6 +90,9 @@ import type {
   SetAgentModelKeyData,
   SetAgentModelKeyErrors,
   SetAgentModelKeyResponses,
+  SetApiKeyBudgetData,
+  SetApiKeyBudgetErrors,
+  SetApiKeyBudgetResponses,
   SetOrganizationBudgetData,
   SetOrganizationBudgetErrors,
   SetOrganizationBudgetResponses,
@@ -423,7 +429,7 @@ export const setTaskTreeBudget = <ThrowOnError extends boolean = false>(
 
 /**
  * What model calls cost and used, in total or per group, filtered by
- * project, agent, task tree, task, session, executions and time. Calls a provider
+ * project, agent, task tree, task, session, API key, executions and time. Calls a provider
  * didn't report tokens for count as 0 tokens; unpriced calls as no cost.
  *
  */
@@ -747,6 +753,57 @@ export const setAgentBudget = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/agents/{agentId}/budget',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * An API key's monthly budget for model calls (Pistis's key, by its ID:
+ * the calls of the agents called with tokens from it,
+ * `../docs/agent-calls.md`), and what this month's calls cost so far.
+ * Pylon doesn't know keys: a budget for an ID no key of the
+ * organization has never limits a call.
+ *
+ */
+export const getApiKeyBudget = <ThrowOnError extends boolean = false>(
+  options: Options<GetApiKeyBudgetData, ThrowOnError>,
+): RequestResult<
+  GetApiKeyBudgetResponses,
+  GetApiKeyBudgetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetApiKeyBudgetResponses,
+    GetApiKeyBudgetErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget',
+    ...options,
+  });
+
+/**
+ * Sets (or, with `limitUsd: null`, removes) the key's monthly limit. A
+ * call past it is `402 BUDGET_EXHAUSTED` with `budget.scope: api_key`.
+ *
+ */
+export const setApiKeyBudget = <ThrowOnError extends boolean = false>(
+  options: Options<SetApiKeyBudgetData, ThrowOnError>,
+): RequestResult<
+  SetApiKeyBudgetResponses,
+  SetApiKeyBudgetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetApiKeyBudgetResponses,
+    SetApiKeyBudgetErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget',
     ...options,
     headers: {
       'Content-Type': 'application/json',

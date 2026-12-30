@@ -286,6 +286,7 @@ describe('Service accounts and token exchange (e2e)', () => {
       sub: account.id,
       project_id: PROJECT,
       agent_ids: [AGENT],
+      api_key_id: scoped.id,
     });
     await expect(app.get(TokenVerifier).verify(token)).resolves.toMatchObject({
       projectId: PROJECT,
@@ -315,6 +316,8 @@ describe('Service accounts and token exchange (e2e)', () => {
       session_id: SESSION,
       agent_id: AGENT,
       agent_ids: [AGENT],
+      // The key's budget counts its sessions' calls (Pylon).
+      api_key_id: scoped.id,
       act: { sub: 'hephaestus', sub_type: 'service' },
     });
     // Not another agent, nor another project, than the key's.

@@ -117,10 +117,26 @@ export class SessionsService {
   async openForAgentCall(
     organizationId: string,
     projectId: string,
-    agentId: string,
+    target: { agentId: string } | { councilId: string },
     threadId: string,
   ): Promise<void> {
     const caller = this.caller();
+    const agentId = 'agentId' in target ? target.agentId : null;
+    const councilId = 'councilId' in target ? target.councilId : null;
+    // A key naming agents calls only those: never a council, whose members
+    // are other agents (Krepis checks an `:agentId` route itself).
+    if (councilId && this.access.principal().agentIds) {
+      throw new NotFoundException(`Council ${councilId} not found`);
+    }
+    const matches = (session: SessionEntity | null) =>
+      session !== null &&
+      session.organizationId === organizationId &&
+      session.projectId === projectId &&
+      session.startedBy === caller &&
+      session.meetingId === null &&
+      (councilId
+        ? session.councilId === councilId
+        : session.councilId === null && session.agentId === agentId);
     if (!UUID.test(threadId)) {
       throw new ValidationProblemException([
         {
@@ -133,20 +149,13 @@ export class SessionsService {
     }
     const existing = await this.sessions.findOneBy({ id: threadId });
     if (existing) {
-      if (
-        existing.organizationId !== organizationId ||
-        existing.projectId !== projectId ||
-        existing.startedBy !== caller ||
-        existing.agentId !== agentId ||
-        existing.councilId !== null ||
-        existing.meetingId !== null
-      ) {
+      if (!matches(existing)) {
         throw new NotFoundException(`Session ${threadId} not found`);
       }
       return;
     }
     await this.projects.assertAcceptsWrites(organizationId, projectId);
-    const subject = await this.subjects.pin(organizationId, { agentId });
+    const subject = await this.subjects.pin(organizationId, target);
     const entity = this.mapper.toEntity({
       organizationId,
       projectId,
@@ -166,7 +175,7 @@ export class SessionsService {
       .execute();
     if ((inserted.raw as unknown[]).length === 0) {
       const raced = await this.sessions.findOneBy({ id: threadId });
-      if (raced?.startedBy !== caller || raced.agentId !== agentId) {
+      if (!matches(raced)) {
         throw new NotFoundException(`Session ${threadId} not found`);
       }
       return;

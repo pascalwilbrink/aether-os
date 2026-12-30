@@ -26,6 +26,7 @@ import type { KeySource } from '@pylon/keys';
 @Index('ix_model_calls_task_tree_id', ['taskTreeId'])
 @Index('ix_model_calls_task_id', ['taskId'])
 @Index('ix_model_calls_session_id', ['sessionId'])
+@Index('ix_model_calls_api_key_id_created_at', ['apiKeyId', 'createdAt'])
 export class ModelCallEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -53,6 +54,13 @@ export class ModelCallEntity {
   /** The session, for a session token's call. */
   @Column({ type: 'uuid', nullable: true })
   sessionId: string | null;
+
+  /**
+   * The API key the caller's token came from (`api_key_id`: an agent
+   * called with it, docs/agent-calls.md); its budget counts the call.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  apiKeyId: string | null;
 
   /** As the caller labelled the call (`X-Aether-Execution-Id`). */
   @Column({ type: 'uuid', nullable: true })

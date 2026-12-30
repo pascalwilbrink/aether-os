@@ -1,3 +1,9 @@
-import { createZodDto, zInvokeAgentPath } from '@hephaestus/core';
+import {
+  createZodDto,
+  zInvokeAgentPath,
+  zInvokeCouncilPath,
+} from '@hephaestus/core';
 
 export class InvokeAgentParams extends createZodDto(zInvokeAgentPath) {}
+
+export class InvokeCouncilParams extends createZodDto(zInvokeCouncilPath) {}

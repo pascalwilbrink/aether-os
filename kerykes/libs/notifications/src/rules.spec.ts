@@ -257,6 +257,16 @@ describe('notification rules', () => {
       link: `${taskLink}#budget`,
       groupKey: 'budget:b1:lifetime',
     });
+    // An API key's (docs/agent-calls.md): to the organization's accounts.
+    const key = budget('api_key', 'key-1', null);
+    expect(key).toMatchObject({
+      projectId: null,
+      link: `/orgs/${ORG}/members`,
+      requires: { organization: 'org:read' },
+    });
+    expect(key.render(null).body).toBe(
+      "$80.50 of $100.00 of an API key's budget this month is used.",
+    );
   });
 
   it('welcomes users added to an organization or project, never service accounts', () => {

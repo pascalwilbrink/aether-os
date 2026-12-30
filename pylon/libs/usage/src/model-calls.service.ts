@@ -27,7 +27,8 @@ export type SpendScope =
   | { organizationId: string }
   | { projectId: string }
   | { agentId: string }
-  | { taskTreeId: string };
+  | { taskTreeId: string }
+  | { apiKeyId: string };
 
 export interface UsageFilters {
   projectId?: string;
@@ -36,6 +37,7 @@ export interface UsageFilters {
   taskIds?: string[];
   executionIds?: string[];
   sessionId?: string;
+  apiKeyIds?: string[];
   from?: Date;
   to?: Date;
   groupBy?: ApiTypes.UsageGroup;
@@ -49,6 +51,7 @@ const GROUPS: Record<ApiTypes.UsageGroup, string> = {
   task: 'call.task_id::text',
   execution: 'call.execution_id::text',
   session: 'call.session_id::text',
+  api_key: 'call.api_key_id::text',
   model: `call.provider || '/' || call.model`,
 };
 
@@ -151,6 +154,11 @@ export class ModelCallsService {
     if (filters.sessionId) {
       query.andWhere('call.sessionId = :sessionId', {
         sessionId: filters.sessionId,
+      });
+    }
+    if (filters.apiKeyIds?.length) {
+      query.andWhere('call.apiKeyId IN (:...apiKeyIds)', {
+        apiKeyIds: filters.apiKeyIds,
       });
     }
     if (filters.executionIds?.length) {

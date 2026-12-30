@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pylon API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     The model gateway (`../docs/pylon.md`, `../docs/models.md`): every model
     call and embedding in Aether-os goes through Pylon, which picks the
@@ -350,7 +350,7 @@ paths:
       x-permission: "`org:read`, or `platform:read`"
       description: |
         What model calls cost and used, in total or per group, filtered by
-        project, agent, task tree, task, session, executions and time. Calls a provider
+        project, agent, task tree, task, session, API key, executions and time. Calls a provider
         didn't report tokens for count as 0 tokens; unpriced calls as no cost.
       parameters:
         - name: projectId
@@ -382,6 +382,14 @@ paths:
           required: false
           description: A session's calls (Hephaestus's sessions, `../docs/interaction.md`).
           schema: { type: string, format: uuid }
+        - name: apiKeyId
+          in: query
+          required: false
+          description: Up to 100, repeated; the calls made with tokens from these API keys (Pistis's, `../docs/agent-calls.md`).
+          schema:
+            type: array
+            maxItems: 100
+            items: { type: string, format: uuid }
         - name: executionId
           in: query
           required: false
@@ -808,6 +816,65 @@ paths:
           }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/api-keys/{apiKeyId}/budget:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ApiKeyId"
+    get:
+      tags: [budgets]
+      operationId: getApiKeyBudget
+      x-permission: "`org:read`"
+      description: |
+        An API key's monthly budget for model calls (Pistis's key, by its ID:
+        the calls of the agents called with tokens from it,
+        `../docs/agent-calls.md`), and what this month's calls cost so far.
+        Pylon doesn't know keys: a budget for an ID no key of the
+        organization has never limits a call.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [budgets]
+      operationId: setApiKeyBudget
+      x-permission: "`org:manage`"
+      description: |
+        Sets (or, with `limitUsd: null`, removes) the key's monthly limit. A
+        call past it is `402 BUDGET_EXHAUSTED` with `budget.scope: api_key`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/agents/{agentId}/model-keys:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -930,6 +997,11 @@ components:
       schema: { type: string, format: uuid }
     AgentId:
       name: agentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ApiKeyId:
+      name: apiKeyId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1277,9 +1349,11 @@ components:
       type: string
       description: |
         What a budget limits (docs/models.md, Budgets): an organization's,
-        a project's or an agent's model calls per calendar month (UTC), or a
-        task tree's over its whole life.
-      enum: [organization, project, agent, task_tree]
+        a project's, an agent's or an API key's model calls per calendar
+        month (UTC), or a task tree's over its whole life. An API key's
+        counts the calls made with tokens from it (`api_key_id`: agents
+        called with it, `../docs/agent-calls.md`).
+      enum: [organization, project, agent, task_tree, api_key]
 
     SetBudgetRequest:
       type: object
@@ -1310,7 +1384,7 @@ components:
         scopeId:
           type: string
           format: uuid
-          description: The organization, project, agent or top-level task.
+          description: The organization, project, agent, top-level task or API key.
         limitUsd:
           oneOf:
             - $ref: "#/components/schemas/Usd"
@@ -1505,7 +1579,8 @@ components:
             - type: "null"
     UsageGroup:
       type: string
-      enum: [project, agent, task_tree, task, execution, session, model]
+      enum:
+        [project, agent, task_tree, task, execution, session, api_key, model]
     UsageTotals:
       type: object
       required:
@@ -1538,7 +1613,7 @@ components:
           required: [group]
           properties:
             group:
-              description: "The group's key: a project, agent, task tree, task, execution or session ID, or `provider/model`; null without `groupBy`."
+              description: "The group's key: a project, agent, task tree, task, execution, session or API key ID, or `provider/model`; null without `groupBy`."
               type: [string, "null"]
     UsageResponse:
       type: object

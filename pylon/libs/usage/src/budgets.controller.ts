@@ -20,6 +20,7 @@ import {
 import { BudgetsService } from './budgets.service.js';
 import {
   AgentBudgetParams,
+  ApiKeyBudgetParams,
   BudgetCheckParams,
   BudgetCheckRequest,
   BudgetCheckResponse,
@@ -114,6 +115,35 @@ export class BudgetsController {
       { organizationId, projectId: null },
       'agent',
       agentId,
+      limitUsd,
+    );
+  }
+
+  /**
+   * An API key's (docs/agent-calls.md), by Pistis's key ID. Pylon doesn't
+   * know keys: a budget for an ID no key of the organization has never
+   * limits a call, since the calls carry the token's organization.
+   */
+  @Get('api-keys/:apiKeyId/budget')
+  @RequirePermission('org:read')
+  @ZodSerializerDto(BudgetResponse)
+  @ETag()
+  getApiKey(@Param() { organizationId, apiKeyId }: ApiKeyBudgetParams) {
+    return this.budgets.get(organizationId, 'api_key', apiKeyId);
+  }
+
+  @Put('api-keys/:apiKeyId/budget')
+  @RequirePermission('org:manage')
+  @ZodSerializerDto(BudgetResponse)
+  @ETag()
+  setApiKey(
+    @Param() { organizationId, apiKeyId }: ApiKeyBudgetParams,
+    @Body() { limitUsd }: SetBudgetRequest,
+  ) {
+    return this.budgets.set(
+      { organizationId, projectId: null },
+      'api_key',
+      apiKeyId,
       limitUsd,
     );
   }

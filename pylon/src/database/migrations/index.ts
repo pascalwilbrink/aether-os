@@ -8,6 +8,7 @@ import { AgentVersionPins1796600000000 } from './1796600000000-AgentVersionPins.
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { ModelKeyVersions1797300000000 } from './1797300000000-ModelKeyVersions.js';
 import { ModelCallTasks1801800000000 } from './1801800000000-ModelCallTasks.js';
+import { ApiKeyBudgets1803000000000 } from './1803000000000-ApiKeyBudgets.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -21,4 +22,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   ModelKeyVersions1797300000000,
   ModelCallTasks1801800000000,
+  ApiKeyBudgets1803000000000,
 ];
