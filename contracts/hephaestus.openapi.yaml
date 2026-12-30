@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.52.0
+  version: 0.53.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1923,6 +1923,51 @@ paths:
         own tools), and `RUN_FINISHED` or `RUN_ERROR` (`message`, `code`).
         One run at a time per session (`SESSION_BUSY`); an ended session
         runs no more (`SESSION_ENDED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunAgentInput" }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The run's AG-UI events, as server-sent events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AgentId"
+    post:
+      tags: [sessions]
+      operationId: invokeAgent
+      x-permission: "`agent:invoke` in the project; a token limited to agents (`agent_ids`) only for those; only the caller's own sessions"
+      description: |
+        Calling an agent from an organization's own systems over AG-UI
+        (`../docs/agent-calls.md`), with a service account's token from its
+        API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+        protocol as `…/sessions/{sessionId}/runs`, without creating a
+        session first: `threadId` (a UUID the caller chooses) is the
+        session. A `threadId` not seen before opens a session with the
+        agent's published version pinned, started by the caller; one seen
+        before continues it, only for the caller who opened it with the same
+        agent (anyone else's, or another agent's, is a 404). The caller's own
+        token only: not a task's or a session's (403).
+
+        The agent runs with a session token Pistis issues for the service
+        account (read-only, like a person's; its model calls rest on
+        `agent:invoke`), metered and budgeted in the project like any
+        session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+        a new `threadId` starts afresh. Councils aren't called this way yet.
       requestBody:
         required: true
         content:

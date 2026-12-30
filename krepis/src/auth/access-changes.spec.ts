@@ -81,6 +81,7 @@ function principal(overrides: Partial<Principal> = {}): Principal {
     agentId: null,
     agentVersionId: null,
     sessionId: null,
+    agentIds: null,
     actor: null,
     scopes: [],
     ...overrides,

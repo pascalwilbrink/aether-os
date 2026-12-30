@@ -109,6 +109,10 @@ import type {
   GetWorkspaceData,
   GetWorkspaceErrors,
   GetWorkspaceResponses,
+  InvokeAgentData,
+  InvokeAgentErrors,
+  InvokeAgentResponse,
+  InvokeAgentResponses,
   ListCouncilPlansData,
   ListCouncilPlansErrors,
   ListCouncilPlansResponses,
@@ -1759,6 +1763,42 @@ export const runSession = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/runs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Calling an agent from an organization's own systems over AG-UI
+ * (`../docs/agent-calls.md`), with a service account's token from its
+ * API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+ * protocol as `…/sessions/{sessionId}/runs`, without creating a
+ * session first: `threadId` (a UUID the caller chooses) is the
+ * session. A `threadId` not seen before opens a session with the
+ * agent's published version pinned, started by the caller; one seen
+ * before continues it, only for the caller who opened it with the same
+ * agent (anyone else's, or another agent's, is a 404). The caller's own
+ * token only: not a task's or a session's (403).
+ *
+ * The agent runs with a session token Pistis issues for the service
+ * account (read-only, like a person's; its model calls rest on
+ * `agent:invoke`), metered and budgeted in the project like any
+ * session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+ * a new `threadId` starts afresh. Councils aren't called this way yet.
+ *
+ */
+export const invokeAgent = <ThrowOnError extends boolean = false>(
+  options: Options<InvokeAgentData, ThrowOnError, InvokeAgentResponse>,
+): Promise<ServerSentEventsResult<InvokeAgentResponses>> =>
+  (options.client ?? client).sse.post<
+    InvokeAgentResponses,
+    InvokeAgentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui',
     ...options,
     headers: {
       'Content-Type': 'application/json',

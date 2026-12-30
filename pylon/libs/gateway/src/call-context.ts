@@ -41,7 +41,8 @@ function executionOf(headers: Headers): string | null {
 
 /**
  * A pass-through call's context: only a task token, or a session token
- * (Hephaestus's sessions for a person, docs/interaction.md), may call
+ * (Hephaestus's sessions for a person, docs/interaction.md, or for a
+ * service account calling an agent, docs/agent-calls.md), may call
  * (docs/pylon.md, Identity); everything that decides keys and budgets comes
  * from it. A session's calls count against its organization's, project's
  * and agent's budgets (a session has no task tree).
@@ -52,7 +53,12 @@ export function modelCallContext(
 ): CallContext {
   const task =
     principal.subType === 'service_account' && Boolean(principal.taskId);
-  const session = principal.subType === 'user' && Boolean(principal.sessionId);
+  // A session's: a person's, or a service account's calling an agent
+  // (docs/agent-calls.md); Krepis's model:invoke decides which may.
+  const session =
+    (principal.subType === 'user' || principal.subType === 'service_account') &&
+    Boolean(principal.sessionId) &&
+    !principal.taskId;
   if (!principal.organizationId || !principal.projectId || !(task || session)) {
     throw new ForbiddenException(
       'Model calls need a task token or a session token.',

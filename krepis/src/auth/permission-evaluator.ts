@@ -121,9 +121,13 @@ export class FixedPermissionEvaluator extends PermissionEvaluator {
     }
     const role = this.projectRole(principal, projectId);
     if (principal.sessionId !== null) {
-      // A session's model calls rest on the person's use of sessions.
+      // A session's model calls rest on the person's use of sessions, or
+      // on a service account's calling of agents (docs/agent-calls.md).
       if (permission === 'model:invoke') {
-        return projectRoleGrants(role, 'session:use');
+        return projectRoleGrants(
+          role,
+          principal.subType === 'user' ? 'session:use' : 'agent:invoke',
+        );
       }
       if (!SESSION_PROJECT_PERMISSIONS.includes(permission)) {
         return false;

@@ -2603,3 +2603,16 @@ export const zRunSessionPath = z.object({
  * The run's AG-UI events, as server-sent events.
  */
 export const zRunSessionResponse = z.string();
+
+export const zInvokeAgentBody = zRunAgentInput;
+
+export const zInvokeAgentPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    agentId: z.uuid()
+});
+
+/**
+ * The run's AG-UI events, as server-sent events.
+ */
+export const zInvokeAgentResponse = z.string();

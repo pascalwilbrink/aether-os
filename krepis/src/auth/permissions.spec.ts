@@ -23,6 +23,7 @@ const principal = (overrides: Partial<Principal> = {}): Principal => ({
   agentId: null,
   agentVersionId: null,
   sessionId: null,
+  agentIds: null,
   actor: null,
   scopes: [],
   ...overrides,
@@ -289,6 +290,26 @@ describe('FixedPermissionEvaluator', () => {
     expect(
       evaluator.hasProjectPermission(
         principal({ projectRoles: { [PROJECT]: 'viewer' } }),
+        PROJECT,
+        'model:invoke',
+      ),
+    ).toBe(false);
+    // A service account's session (docs/agent-calls.md): its model calls
+    // rest on agent:invoke, which viewers lack.
+    const account = (role: ProjectRole) => ({
+      ...session(role),
+      subType: 'service_account' as const,
+    });
+    expect(
+      evaluator.hasProjectPermission(
+        account('editor'),
+        PROJECT,
+        'model:invoke',
+      ),
+    ).toBe(true);
+    expect(
+      evaluator.hasProjectPermission(
+        account('viewer'),
         PROJECT,
         'model:invoke',
       ),

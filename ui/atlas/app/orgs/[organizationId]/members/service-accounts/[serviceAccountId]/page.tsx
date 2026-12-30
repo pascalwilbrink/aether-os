@@ -2,13 +2,14 @@ import { Suspense } from "react";
 
 import { KeyIcon } from "@aether-os/design";
 
-import { isExpired, sortedKeys } from "@/lib/api-keys";
+import { apiKeyScopeLabel, isExpired, sortedKeys } from "@/lib/api-keys";
+import { listAgents } from "@/lib/api/agora";
 import {
   getServiceAccount,
   listApiKeys,
   listOrganizationUsers,
 } from "@/lib/api/pistis";
-import { listMemberships } from "@/lib/api/polis";
+import { listMemberships, listProjects } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { relativeDays } from "@/lib/invitations";
 import { tintOf } from "@/lib/lists";
@@ -54,11 +55,15 @@ async function Content({ params }: Pick<Props, "params">) {
   const account = await orNotFound(
     getServiceAccount(token, organizationId, serviceAccountId),
   );
-  const [keys, users, memberships] = await Promise.all([
+  const [keys, users, memberships, projects, agents] = await Promise.all([
     listApiKeys(token, organizationId, serviceAccountId),
     listOrganizationUsers(token, organizationId),
     listMemberships(token, organizationId, "service_account"),
+    listProjects(token, organizationId),
+    listAgents(token, organizationId),
   ]);
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const agentName = new Map(agents.map((a) => [a.id, a.name]));
   const now = new Date();
   const active = account.status === "active";
   const membership = memberships.find((m) => m.subject === account.id);
@@ -125,6 +130,13 @@ async function Content({ params }: Pick<Props, "params">) {
                         ? `${expired ? "expired" : "expires"} ${shortDate(key.expiresAt)}`
                         : "never expires"}
                     </p>
+                    <p className="text-zinc-500">
+                      {apiKeyScopeLabel(
+                        key,
+                        (id) => projectName.get(id),
+                        (id) => agentName.get(id),
+                      )}
+                    </p>
                   </div>
                   <ActionButton
                     action={revokeApiKeyAction.bind(
@@ -165,6 +177,12 @@ async function Content({ params }: Pick<Props, "params">) {
                 organizationId,
                 serviceAccountId,
               )}
+              projects={projects
+                .filter((p) => p.status === "active")
+                .map(({ id, name }) => ({ id, name }))}
+              agents={agents
+                .filter((a) => a.status === "active")
+                .map(({ id, name }) => ({ id, name }))}
             />
           </div>
         ) : null}

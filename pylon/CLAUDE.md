@@ -107,7 +107,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
     
     `finish` records the call and checks thresholds; it never throws.
   - **`PassThroughService` and `ProvidersController`** (`POST /v1/providers/:provider/*path`, `@Authenticated`):
-    - Only a task token, or a session token (a person's session in Hephaestus, `session_id`), with `model:invoke` in its project may call (`modelCallContext`). A session's calls record its `sessionId` (`model_calls.session_id`; `GET …/usage?sessionId=`, `groupBy=session`) and count against the organization's, project's and agent's budgets, a session having no task tree. `X-Aether-Execution-Id` and `X-Aether-Purpose` are labels only.
+    - Only a task token, or a session token (a person's session in Hephaestus, `session_id`, or a service account's calling an agent, `../docs/agent-calls.md`), with `model:invoke` in its project may call (`modelCallContext`). A session's calls record its `sessionId` (`model_calls.session_id`; `GET …/usage?sessionId=`, `groupBy=session`) and count against the organization's, project's and agent's budgets, a session having no task tree. `X-Aether-Execution-Id` and `X-Aether-Purpose` are labels only.
     - `ProviderKeyHeaders`, a middleware on these routes, moves the token from `x-api-key` / `x-goog-api-key` to `Authorization`.
     - `providerCall` (`provider-apis.ts`) recognises the allowed routes and reads the model and `stream`. For OpenAI and Ollama streams it adds `stream_options.include_usage`.
     - `upstreamRequest` puts the key where the provider wants it and forwards only the provider's own headers.

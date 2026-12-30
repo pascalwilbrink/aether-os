@@ -166,7 +166,9 @@ export const zServiceAccountResponse = z.object({
 
 export const zCreateApiKeyRequest = z.object({
     name: z.string().min(1).max(200),
-    expiresAt: zTimestamp.nullish()
+    expiresAt: zTimestamp.nullish(),
+    projectId: z.uuid().nullish(),
+    agentIds: z.array(z.uuid()).min(1).max(50).nullish()
 });
 
 export const zApiKeyResponse = z.object({
@@ -176,6 +178,8 @@ export const zApiKeyResponse = z.object({
     prefix: z.string(),
     expiresAt: zTimestamp.nullable(),
     lastUsedAt: zTimestamp.nullable(),
+    projectId: z.uuid().nullable(),
+    agentIds: z.array(z.uuid()).nullable(),
     createdBy: z.string(),
     createdAt: zTimestamp
 });

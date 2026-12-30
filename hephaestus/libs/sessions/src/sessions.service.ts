@@ -35,6 +35,8 @@ import {
 import { SessionEntity, type SessionEndedReason } from './session.entity.js';
 import { SessionMapper } from './session.mapper.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** A run that may start: the session, and the agent's history with the new messages. */
 export interface StartedRun {
   session: SessionEntity;
@@ -101,6 +103,75 @@ export class SessionsService {
     );
     await this.announceStarted(entity);
     return this.mapper.toResponse(entity);
+  }
+
+  /**
+   * An agent called over AG-UI by its route (docs/agent-calls.md): the
+   * session whose ID is the input's `threadId`, opened on first use for
+   * the caller with the agent's published version pinned, or continued
+   * when the caller opened it with the same agent; anyone else's, or
+   * another agent's, is a 404. Runs then go through `startRun` as any
+   * session's.
+   */
+  @Transactional()
+  async openForAgentCall(
+    organizationId: string,
+    projectId: string,
+    agentId: string,
+    threadId: string,
+  ): Promise<void> {
+    const caller = this.caller();
+    if (!UUID.test(threadId)) {
+      throw new ValidationProblemException([
+        {
+          pointer: '/threadId',
+          parameter: null,
+          code: 'INVALID',
+          detail: 'threadId must be a UUID: the session it opens or continues.',
+        },
+      ]);
+    }
+    const existing = await this.sessions.findOneBy({ id: threadId });
+    if (existing) {
+      if (
+        existing.organizationId !== organizationId ||
+        existing.projectId !== projectId ||
+        existing.startedBy !== caller ||
+        existing.agentId !== agentId ||
+        existing.councilId !== null ||
+        existing.meetingId !== null
+      ) {
+        throw new NotFoundException(`Session ${threadId} not found`);
+      }
+      return;
+    }
+    await this.projects.assertAcceptsWrites(organizationId, projectId);
+    const subject = await this.subjects.pin(organizationId, { agentId });
+    const entity = this.mapper.toEntity({
+      organizationId,
+      projectId,
+      ...subject,
+      startedBy: caller,
+      title: null,
+      now: new Date(),
+    });
+    entity.id = threadId;
+    // Two first calls with the same threadId: one opens it.
+    const inserted = await this.sessions
+      .createQueryBuilder()
+      .insert()
+      .values(entity)
+      .orIgnore()
+      .returning('id')
+      .execute();
+    if ((inserted.raw as unknown[]).length === 0) {
+      const raced = await this.sessions.findOneBy({ id: threadId });
+      if (raced?.startedBy !== caller || raced.agentId !== agentId) {
+        throw new NotFoundException(`Session ${threadId} not found`);
+      }
+      return;
+    }
+    await this.announceStarted(entity);
   }
 
   private async announceStarted(entity: SessionEntity): Promise<void> {
@@ -595,6 +666,25 @@ export class SessionsService {
       throw new NotFoundException(`Session ${sessionId} not found`);
     }
     return session;
+  }
+
+  /**
+   * Who calls an agent by its route: a service account or a person, with
+   * their own token (not a task's or a session's).
+   */
+  private caller(): string {
+    const principal = this.access.principal();
+    if (
+      (principal.subType !== 'user' &&
+        principal.subType !== 'service_account') ||
+      principal.sessionId ||
+      principal.taskId
+    ) {
+      throw new ForbiddenException(
+        'Agents are called with your own token, not a task’s or a session’s.',
+      );
+    }
+    return principal.sub;
   }
 
   /** Sessions are for people, with their own token (not a session's). */

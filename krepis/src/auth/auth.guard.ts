@@ -35,8 +35,9 @@ interface AuthRequest {
  *    a fresh token (Pistis refuses one to a principal no longer a member)
  *    and tries again.
  * 2. **Tenancy:** an `:organizationId` in the route must be the token's
- *    organization, and for a task token a `:projectId` its project. A
- *    mismatch is a 404, so other tenants' IDs aren't confirmed to exist.
+ *    organization, for a task token a `:projectId` its project, and for
+ *    a token limited to agents an `:agentId` one of them. A mismatch is a
+ *    404, so other tenants' IDs aren't confirmed to exist.
  * 3. **Permission:** the route's `@RequirePermission` (a missing project
  *    permission is a 404 when the project isn't visible at all, else 403),
  *    or `@PlatformAccess` for platform services.
@@ -154,6 +155,16 @@ export class AuthGuard implements CanActivate {
       projectId !== principal.projectId
     ) {
       throw new NotFoundException(`Project ${projectId} not found`);
+    }
+    // A token from an API key naming agents reaches only those
+    // (docs/agent-calls.md).
+    const agentId = params.agentId;
+    if (
+      agentId !== undefined &&
+      principal.agentIds &&
+      !principal.agentIds.includes(agentId)
+    ) {
+      throw new NotFoundException(`Agent ${agentId} not found`);
     }
   }
 

@@ -30,6 +30,12 @@ export interface ServiceAccountIdentity {
   organizationId: string;
 }
 
+/** A service account through one of its keys, with what the key limits (docs/agent-calls.md). */
+export interface ApiKeyIdentity extends ServiceAccountIdentity {
+  projectId: string | null;
+  agentIds: string[] | null;
+}
+
 /**
  * Service accounts and their API keys (docs/identity.md, Principals). The
  * organization in the route is checked by Krepis's guard (the token's
@@ -114,6 +120,8 @@ export class ServiceAccountsService {
         prefix,
         keyHash: hash,
         expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+        projectId: dto.projectId ?? null,
+        agentIds: dto.agentIds ? [...new Set(dto.agentIds)] : null,
         createdBy: this.access.principal().sub,
       },
       new Date(),
@@ -160,9 +168,7 @@ export class ServiceAccountsService {
    * The active service account an API key belongs to, or null (unknown,
    * revoked, expired, or the account is disabled). Records its use.
    */
-  async authenticateApiKey(
-    key: string,
-  ): Promise<ServiceAccountIdentity | null> {
+  async authenticateApiKey(key: string): Promise<ApiKeyIdentity | null> {
     if (!looksLikeApiKey(key)) {
       return null;
     }
@@ -181,6 +187,8 @@ export class ServiceAccountsService {
     return {
       serviceAccountId: entity.serviceAccountId,
       organizationId: entity.serviceAccount.organizationId,
+      projectId: entity.projectId,
+      agentIds: entity.agentIds,
     };
   }
 
@@ -258,6 +266,8 @@ export class ServiceAccountsService {
         name: key.name,
         prefix: key.prefix,
         expiresAt: key.expiresAt?.toISOString() ?? null,
+        projectId: key.projectId,
+        agentIds: key.agentIds,
       },
     });
   }

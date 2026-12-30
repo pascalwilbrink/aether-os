@@ -1332,6 +1332,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Calling an agent from an organization's own systems over AG-UI
+         *     (`../docs/agent-calls.md`), with a service account's token from its
+         *     API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+         *     protocol as `…/sessions/{sessionId}/runs`, without creating a
+         *     session first: `threadId` (a UUID the caller chooses) is the
+         *     session. A `threadId` not seen before opens a session with the
+         *     agent's published version pinned, started by the caller; one seen
+         *     before continues it, only for the caller who opened it with the same
+         *     agent (anyone else's, or another agent's, is a 404). The caller's own
+         *     token only: not a task's or a session's (403).
+         *
+         *     The agent runs with a session token Pistis issues for the service
+         *     account (read-only, like a person's; its model calls rest on
+         *     `agent:invoke`), metered and budgeted in the project like any
+         *     session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+         *     a new `threadId` starts afresh. Councils aren't called this way yet.
+         */
+        post: operations["invokeAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5792,6 +5830,41 @@ export interface operations {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
                 sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAgentInput"];
+            };
+        };
+        responses: {
+            /** @description The run's AG-UI events, as server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    invokeAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                agentId: components["parameters"]["AgentId"];
             };
             cookie?: never;
         };
