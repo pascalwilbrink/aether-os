@@ -18,7 +18,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
-    "generate:api": "openapi-ts --no-log-file && prettier --log-level warn --write src/clients/polis/generated"
+    "generate:api": "openapi-ts --no-log-file && prettier --log-level warn --write 'src/clients/*/generated/**'"
   },
   "devDependencies": {
     "@aether-os/contracts": "workspace:*",

@@ -5,6 +5,7 @@ import { declaredCommands } from './commands/declared.js';
 import { organizationCommand } from './commands/organization.js';
 import { profileCommand } from './commands/profile.js';
 import { projectCommand } from './commands/project.js';
+import { servicesCommand } from './commands/services.js';
 import { type Deps, earlyFormat } from './commands/run.js';
 import { workspaceCommand } from './commands/workspace.js';
 import type { GlobalFlags } from './context.js';
@@ -74,6 +75,7 @@ export function buildProgram(deps: Deps): Command {
     organizationCommand(deps),
     workspaceCommand(deps),
     projectCommand(deps),
+    servicesCommand(deps),
     configCommand(deps),
     profileCommand(deps),
     ...declaredCommands(),

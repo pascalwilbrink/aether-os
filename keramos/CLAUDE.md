@@ -8,7 +8,7 @@ Keramos is Aether-os's **command-line interface**: one `keramos` command for the
 
 Package: **`@aether-os/keramos`** (the executable `keramos`), in `keramos/`.
 
-Status: **roadmap steps 1 to 6 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization); **the local workspace** (`workspace init`: `keramos.yaml`, checked in Polis when signed in); **projects** (`project list` / `show` / `use` / `create` / `archive`, with the organization's token). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
+Status: **roadmap steps 1 to 7 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization); **the local workspace** (`workspace init`: `keramos.yaml`, checked in Polis when signed in); **projects** (`project list` / `show` / `use` / `create` / `archive`, with the organization's token); **clients** generated from the contracts for Polis, Agora, Hephaestus, Seshat and Loculus; **the services' health** (`services list` / `status`). Pistis and Polis are called, and every service's `/health`. This document is the starting point. Its statements are marked like the other components' design documents:
 
 - Statements without a marker are **decided**:
   - Keramos is a client, never a service.
@@ -56,7 +56,7 @@ The commands below are the target. The Roadmap says which come first, and the se
 | `knowledge search` | Seshat | The project's hybrid search. |
 | `knowledge ingest` | Seshat (through Loculus) | Uploads a document to the project's knowledge (Loculus's signed upload, then Seshat indexes it). |
 | `knowledge sync` | Seshat / Episteme | Open question 4: what syncing a local `knowledge/` directory means. |
-| `services list` / `status` | every service | Each service's `/health` (Krepis's `HealthModule`), with the dependency it reports down. |
+| `services list` / `status` | every service | Each service's `/health` (Krepis's `HealthModule`), with the dependency it reports down. Built (Services, below). |
 | `config get` / `set` / `unset` / `list` | (local) | Keramos's own configuration (Configuration, below). Built. |
 | `profile list` / `create` / `use` / `delete` | (local) | The platforms Keramos knows (Configuration, below). Built. |
 
@@ -119,6 +119,17 @@ Built (step 6, `src/commands/project.ts`, `src/projects.ts`):
 - `project create <name>`: `POST …/projects` with the organization's token; the slug from the name as `organization create`'s (or `--slug`), `--description`; Polis gives the creator a role in it and refuses a taken slug (exit 1). `--use` then uses it.
 - `project archive <project>`: always named, never the current one by default; archived as read (`If-Match` with the version listed, so a change in between is Polis's `412`), and "archived already" when it was. Archiving the current project says so. Deleting an archived project stays in Atlas (`../docs/deletion.md`).
 - **Tests:** the fake Polis answers projects (listed one per page, one by ID, created, archived with `If-Match`) with the organization's token only (`project.spec.ts`).
+
+## Services
+
+Built (step 7, `src/commands/services.ts`, `src/health.ts`):
+
+- `services list` is local: every service Keramos knows (`src/services.ts`), its URL in the current profile and where that comes from (`override`: the profile's `services.<service>.url`; `domain`: `https://<host>.<domain>`; `local`: the development port). It calls nothing.
+- `services status [service...]` asks each service (all by default, in parallel) for `GET /health`: public, unversioned, no token, so not in the contracts; the report's shape is Krepis's `HealthReport`, mirrored in `health.ts` since Keramos never imports Krepis. Each line shows the service's own status (`ok`, `degraded`, `down`), or `unreachable` (no answer within `--timeout`, 5 s by default, or refused) or `unknown` (an answer that isn't a health report, such as a wrong URL's 404), how long it took, and the checks it reports down (required first, optional ones marked, with their error). JSON is `{ items, nextCursor: null }`, each item the service, its URL, status, time and the report or error.
+- **Exit code 1** when any service is `down`, `unreachable` or `unknown`; `degraded` (an optional dependency down) still counts as up, as Krepis answers it `200`. A service name Keramos doesn't know is exit 2.
+- In a deployment only the services Faber routes publicly can answer (Polis, Pistis, Proxenos, Hephaestus and Kerykes so far); the others are `unreachable` from outside until their descriptor has a `route` (open question 8), or give their URL with `config set services.<service>.url`.
+- **Clients** for the next step: `openapi-ts.config.ts` generates Polis's, Agora's, Hephaestus's, Seshat's and Loculus's from the contracts into `src/clients/<service>/generated/` (committed, `pnpm generate:api`). Only Polis's has its wrapper yet; each of the others gets its own with the commands that call it (step 8).
+- **Tests:** a stub server answering `/<service>/health` as told (ok, degraded, down with a `503`, a 404, no answer) with every service's URL pointed at it (`services.spec.ts`).
 
 ## Configuration
 
@@ -191,7 +202,8 @@ keramos/src/
   config/             # the global file and keramos.yaml, with Zod schemas
   commands/           # one file per resource (`config.ts`, `profile.ts`), `declared.ts` for those not built yet, `run.ts` for what every action gets
   auth/               # Pistis (openid-client), the token store, credentials (refresh, API key), the loopback, the browser
-  clients/            # one client per service, behind an interface, generated from the contracts (Polis's built); problem details to errors
+  clients/            # one client per service, behind an interface, generated from the contracts (Polis, Agora, Hephaestus, Seshat, Loculus; Polis's wrapped); problem details to errors
+  health.ts           # a service's /health, as Krepis's HealthReport
   organizations.ts    # the person's memberships, and a slug or ID found among them
   projects.ts         # the organization's token, and a project found by slug or ID
 ```
@@ -246,7 +258,7 @@ Every run gets its environment (`Deps`: output streams, environment variables, w
    - A host per service.
    - A gateway.
 
-   This is the same decision as Faber's routes, so settle it there and have Keramos follow. Polis's descriptor has its route (`host: polis`) since step 4.
+   This is the same decision as Faber's routes, so settle it there and have Keramos follow. Polis's descriptor has its route (`host: polis`) since step 4. `services status` (step 7) asks every service, but routes come with the commands that need them: Agora, Seshat and Loculus with step 8; the rest are `unreachable` from outside until then (Services, above).
 9. **Distribution.** Keramos is a private workspace package, as Faber is. How do people outside this repository install it: a package registry (`@aether-os/keramos` on npm or GitHub's registry), single-file binaries, or both? It doesn't affect the code. The workspace already keeps packages publishable (root `../CLAUDE.md`).
 
 ## Roadmap
@@ -268,7 +280,7 @@ Foundation first, each step usable on its own:
 4. **Organizations (built):** `organization list` / `show` / `use` / `create`, Polis's generated client and problem details, slugs resolved for every command and `account login`, tokens per organization.
 5. **Local workspace (built):** `workspace init`, Polis's project list in its client.
 6. **Projects (built):** `project create` / `list` / `show` / `use` / `archive`.
-7. **Clients:** generation from the contracts for the services the next steps need (Polis's came with step 4), and `services list` / `status`.
+7. **Clients (built):** generation from the contracts for the services the next steps need (Polis's came with step 4), and `services list` / `status`.
 8. **Agents and knowledge:**
    - `agent create` / `list` / `show` / `publish` / `deprecate` / `archive` / `run`;
    - `knowledge search` / `ingest`.

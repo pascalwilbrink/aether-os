@@ -13,7 +13,6 @@ interface Declared {
   }[];
 }
 
-const CLIENTS = 'step 7, clients and services';
 const AGENTS = 'step 8, agents and knowledge';
 
 /**
@@ -49,18 +48,6 @@ export const DECLARED: readonly Declared[] = [
     actions: [
       { name: 'search', description: 'Search it', step: AGENTS },
       { name: 'ingest', description: 'Upload a document to it', step: AGENTS },
-    ],
-  },
-  {
-    resource: 'services',
-    description: "The platform's services",
-    actions: [
-      {
-        name: 'list',
-        description: 'The services and their addresses',
-        step: CLIENTS,
-      },
-      { name: 'status', description: "Each service's health", step: CLIENTS },
     ],
   },
 ];
