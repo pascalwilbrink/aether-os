@@ -1,6 +1,14 @@
 import type { Command } from 'commander';
 import { Credentials, isId, resourceFor } from '../auth/credentials.js';
+import { type Agora, HttpAgora } from '../clients/agora/index.js';
+import {
+  type Hephaestus,
+  HttpHephaestus,
+} from '../clients/hephaestus/index.js';
+import { HttpLoculus, type Loculus } from '../clients/loculus/index.js';
+import { HttpPistisApi, type PistisApi } from '../clients/pistis/index.js';
 import { HttpPolis, type Polis } from '../clients/polis/index.js';
+import { HttpSeshat, type Seshat } from '../clients/seshat/index.js';
 import { resolveOrganization } from '../organizations.js';
 import { Pistis } from '../auth/pistis.js';
 import type { TokenStore } from '../auth/token-store.js';
@@ -22,6 +30,8 @@ export interface Deps {
   readonly openBrowser: (url: string) => Promise<boolean>;
   /** How long `account login` waits for the browser to come back. */
   readonly loginTimeoutMs: number;
+  /** How often `agent run` asks Hephaestus for the task's activity (1 s by default). */
+  readonly pollIntervalMs?: number;
 }
 
 /** What a command's handler gets: the resolved context and where to write. */
@@ -35,6 +45,12 @@ export interface Run {
   credentials(): Credentials;
   /** Polis, at the context's URL. */
   polis(): Polis;
+  /** Each service's API, at the context's URL. */
+  pistis(): PistisApi;
+  agora(): Agora;
+  hephaestus(): Hephaestus;
+  seshat(): Seshat;
+  loculus(): Loculus;
   /** The context's organization as an ID (a slug resolved through Polis), if one is given. */
   organizationId(): Promise<string | undefined>;
   /** The resource the context's organization's token is for (the platform without one). */
@@ -80,6 +96,12 @@ export function action(
           deps.env.KERAMOS_API_KEY?.trim() || undefined,
         )),
       polis: () => (polis ??= new HttpPolis(context.serviceUrl('polis').value)),
+      pistis: () => new HttpPistisApi(context.serviceUrl('pistis').value),
+      agora: () => new HttpAgora(context.serviceUrl('agora').value),
+      hephaestus: () =>
+        new HttpHephaestus(context.serviceUrl('hephaestus').value),
+      seshat: () => new HttpSeshat(context.serviceUrl('seshat').value),
+      loculus: () => new HttpLoculus(context.serviceUrl('loculus').value),
       organizationId: () =>
         (organizationId ??= (async () => {
           const reference = context.organization.value;

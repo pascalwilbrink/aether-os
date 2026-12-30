@@ -1,7 +1,9 @@
 import { Command, CommanderError, Option } from 'commander';
 import { accountCommand } from './commands/account.js';
+import { agentCommand } from './commands/agent.js';
 import { configCommand } from './commands/config.js';
 import { declaredCommands } from './commands/declared.js';
+import { knowledgeCommand } from './commands/knowledge.js';
 import { organizationCommand } from './commands/organization.js';
 import { profileCommand } from './commands/profile.js';
 import { projectCommand } from './commands/project.js';
@@ -70,16 +72,18 @@ export function buildProgram(deps: Deps): Command {
       '\nEvery command has --help. Local commands change files here; remote ones call the platform.',
     );
 
-  for (const command of [
+  const built = [
     accountCommand(deps),
     organizationCommand(deps),
     workspaceCommand(deps),
     projectCommand(deps),
+    agentCommand(deps),
+    knowledgeCommand(deps),
     servicesCommand(deps),
     configCommand(deps),
     profileCommand(deps),
-    ...declaredCommands(),
-  ]) {
+  ];
+  for (const command of [...built, ...declaredCommands(built)]) {
     program.addCommand(helpWhenBare(command));
   }
   helpWhenBare(program);

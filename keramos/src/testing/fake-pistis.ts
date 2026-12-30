@@ -35,6 +35,11 @@ export class FakePistis {
   readonly apiKeys = new Map<string, { sub: string; organizationId: string }>();
   /** Set to refuse the next sign-ins, as for an organization one isn't a member of. */
   refuseSignIn: string | undefined;
+  /** Each organization's service accounts, as `GET …/service-accounts` lists them. */
+  readonly serviceAccounts = new Map<
+    string,
+    { id: string; name: string; status: 'active' | 'disabled' }[]
+  >();
   /** Every refresh token issued, with its grant. */
   readonly refreshTokens = new Map<string, Grant>();
   readonly requests: string[] = [];
@@ -106,6 +111,36 @@ export class FakePistis {
       body: JSON.stringify(value),
     });
     const oauthError = (error: string) => json(400, { error });
+
+    const accounts = url.pathname.match(
+      /^\/v1\/organizations\/([^/]+)\/service-accounts$/,
+    );
+    if (request.method === 'GET' && accounts) {
+      const token = request.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+      const claims = token
+        ? (JSON.parse(
+            Buffer.from(token.split('.')[1] ?? '', 'base64url').toString(),
+          ) as Record<string, unknown>)
+        : undefined;
+      if (!claims) return json(401, { status: 401, title: 'No token.' });
+      if (claims.org_id !== accounts[1])
+        return json(403, {
+          status: 403,
+          title: 'Forbidden',
+          detail: 'Not with a token for another organization.',
+        });
+      return json(200, {
+        items: (this.serviceAccounts.get(accounts[1]!) ?? []).map((a) => ({
+          ...a,
+          organizationId: accounts[1],
+          description: '',
+          createdBy: this.person.sub,
+          createdAt: '2026-12-30T10:00:00.000Z',
+          updatedAt: '2026-12-30T10:00:00.000Z',
+        })),
+        nextCursor: null,
+      });
+    }
 
     switch (`${request.method} ${url.pathname}`) {
       case 'GET /oidc/.well-known/openid-configuration':

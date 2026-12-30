@@ -54,23 +54,20 @@ describe('the program', () => {
     ).toMatchObject({ code: 2 });
   });
 
-  it('declares the commands not built yet, each failing with exit code 2 and its roadmap step', async () => {
+  it('declares the commands not built yet, each failing with exit code 2 and what it waits for', async () => {
     const sandbox = new Sandbox();
-    const list = await sandbox.run('agent', 'list');
-    expect(list).toMatchObject({ code: 2, stdout: '' });
-    expect(list.stderr).toContain("`keramos agent list` isn't implemented yet");
-    expect(list.stderr).toContain('step 8');
-    // As a problem document in JSON mode, stdout left empty.
-    const json = await sandbox.run(
-      '--output',
-      'json',
-      'agent',
-      'show',
-      'triage',
+    // Beside a resource's built actions, too.
+    const sync = await sandbox.run('knowledge', 'sync');
+    expect(sync).toMatchObject({ code: 2, stdout: '' });
+    expect(sync.stderr).toContain(
+      "`keramos knowledge sync` isn't implemented yet",
     );
+    expect(sync.stderr).toContain('open question 4');
+    // As a problem document in JSON mode, stdout left empty.
+    const json = await sandbox.run('--output', 'json', 'account', 'create');
     expect(json.stdout).toBe('');
     expect(JSON.parse(json.stderr)).toMatchObject({
-      title: expect.stringContaining('agent show'),
+      title: expect.stringContaining('account create'),
       exitCode: 2,
     });
   });

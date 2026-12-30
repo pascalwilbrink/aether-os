@@ -8,7 +8,7 @@
 
 Keramos is one `keramos` command for the people who use [Aether-os](../CLAUDE.md). Developers use it to build agents and integrations, organization owners and admins to manage their organization, and operators to see how the services are doing. It's a client, never a service: it calls the services' public APIs with the signed-in person's token, as Iris does, and every rule stays in the service that owns it.
 
-> **Status: the foundation, signing in, organizations, the local workspace, projects and the services' health are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`; `organization list`, `show`, `use`, `create`; `workspace init`; `project list`, `show`, `use`, `create`, `archive`; `services list`, `status`); Pistis and Polis are called, and every service's `/health`. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
+> **Status: the foundation, signing in, organizations, the local workspace, projects, the services' health, agents and knowledge are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`; `organization list`, `show`, `use`, `create`; `workspace init`; `project list`, `show`, `use`, `create`, `archive`; `services list`, `status`; `agent list`, `show`, `create`, `publish`, `deprecate`, `archive`, `run`; `knowledge search`, `ingest`). Every command of the design is declared, and those not built yet say what they wait for. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
 
 ## Trying it
 
@@ -22,7 +22,7 @@ node keramos/dist/cli.js organization list
 node keramos/dist/cli.js organization use acme  # signs in to it, then every command acts there
 ```
 
-## What it will do
+## What it does
 
 Commands take the form `keramos <resource> <action>`, and every one has `--help` and runs without prompts when its flags are given.
 
@@ -33,7 +33,7 @@ keramos project use platform-team       # choose the project (a Polis project)
 keramos workspace init                  # a local workspace: keramos.yaml in this directory
 keramos agent create --file agent.yaml  # agents and their versions, in Agora
 keramos agent publish my-agent
-keramos agent run my-agent              # a Hephaestus task, followed until it ends
+keramos agent run my-agent "Sort the new issues" --as ci-bot   # a Hephaestus task as a service account, followed until it ends
 keramos knowledge search "release process"
 keramos knowledge ingest docs/runbook.pdf
 keramos services status                 # every service's health
@@ -46,6 +46,6 @@ keramos services status                 # every service's health
 
 Later resources follow the same pattern as their services are ready: tasks, workflows, automations, work, policies, files, keys and budgets.
 
-## Before it's built
+## Still open
 
-A few questions are still open: how people sign up, what `knowledge sync` means, and signing in to several organizations at once. Until those are settled, use Iris and Atlas, or the services' APIs ([`contracts/`](../contracts)).
+A few questions are still open: how people sign up, what `knowledge sync` means, and signing in to several organizations at once. For those, use Iris and Atlas, or the services' APIs ([`contracts/`](../contracts)).

@@ -48,6 +48,9 @@ import type {
   CreateSkillVersionData,
   CreateSkillVersionErrors,
   CreateSkillVersionResponses,
+  DeprecateAgentVersionData,
+  DeprecateAgentVersionErrors,
+  DeprecateAgentVersionResponses,
   DeprecateSkillVersionData,
   DeprecateSkillVersionErrors,
   DeprecateSkillVersionResponses,
@@ -341,6 +344,33 @@ export const publishAgentVersion = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/publish',
+    ...options,
+  });
+
+/**
+ * Deprecates the published version without publishing another, so the
+ * agent has none published (its `latestVersionId` is null): new tasks
+ * can't run it, tasks that pinned the version keep running, and
+ * publishing a draft later makes that one live. Deprecating a deprecated version returns it unchanged; a
+ * draft can't be deprecated (409, `AGENT_VERSION_INVALID_TRANSITION`),
+ * nor a version of an archived agent (409, `AGENT_ARCHIVED`).
+ * Publishes `agent-version.deprecated`.
+ *
+ */
+export const deprecateAgentVersion = <ThrowOnError extends boolean = false>(
+  options: Options<DeprecateAgentVersionData, ThrowOnError>,
+): RequestResult<
+  DeprecateAgentVersionResponses,
+  DeprecateAgentVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeprecateAgentVersionResponses,
+    DeprecateAgentVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/deprecate',
     ...options,
   });
 

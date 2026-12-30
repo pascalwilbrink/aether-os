@@ -31,6 +31,15 @@ export class Output {
     }
   }
 
+  /**
+   * A line of progress as it happens (a task's activity): stdout for people,
+   * stderr in JSON mode, where stdout holds the result alone.
+   */
+  line(text: string): void {
+    if (this.format === 'json') this.io.stderr(`${text}\n`);
+    else this.io.stdout(`${text}\n`);
+  }
+
   /** A note for a person (a change made, a warning): stderr, so stdout stays the result. */
   note(text: string): void {
     this.io.stderr(`${text}\n`);

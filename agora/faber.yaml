@@ -5,6 +5,11 @@ service: agora
 kind: nest-service
 port: 3008
 image: aether-os/agora
+# Public for Keramos, which manages agents with the person's own token
+# (../keramos/CLAUDE.md, open question 8).
+route:
+  host: agora
+  path: /
 replicas:
   min: 2
   max: 4

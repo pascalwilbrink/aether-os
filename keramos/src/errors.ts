@@ -37,7 +37,7 @@ export class NotImplementedError extends KeramosError {
     super(
       `\`keramos ${command}\` isn't implemented yet.`,
       2,
-      `It comes with ${step} (keramos/CLAUDE.md, Roadmap).`,
+      `It waits for ${step} (keramos/CLAUDE.md).`,
     );
   }
 }

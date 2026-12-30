@@ -296,7 +296,7 @@ export class AgentsService {
   async recordVersionChange(
     organizationId: string,
     agentId: string,
-    latestVersionId?: string,
+    latestVersionId?: string | null,
   ): Promise<number> {
     const entity = await this.load(organizationId, agentId, true);
     if (latestVersionId !== undefined) {

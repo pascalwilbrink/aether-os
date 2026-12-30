@@ -9,36 +9,25 @@ interface Declared {
     readonly description: string;
     /** Local actions change files here; remote ones call the platform. */
     readonly local?: boolean;
-    readonly step: string;
+    /** What it waits for: a roadmap step or an open question. */
+    readonly waitsFor: string;
   }[];
 }
 
-const AGENTS = 'step 8, agents and knowledge';
-
 /**
  * The commands of the design (CLAUDE.md, Command structure) not built yet:
- * listed in help, each failing with exit code 2 and the roadmap step that
- * brings it. Building one moves it into a resource's own file.
+ * listed in help, each failing with exit code 2 and what it waits for.
+ * Building one moves it into a resource's own file.
  */
 export const DECLARED: readonly Declared[] = [
   {
-    resource: 'agent',
-    description: 'Agents and their versions in Agora',
+    resource: 'account',
+    description: 'Signing in to Aether-os through Pistis',
     actions: [
-      { name: 'list', description: "The organization's agents", step: AGENTS },
-      { name: 'show', description: 'One agent and its versions', step: AGENTS },
       {
         name: 'create',
-        description: 'Create an agent, from flags or a file',
-        step: AGENTS,
-      },
-      { name: 'publish', description: 'Publish a version', step: AGENTS },
-      { name: 'deprecate', description: 'Deprecate a version', step: AGENTS },
-      { name: 'archive', description: 'Archive an agent', step: AGENTS },
-      {
-        name: 'run',
-        description: 'Run the agent on a task in Hephaestus and follow it',
-        step: AGENTS,
+        description: 'Create an account in Pistis',
+        waitsFor: 'open question 2 (Pistis has no self-service sign-up)',
       },
     ],
   },
@@ -46,17 +35,30 @@ export const DECLARED: readonly Declared[] = [
     resource: 'knowledge',
     description: "The project's knowledge in Seshat",
     actions: [
-      { name: 'search', description: 'Search it', step: AGENTS },
-      { name: 'ingest', description: 'Upload a document to it', step: AGENTS },
+      {
+        name: 'sync',
+        description: 'Sync a local knowledge/ directory',
+        local: true,
+        waitsFor: 'open question 4 (what syncing means)',
+      },
     ],
   },
 ];
 
-export function declaredCommands(): Command[] {
-  return DECLARED.map((declared) => {
-    const resource = new Command(declared.resource).description(
-      declared.description,
-    );
+/**
+ * Adds the declared actions to the resources built already (`built`), and
+ * returns the resources that have none built yet.
+ */
+export function declaredCommands(built: readonly Command[]): Command[] {
+  const added: Command[] = [];
+  for (const declared of DECLARED) {
+    let resource = built.find((c) => c.name() === declared.resource);
+    if (!resource) {
+      resource = new Command(declared.resource).description(
+        declared.description,
+      );
+      added.push(resource);
+    }
     for (const entry of declared.actions) {
       resource
         .command(entry.name)
@@ -68,10 +70,10 @@ export function declaredCommands(): Command[] {
         .action(() => {
           throw new NotImplementedError(
             `${declared.resource} ${entry.name}`,
-            entry.step,
+            entry.waitsFor,
           );
         });
     }
-    return resource;
-  });
+  }
+  return added;
 }

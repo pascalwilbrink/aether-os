@@ -22,6 +22,7 @@ export class Sandbox {
   tokenStore: TokenStore = new MemoryTokenStore();
   openBrowser: (url: string) => Promise<boolean> = () => Promise.resolve(false);
   loginTimeoutMs = 2000;
+  pollIntervalMs = 1;
 
   constructor(env: NodeJS.ProcessEnv = {}) {
     mkdirSync(this.home, { recursive: true });
@@ -54,6 +55,7 @@ export class Sandbox {
       tokenStore: this.tokenStore,
       openBrowser: this.openBrowser,
       loginTimeoutMs: this.loginTimeoutMs,
+      pollIntervalMs: this.pollIntervalMs,
     });
     return { code, stdout, stderr };
   }

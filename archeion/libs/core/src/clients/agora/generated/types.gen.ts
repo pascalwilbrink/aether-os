@@ -1643,6 +1643,68 @@ export type PublishAgentVersionResponses = {
 export type PublishAgentVersionResponse =
   PublishAgentVersionResponses[keyof PublishAgentVersionResponses];
 
+export type DeprecateAgentVersionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    agentId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/deprecate';
+};
+
+export type DeprecateAgentVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeprecateAgentVersionError =
+  DeprecateAgentVersionErrors[keyof DeprecateAgentVersionErrors];
+
+export type DeprecateAgentVersionResponses = {
+  /**
+   * Deprecated
+   */
+  200: AgentVersionResponse;
+};
+
+export type DeprecateAgentVersionResponse =
+  DeprecateAgentVersionResponses[keyof DeprecateAgentVersionResponses];
+
 export type OpenAgentVersionTrialData = {
   body?: never;
   path: {
