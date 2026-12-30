@@ -83,6 +83,13 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
 
    pistis also reads and writes tenants' secrets (Krepis's \`SecretStore\`, with the same token): add those paths to its policy, as its \`CLAUDE.md\` names them (open question 1).
 
+   With backups (\`aether:backup\`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:
+
+   \`\`\`bash
+   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | kubectl exec -i -n aether openbao-0 -- bao policy write openbao-snapshot -
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/openbao-snapshot bound_service_account_names=openbao-snapshot bound_service_account_namespaces=aether policies=openbao-snapshot ttl=15m
+   \`\`\`
+
 5. **Load the secrets** the descriptors name, each under \`value\`:
 
    \`\`\`bash
@@ -91,11 +98,12 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
 
    | Path | Service | Variable |
    |---|---|---|
+   | \`platform/backups/secret-access-key\` | platform (backups, with aether:backup; a copy offline with the unseal keys) | \`its secret key\` |
    | \`platform/services/gamma/api-secret\` | gamma | \`API_SECRET\` |
 
    Pistis reads every Pistis client’s secret too (\`platform/pistis-clients/…\`, in \`PISTIS_CLIENTS\`): make each at least 16 characters that are safe inside a JSON string, such as \`openssl rand -hex 32\`.
 
-6. **Tell the platform**, and deploy it again:
+6. **Tell the platform**, and deploy it again: that also starts the backups, with \`aether:backup\` (RESTORE.md):
 
    \`\`\`bash
    pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform
@@ -116,6 +124,317 @@ runtime:
   options:
     packagemanager: pnpm
 main: index.ts
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/RESTORE.md 1`] = `
+"<!-- Written by \`faber generate\` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->
+
+# Restoring the platform
+
+How to bring this deployment, on the **kubernetes** target, back to one moment from its backups (\`aether:backup\`, \`../../docs/backups.md\`): every service's database, Loculus's files and OpenBao together, never one service or one organization alone. Backups are kept 35 days by default (\`aether:backup.retentionDays\`). Faber runs none of these steps.
+
+You need: the backup bucket's credentials (kept offline with OpenBao's unseal keys, since OpenBao may be what was lost), the unseal keys themselves, and \`rclone\` with the remote \`backup\` set up for the bucket (\`rclone config\`).
+
+The databases: \`gamma\`.
+
+1. **Choose the moment**, in UTC: the last moment before the data was lost or damaged, or the latest backup after losing the host or cluster. Every step below uses it (\`$MOMENT\`, e.g. \`2026-12-29T10:00:00Z\`).
+
+2. **List what was erased since**: a restore brings it back. The erasure ledger (with \`aether:backup.ledgerAccessKeyId\`) has every account Pistis erased and every organization and project Polis deleted, or whose deletion was asked or cancelled, one object each, named by time; take those from the moment on:
+
+   \`\`\`bash
+   after=$(date -u -d "$MOMENT" +%Y%m%dT%H%M%S)
+   rclone lsf backup:<bucket>/<prefix>erasures/ | awk -v after="$after" '$0 >= after' |
+     while read -r name; do rclone cat "backup:<bucket>/<prefix>erasures/$name"; done > erasures.jsonl
+   \`\`\`
+
+   Each line is one erasure: its \`eventType\` (\`user.deleted\`, \`organization.deletion-requested\`, \`organization.deletion-cancelled\`, \`organization.deleted\`, \`project.deleted\`), \`occurredAt\` and the IDs (\`payload\`). Without a ledger, or to cross-check it, ask the damaged databases while they can still be read:
+
+   \`\`\`bash
+   kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres -d pistis -c "SELECT id FROM users WHERE status = 'deleted' AND deleted_at > '$MOMENT'"
+   kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres -d polis -c "SELECT id, status FROM organizations WHERE deletion_requested_at > '$MOMENT'"
+   \`\`\`
+
+   (Projects deleted since leave no row: only the ledger, or Mnemon's audit log, has them.)
+
+3. **Stop the services**: \`kubectl scale deployment -n aether --all --replicas=0\`, so nothing writes while the data is replaced.
+
+4. **OpenBao**, only if it was lost (its data, or the whole host or cluster): its newest snapshot taken before the moment, restored into a fresh OpenBao. Initialize the fresh one (\`bao operator init\`, keys thrown away after), unseal it with those new keys, restore with the new root token, then it's the old OpenBao: unseal it with the **original** keys kept offline.
+
+   \`\`\`bash
+   rclone lsf backup:<bucket>/<prefix>openbao/   # pick the newest before $MOMENT
+   rclone copy backup:<bucket>/<prefix>openbao/<name> .
+   kubectl cp <name> aether/openbao-0:/tmp/openbao.snap
+   kubectl exec -it -n aether openbao-0 -- bao operator raft snapshot restore -force /tmp/openbao.snap   # BAO_TOKEN: the fresh one's root token
+   kubectl exec -it -n aether openbao-0 -- bao operator unseal   # once per original key
+   \`\`\`
+
+5. **Postgres**: a new cluster recovered from the bucket to the moment (CloudNativePG's \`bootstrap.recovery\`), which then replaces the old one. Write it beside the old one:
+
+   \`\`\`yaml
+   apiVersion: postgresql.cnpg.io/v1
+   kind: Cluster
+   metadata: { name: aether-postgres-restored, namespace: aether }
+   spec:
+     instances: 1
+     imageName: <the platform cluster's image>
+     storage: { size: <its size> }
+     bootstrap:
+       recovery:
+         source: aether-postgres
+         recoveryTarget: { targetTime: "$MOMENT" }
+     externalClusters:
+       - name: aether-postgres
+         barmanObjectStore: <the platform cluster's spec.backup.barmanObjectStore>
+   \`\`\`
+
+   Once it's ready, check it (step 11's counts), then delete the old cluster and recreate \`aether-postgres\` from the restored one the same way (\`source: aether-postgres-restored\`, its own backups), or point the services' \`DATABASE_URL\` hosts at \`aether-postgres-restored-rw\` until then. Roles and passwords come back with it.
+
+6. **RabbitMQ**: empty it (the services declare their queues again when they start): \`kubectl exec -n aether aether-rabbitmq-server-0 -- sh -c 'rabbitmqctl list_queues -q name | xargs -r -n1 rabbitmqctl delete_queue'\`.
+
+7. **Send the last hour's events again**: in every database, mark the outbox's recently published events as unpublished; the services' relays send them again and every consumer drops the ones it had already handled (inboxes remember 30 days):
+
+   \`\`\`bash
+   for db in gamma; do
+     kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres -d "$db" -c "UPDATE outbox SET published_at = NULL WHERE published_at > timestamptz '$MOMENT' - interval '1 hour'"
+   done
+   \`\`\`
+
+8. **Start the services** in the order \`faber list --order\` prints (\`pulumi up\` in each, which scales them back); their migrations run first, bringing an older schema forward.
+
+9. **Re-apply the erasures** of step 2, in their order: each \`user.deleted\` with Pistis's \`DELETE /v1/users/{userId}\` (a platform token with \`platform:manage\`); an organization deleted since whose deletion was asked before the moment comes back \`deleting\` past its grace period, and Polis deletes it again by itself; one whose deletion was asked since (and not cancelled after) is asked again by its owners, with a new grace period (\`../../docs/backups.md\`, open question 4); each \`project.deleted\` by an owner or admin, archiving the project and deleting it again (Atlas). Every service then purges what it held for them again. Re-applying writes them to the ledger again, which is harmless.
+
+10. **Check** it: every service's \`/health\` answers \`200\`; the main tables' row counts are close to what they were; a few of Loculus's files download and match their SHA-256; a person signs in. Then tell the organizations what happened after the moment and is lost. Record the date and how long it took.
+
+## Drills
+
+Monthly, and after any change to how backups are taken, run the drill (\`drill.sh\`, beside this file): it restores the newest backups into throwaway copies beside the live platform (a CloudNativePG cluster \`aether-drill\` recovered from the bucket, and a pod \`aether-drill-openbao\`), checks every database, a sample of Loculus's files and OpenBao's snapshot, writes the result and the time it took to the bucket's \`drills/\`, and removes the copies. It exits 1 when a check failed.
+
+\`\`\`bash
+BACKUP_PATH=<bucket>/<prefix> DRILL_UNSEAL_KEYS=<a file with the original keys> bash deploy/platform/drill.sh
+\`\`\`
+
+It doesn't start the services: once a year, or after a large change, restore into a separate stack following the steps above, and run the e2e flow against it (\`pnpm --filter @aether-os/e2e flow\`).
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/drill.sh 1`] = `
+"#!/usr/bin/env bash
+# Written by \`faber generate\` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here.
+#
+# The restore drill (../../docs/backups.md, Restore drills) on the kubernetes target:
+# restores the newest backups into throwaway copies beside the live platform,
+# checks them, writes the result to the bucket's drills/ and removes the copies.
+#
+#   BACKUP_PATH=<bucket>/<prefix> bash deploy/platform/drill.sh
+#
+# Needs rclone with the remote \`backup\` set up for the bucket (as RESTORE.md),
+# kubectl for the platform's cluster and sha256sum.
+#   DRILL_MOMENT          restore to this moment (UTC, 2026-12-29T10:00:00Z) instead of the newest
+#   DRILL_FILES_SAMPLE    how many of Loculus's files to check (20)
+#   DRILL_UNSEAL_KEYS     a file with OpenBao's original unseal keys, one a line (optional)
+#   DRILL_KEEP=1          leave the copies running, to look at them
+#   DRILL_NAMESPACE       the platform's namespace (aether)
+#   DRILL_STORAGE         the recovered cluster's volume (20Gi)
+#   DRILL_TIMEOUT         seconds to wait for its recovery (3600)
+set -euo pipefail
+
+: "\${BACKUP_PATH:?set BACKUP_PATH to the backup bucket and its prefix, e.g. aether-backups/prod/}"
+P="\${BACKUP_PATH%/}"
+MOMENT="\${DRILL_MOMENT:-}"
+SAMPLE="\${DRILL_FILES_SAMPLE:-20}"
+DATABASES=(gamma)
+
+WORK=$(mktemp -d)
+STARTED=$(date -u +%Y%m%dT%H%M%SZ)
+START_SECONDS=$(date +%s)
+REPORT="$WORK/report.txt"
+FAILED=0
+pass() { echo "PASS $*" | tee -a "$REPORT"; }
+warn() { echo "WARN $*" | tee -a "$REPORT"; }
+fail() { echo "FAIL $*" | tee -a "$REPORT"; FAILED=1; }
+note() { echo "     $*" >> "$REPORT"; }
+need() { command -v "$1" > /dev/null || { echo "drill: needs $1" >&2; exit 2; }; }
+need rclone
+need sha256sum
+
+LIMIT=""
+if [ -n "$MOMENT" ]; then LIMIT=$(date -u -d "$MOMENT" +%Y%m%dT%H%M%SZ); fi
+# The newest backup in a folder of the bucket whose name matches, taken at or
+# before the moment (names carry when they were taken, in UTC).
+newest() {
+  rclone lsf "backup:$P/$1" | sed 's:/$::' | grep -E "$2" | sort |
+    awk -v limit="$LIMIT" '{ at = $0; sub(/^openbao-/, "", at); sub(/\\.snap$/, "", at); if (limit == "" || at <= limit) print }' |
+    tail -n 1
+}
+
+echo "drill $STARTED, kubernetes, backup:$P, moment \${MOMENT:-the newest backups}" > "$REPORT"
+
+need kubectl
+NS="\${DRILL_NAMESPACE:-aether}"
+LIVE=1
+for kind in cluster/aether-drill pod/aether-drill-openbao; do
+  if kubectl get -n "$NS" "$kind" > /dev/null 2>&1; then echo "drill: $kind is left from an earlier drill: kubectl delete -n $NS $kind" >&2; exit 2; fi
+done
+
+cleanup() {
+  if [ "\${DRILL_KEEP:-}" = 1 ]; then
+    echo "kept: cluster/aether-drill and pod/aether-drill-openbao in $NS, $WORK"
+  else
+    kubectl delete -n "$NS" cluster/aether-drill pod/aether-drill-openbao --ignore-not-found --wait=false > /dev/null 2>&1 || true
+    rm -rf "$WORK"
+  fi
+}
+trap cleanup EXIT
+
+pg_drill() { kubectl exec -i -n "$NS" aether-drill-1 -c postgres -- psql -U postgres -v ON_ERROR_STOP=1 -At "$@"; }
+pg_live() { kubectl exec -i -n "$NS" aether-postgres-1 -c postgres -- psql -U postgres -v ON_ERROR_STOP=1 -At "$@"; }
+
+# Postgres: a second CloudNativePG cluster recovered from the live one's
+# Barman backups (its base backups and WAL in the bucket), archiving nothing.
+restore_postgres() {
+  local store image target=""
+  store=$(kubectl get cluster aether-postgres -n "$NS" -o jsonpath='{.spec.backup.barmanObjectStore}')
+  image=$(kubectl get cluster aether-postgres -n "$NS" -o jsonpath='{.spec.imageName}')
+  if [ -z "$store" ]; then fail "postgres: the cluster aether-postgres has no backups (aether:backup)"; return 1; fi
+  if [ -n "$MOMENT" ]; then target="recoveryTarget: { targetTime: \\"$MOMENT\\" }"; fi
+  kubectl apply -f - > /dev/null << EOF
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: aether-drill
+  namespace: $NS
+  labels: { app.kubernetes.io/part-of: aether-os, aether-os/drill: "true" }
+spec:
+  instances: 1
+  imageName: $image
+  storage: { size: \${DRILL_STORAGE:-20Gi} }
+  bootstrap:
+    recovery:
+      source: aether-postgres
+      $target
+  externalClusters:
+    - name: aether-postgres
+      barmanObjectStore: $store
+EOF
+  if kubectl wait -n "$NS" cluster/aether-drill --for=condition=Ready --timeout="\${DRILL_TIMEOUT:-3600}s" > /dev/null; then
+    BACKUP_TIME="\${MOMENT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+    pass "postgres: recovered to \${MOMENT:-the newest WAL}"
+    return 0
+  fi
+  fail "postgres: the recovered cluster wasn't ready in \${DRILL_TIMEOUT:-3600} seconds"
+  kubectl get -n "$NS" cluster/aether-drill -o jsonpath='{.status.phase}: {.status.phaseReason}' 2>&1 | while read -r line; do note "$line"; done
+  return 1
+}
+
+bao_drill() { kubectl exec -i -n "$NS" aether-drill-openbao -- env BAO_ADDR=http://127.0.0.1:8200 \${BAO_DRILL_TOKEN:+BAO_TOKEN="$BAO_DRILL_TOKEN"} bao "$@"; }
+openbao_up() {
+  local image
+  image=$(kubectl get statefulset openbao -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}')
+  kubectl apply -f - > /dev/null << EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aether-drill-openbao
+  namespace: $NS
+  labels: { app.kubernetes.io/part-of: aether-os, aether-os/drill: "true" }
+spec:
+  restartPolicy: Never
+  securityContext: { runAsUser: 100, runAsNonRoot: true, fsGroup: 1000 }
+  containers:
+    - name: openbao
+      image: $image
+      args: [server]
+      env: [{ name: BAO_LOCAL_CONFIG, value: '{"storage":{"raft":{"path":"/openbao/file","node_id":"openbao-0"}},"listener":{"tcp":{"address":"127.0.0.1:8200","tls_disable":true}},"api_addr":"http://127.0.0.1:8200","cluster_addr":"http://127.0.0.1:8201","disable_mlock":true,"ui":false}' }]
+      securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      volumeMounts: [{ name: data, mountPath: /openbao/file }, { name: tmp, mountPath: /tmp }]
+  volumes: [{ name: data, emptyDir: {} }, { name: tmp, emptyDir: {} }]
+EOF
+  kubectl wait -n "$NS" pod/aether-drill-openbao --for=condition=Ready --timeout=300s > /dev/null
+}
+openbao_copy() { kubectl cp "$1" "$NS/aether-drill-openbao:/tmp/openbao.snap" > /dev/null; }
+
+
+# Every database: there, with its migrations table; its tables' rows beside
+# the live ones (what happened after the backup isn't in it, so fewer rows
+# are expected; a table with less than half is worth a look).
+counts() {
+  echo "SELECT format('SELECT %L, count(*) FROM %I', table_name, table_name) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name \\\\gexec" |
+    "$1" -d "$2" | LC_ALL=C sort -t '|' -k 1,1
+}
+check_databases() {
+  local db last tables low
+  for db in "\${DATABASES[@]}"; do
+    if [ "$(pg_drill -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = '$db'")" != 1 ]; then
+      fail "postgres: the database $db is missing"
+      continue
+    fi
+    if ! last=$(pg_drill -d "$db" -c 'SELECT name FROM migrations ORDER BY id DESC LIMIT 1' 2> /dev/null); then
+      fail "postgres: $db has no migrations table"
+      continue
+    fi
+    if ! counts pg_drill "$db" > "$WORK/$db.drill"; then
+      fail "postgres: $db's tables couldn't be counted"
+      continue
+    fi
+    tables=$(wc -l < "$WORK/$db.drill")
+    pass "postgres: $db, $tables tables, its last migration \${last:-none}"
+    if [ "$LIVE" = 1 ] && counts pg_live "$db" > "$WORK/$db.live" 2> /dev/null; then
+      low=$(LC_ALL=C join -t '|' -a 2 -e 0 -o 0,1.2,2.2 "$WORK/$db.drill" "$WORK/$db.live" |
+        awk -F '|' '$3 > 0 && $2 * 2 < $3 { printf "%s %s of %s; ", $1, $2, $3 }')
+      if [ -n "$low" ]; then warn "postgres: $db has fewer rows than live in: $low"; fi
+    fi
+  done
+}
+
+# OpenBao: a fresh one, initialized with a throwaway key, takes the newest
+# snapshot; the snapshot's own keys (the original ones) unseal it after.
+check_openbao() {
+  local snap init key status
+  snap=$(newest openbao '^openbao-[0-9]{8}T[0-9]{6}Z\\.snap$')
+  if [ -z "$snap" ]; then fail "openbao: no snapshot\${LIMIT:+ at or before $MOMENT}"; return; fi
+  rclone copyto "backup:$P/openbao/$snap" "$WORK/openbao.snap"
+  openbao_up
+  for _ in $(seq 60); do
+    status=0
+    bao_drill status > /dev/null 2>&1 || status=$?
+    if [ "$status" = 2 ]; then break; fi
+    sleep 2
+  done
+  init=$(bao_drill operator init -key-shares=1 -key-threshold=1)
+  key=$(echo "$init" | awk '/^Unseal Key 1:/ { print $4 }')
+  BAO_DRILL_TOKEN=$(echo "$init" | awk '/^Initial Root Token:/ { print $4 }')
+  bao_drill operator unseal "$key" > /dev/null
+  openbao_copy "$WORK/openbao.snap"
+  if ! bao_drill operator raft snapshot restore -force /tmp/openbao.snap; then
+    fail "openbao: the snapshot $snap didn't restore"
+    return
+  fi
+  pass "openbao: snapshot $snap restored"
+  BAO_DRILL_TOKEN=""
+  if [ -z "\${DRILL_UNSEAL_KEYS:-}" ]; then
+    warn "openbao: not unsealed with the original keys (DRILL_UNSEAL_KEYS not given)"
+    return
+  fi
+  while read -r key; do
+    if [ -n "$key" ]; then bao_drill operator unseal "$key" < /dev/null > /dev/null 2>&1 || true; fi
+  done < "$DRILL_UNSEAL_KEYS"
+  status=0
+  bao_drill status > /dev/null 2>&1 || status=$?
+  if [ "$status" = 0 ]; then pass "openbao: unsealed with the original keys"
+  else fail "openbao: still sealed after the original keys"; fi
+}
+
+if restore_postgres; then
+  check_databases
+fi
+check_openbao
+
+ELAPSED=$(($(date +%s) - START_SECONDS))
+echo "recovery time: $ELAPSED seconds (the data, without starting the services)" | tee -a "$REPORT"
+if [ "$FAILED" = 0 ]; then echo "result: passed" >> "$REPORT"; else echo "result: failed" >> "$REPORT"; fi
+rclone rcat "backup:$P/drills/$STARTED.txt" < "$REPORT" || echo "drill: couldn't write the report to backup:$P/drills/" >&2
+exit "$FAILED"
 "
 `;
 

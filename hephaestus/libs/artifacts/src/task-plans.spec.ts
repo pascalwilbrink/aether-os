@@ -1,6 +1,12 @@
 import type { ApiTypes } from '@hephaestus/core';
 
-import { creationOrder, planProblems, type PlanInput } from './task-plans.js';
+import {
+  creationOrder,
+  effectiveDependencies,
+  planNesting,
+  planProblems,
+  type PlanInput,
+} from './task-plans.js';
 
 function entry(
   key: string,
@@ -107,7 +113,190 @@ describe('planProblems', () => {
   });
 });
 
+describe('planProblems with groups and milestones', () => {
+  it('accepts groups, milestones and a template entry', () => {
+    expect(
+      planProblems(
+        plan(
+          [
+            entry('backend', { milestoneKey: 'build' }),
+            entry('model', { parentKey: 'backend' }),
+            entry('api', { parentKey: 'backend', dependsOn: ['model'] }),
+            entry('docs', {
+              milestoneKey: 'ship',
+              template: { templateId: crypto.randomUUID() },
+            }),
+          ],
+          {
+            outcomeEntryKey: 'backend',
+            milestones: [
+              { key: 'build', title: 'Built' },
+              { key: 'ship', title: 'Shipped', dependsOn: ['build'] },
+            ],
+          },
+        ),
+        false,
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses what a group can't have, and a template with an agent", () => {
+    expect(
+      planProblems(
+        plan([
+          entry('group', {
+            agentId: crypto.randomUUID(),
+            inputFiles: [{ fileId: crypto.randomUUID() }],
+          }),
+          entry('part', { parentKey: 'group' }),
+          entry('templated', {
+            agentId: crypto.randomUUID(),
+            template: { templateId: crypto.randomUUID() },
+          }),
+        ]),
+        false,
+      ),
+    ).toEqual([
+      "group has parts, so it doesn't run itself: give its parts an agent, input files instead.",
+      'templated is made from a template, which names its agent: leave out agentId.',
+    ]);
+  });
+
+  it('refuses unknown groups and milestones, and an outcome inside a group', () => {
+    expect(
+      planProblems(
+        plan(
+          [
+            entry('a', { parentKey: 'gone', milestoneKey: 'nowhere' }),
+            entry('g'),
+            entry('b', { parentKey: 'g' }),
+          ],
+          {
+            outcomeEntryKey: 'b',
+            milestones: [{ key: 'empty', title: 'Nothing' }],
+          },
+        ),
+        false,
+      ),
+    ).toEqual([
+      'The milestone empty has no entries; give it some or leave it out.',
+      "a belongs to the milestone nowhere, which isn't a milestone of the plan.",
+      "a is part of gone, which isn't an entry of the plan.",
+      'The outcome entry b is part of g; name an entry that is part of no other.',
+    ]);
+  });
+
+  it('refuses groups too deep, a dependency within the family and a part cycle', () => {
+    expect(
+      planProblems(
+        plan([
+          entry('a'),
+          entry('b', { parentKey: 'a' }),
+          entry('c', { parentKey: 'b' }),
+          entry('d', { parentKey: 'c', dependsOn: ['a'] }),
+        ]),
+        false,
+      ),
+    ).toEqual([
+      'd is 3 groups deep; groups nest at most 2 deep.',
+      'd depends on a, which it is part of or which is part of it.',
+    ]);
+    expect(
+      planProblems(
+        plan([entry('a', { parentKey: 'b' }), entry('b', { parentKey: 'a' })]),
+        false,
+      ),
+    ).toEqual(['The entries are parts of each other in a cycle: a → b → a.']);
+  });
+
+  it('finds a wait that never ends through a group', () => {
+    // x waits for the group, which waits for its part, which waits for x.
+    const problems = planProblems(
+      plan([
+        entry('group'),
+        entry('part', { parentKey: 'group', dependsOn: ['x'] }),
+        entry('x', { dependsOn: ['group'] }),
+      ]),
+      false,
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^The entries depend on each other in a cycle/);
+  });
+
+  it('finds milestones in a cycle', () => {
+    expect(
+      planProblems(
+        plan(
+          [
+            entry('a', { milestoneKey: 'm1' }),
+            entry('b', { milestoneKey: 'm2' }),
+          ],
+          {
+            milestones: [
+              { key: 'm1', title: 'One', dependsOn: ['m2'] },
+              { key: 'm2', title: 'Two', dependsOn: ['m1'] },
+            ],
+          },
+        ),
+        false,
+      ),
+    ).toEqual([
+      'The milestones depend on each other in a cycle: m1 → m2 → m1.',
+    ]);
+  });
+});
+
+describe('effectiveDependencies', () => {
+  it("adds earlier milestones' entries and the group's own dependencies", () => {
+    const dependencies = effectiveDependencies(
+      plan(
+        [
+          entry('design', { milestoneKey: 'm1' }),
+          entry('group', { dependsOn: ['design'], milestoneKey: 'm2' }),
+          entry('part', { parentKey: 'group' }),
+          entry('late', { milestoneKey: 'm2' }),
+        ],
+        {
+          milestones: [
+            { key: 'm1', title: 'One' },
+            { key: 'm2', title: 'Two', dependsOn: ['m1'] },
+          ],
+        },
+      ),
+    );
+    expect(Object.fromEntries(dependencies)).toEqual({
+      design: [],
+      group: ['design'],
+      part: ['design'],
+      late: ['design'],
+    });
+  });
+});
+
+describe('planNesting', () => {
+  it('counts the groups above the deepest entry', () => {
+    expect(planNesting([entry('a')])).toBe(0);
+    expect(
+      planNesting([
+        entry('a'),
+        entry('b', { parentKey: 'a' }),
+        entry('c', { parentKey: 'b' }),
+      ]),
+    ).toBe(2);
+  });
+});
+
 describe('creationOrder', () => {
+  it('puts parts after their group, and a group before what it waits for', () => {
+    expect(
+      creationOrder([
+        entry('part', { parentKey: 'group' }),
+        entry('group', { dependsOn: ['first'] }),
+        entry('first'),
+      ]).map((e) => e.key),
+    ).toEqual(['group', 'first', 'part']);
+  });
+
   it('puts each entry after those it depends on, otherwise as written', () => {
     expect(
       creationOrder([

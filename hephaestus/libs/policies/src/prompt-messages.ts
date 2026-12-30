@@ -103,11 +103,17 @@ export class UnsupportedChangeError extends Error {
  * The prompt with what the policies changed in its APS messages carried
  * back: a message's `content` (its text; a user or assistant message keeps
  * its files and tool calls, a tool's result becomes that text) and the
- * `arguments` of an assistant message's `tool_calls`. Anything else (a
- * message added or removed, a role, a tool's name, the metadata) can't be,
- * and throws `UnsupportedChangeError`: rather than send what a policy wanted
- * changed. A file's `[file …]` name left in the text keeps the file; the
- * name is taken out of the text again.
+ * `arguments` of an assistant message's `tool_calls`, and messages **added**
+ * before or after the others (APS's `prepend` and `append` on `messages`: a
+ * guardrail), each only `role` (`system` or `user`) and text `content`
+ * (`addedMessages`). An added `system` message, and a `user` one added before
+ * the others, go after the prompt's own leading system messages (providers
+ * take system messages only at the start); a `user` one added after, at the
+ * end. Anything else (a message removed, an `assistant` message added, a
+ * role, a tool's name, the metadata) can't be carried back, and throws
+ * `UnsupportedChangeError`: rather than send what a policy wanted changed.
+ * A file's `[file …]` name left in the text keeps the file; the name is
+ * taken out of the text again.
  */
 export function changedPrompt(
   prompt: Prompt,
@@ -121,12 +127,14 @@ export function changedPrompt(
       'only the messages of the input can be changed',
     );
   }
-  const changed = after.messages;
-  if (!Array.isArray(changed) || changed.length !== before.messages.length) {
-    throw new UnsupportedChangeError(
-      'messages can be changed, not added or removed',
-    );
+  if (!Array.isArray(after.messages)) {
+    throw new UnsupportedChangeError('the messages are no longer a list');
   }
+  const {
+    kept: changed,
+    before: addedBefore,
+    after: addedAfter,
+  } = addedMessages(before.messages, after.messages as unknown[]);
   const result = [...prompt];
   before.messages.forEach((original, at) => {
     const next = changed[at] as unknown;
@@ -175,7 +183,87 @@ export function changedPrompt(
     }
     result[source.index] = target;
   });
-  return result;
+  if (addedBefore.length === 0 && addedAfter.length === 0) return result;
+  const leading = result.findIndex((message) => message.role !== 'system');
+  const start = leading === -1 ? result.length : leading;
+  const early = [
+    ...addedBefore.filter((message) => message.role === 'system'),
+    ...addedAfter.filter((message) => message.role === 'system'),
+    ...addedBefore.filter((message) => message.role === 'user'),
+  ].map(promptMessage);
+  const late = addedAfter
+    .filter((message) => message.role === 'user')
+    .map(promptMessage);
+  return [...result.slice(0, start), ...early, ...result.slice(start), ...late];
+}
+
+/** A message a policy added: a role and its text, nothing else. */
+export interface AddedMessage {
+  role: 'system' | 'user';
+  content: string;
+}
+
+/**
+ * The policies' messages split into the prompt's own (in order, changed or
+ * not) and those added before and after them. Additions are only at the
+ * start or the end (APS's `prepend` and `append`), each a `system` or `user`
+ * message with text content and no other field; the first split that fits
+ * is taken. Anything else throws `UnsupportedChangeError`.
+ */
+export function addedMessages(
+  original: readonly Message[],
+  changed: readonly unknown[],
+): { kept: unknown[]; before: AddedMessage[]; after: AddedMessage[] } {
+  const extra = changed.length - original.length;
+  if (extra < 0) {
+    throw new UnsupportedChangeError(
+      'messages can be changed or added, not removed',
+    );
+  }
+  if (extra === 0) return { kept: [...changed], before: [], after: [] };
+  for (let first = extra; first >= 0; first -= 1) {
+    const before = changed.slice(0, first);
+    const kept = changed.slice(first, first + original.length);
+    const after = changed.slice(first + original.length);
+    if (
+      [...before, ...after].every(isAddable) &&
+      kept.every((message, at) => sameShape(original[at], message))
+    ) {
+      return {
+        kept,
+        before: before as AddedMessage[],
+        after: after as AddedMessage[],
+      };
+    }
+  }
+  throw new UnsupportedChangeError(
+    'messages can be added only before or after the others, each a system or user message with text content',
+  );
+}
+
+function isAddable(message: unknown): message is AddedMessage {
+  if (!message || typeof message !== 'object') return false;
+  const { role, content, ...rest } = message as Record<string, unknown>;
+  return (
+    (role === 'system' || role === 'user') &&
+    typeof content === 'string' &&
+    Object.keys(rest).length === 0
+  );
+}
+
+/** Whether a changed message can be the original one, changed. */
+function sameShape(original: Message, message: unknown): boolean {
+  if (!message || typeof message !== 'object') return false;
+  return isDeepStrictEqual(
+    fixed(original as unknown as Record<string, unknown>),
+    fixed(message as Record<string, unknown>),
+  );
+}
+
+function promptMessage(message: AddedMessage): PromptMessage {
+  return message.role === 'system'
+    ? { role: 'system', content: message.content }
+    : { role: 'user', content: [{ type: 'text', text: message.content }] };
 }
 
 /** What may not change: everything but the content and tool calls' arguments. */

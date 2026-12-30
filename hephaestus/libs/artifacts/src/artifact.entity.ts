@@ -61,6 +61,8 @@ export interface TaskPlanContent {
   entries: ApiTypes.TaskPlanEntry[];
   /** The entry whose outcome is the task's; null: the plan itself. */
   outcomeEntryKey: string | null;
+  /** Its milestones; absent in plans from before they were added. */
+  milestones?: ApiTypes.TaskPlanMilestone[];
 }
 
 /** A `json` artifact's content. */

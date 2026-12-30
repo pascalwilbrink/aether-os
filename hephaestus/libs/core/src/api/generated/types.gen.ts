@@ -1295,8 +1295,9 @@ export type TaskPlanArtifact = ArtifactBase & {
      */
     summary: string;
     entries: Array<TaskPlanEntry>;
+    milestones?: Array<TaskPlanMilestone>;
     /**
-     * The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact.
+     * The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. Only an entry that is part of no other.
      */
     outcomeEntryKey: string | null;
 };
@@ -1322,6 +1323,61 @@ export type TaskPlanEntry = {
     agentId?: string | null;
     /**
      * Keys of entries that must succeed first.
+     */
+    dependsOn?: Array<string>;
+    /**
+     * Another entry this one is part of. An entry with parts is a group:
+     * its task doesn't run (no agent, deliverables or criteria of its
+     * own), waits for its parts and succeeds when they all have. Its
+     * parts start once the group's own dependencies have succeeded.
+     * Groups nest at most two levels below the plan.
+     *
+     */
+    parentKey?: string | null;
+    /**
+     * The plan's milestone the entry belongs to; its entries wait for the milestones it depends on.
+     */
+    milestoneKey?: string | null;
+    /**
+     * Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox.
+     */
+    inputFiles?: Array<TaskInputFile>;
+    /**
+     * A task template of the project or organization the subtask is
+     * made from: its brief, agent and criteria, with the entry's
+     * requirements, constraints, deliverables and criteria added. The
+     * entry's title and description name it in the plan.
+     *
+     */
+    template?: TaskPlanEntryTemplate | null;
+};
+
+export type TaskPlanEntryTemplate = {
+    templateId: string;
+    /**
+     * The latest if left out.
+     */
+    version?: number;
+    /**
+     * Values for the template's inputs, by name.
+     */
+    inputs?: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * A point the plan reaches when every entry in it has succeeded
+ * (docs/tasks.md, Task plans). It makes no task; the entries of a
+ * milestone wait for those of the milestones it depends on.
+ *
+ */
+export type TaskPlanMilestone = {
+    key: string;
+    title: string;
+    description?: string;
+    /**
+     * Keys of milestones that must be reached first.
      */
     dependsOn?: Array<string>;
 };

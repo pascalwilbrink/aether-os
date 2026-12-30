@@ -109,31 +109,83 @@ export function ArtifactContent({ artifact }: { artifact: Artifact }) {
         </div>
       );
     case "task_plan":
-      return (
-        <div className="space-y-2 text-sm">
-          <p>{artifact.summary}</p>
-          <ol className="list-decimal space-y-1 pl-5">
-            {artifact.entries.map((entry) => (
-              <li key={entry.key}>
-                <span className="font-medium">{entry.title}</span>{" "}
-                <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
-                  {entry.key}
-                  {entry.dependsOn?.length
-                    ? ` · after ${entry.dependsOn.join(", ")}`
-                    : ""}
-                  {entry.key === artifact.outcomeEntryKey
-                    ? " · the outcome"
-                    : ""}
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-zinc-600 dark:text-zinc-400">
-            Each entry becomes a subtask once the plan is final.
-          </p>
-        </div>
-      );
+      return <TaskPlanView artifact={artifact} />;
     default:
       return null;
   }
+}
+
+type TaskPlan = Extract<Artifact, { kind: "task_plan" }>;
+
+/**
+ * A plan's entries, each group's parts under it, and its milestones, each
+ * with the entries that reach it (docs/tasks.md, Task plans).
+ */
+function TaskPlanView({ artifact }: { artifact: TaskPlan }) {
+  const milestones = artifact.milestones ?? [];
+  const partsOf = (key: string | null) =>
+    artifact.entries.filter((entry) => (entry.parentKey ?? null) === key);
+  const line = (entry: TaskPlan["entries"][number]) => (
+    <>
+      <span className="font-medium">{entry.title}</span>{" "}
+      <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+        {entry.key}
+        {entry.dependsOn?.length
+          ? ` · after ${entry.dependsOn.join(", ")}`
+          : ""}
+        {entry.milestoneKey ? ` · milestone ${entry.milestoneKey}` : ""}
+        {entry.template ? " · from a template" : ""}
+        {entry.inputFiles?.length
+          ? ` · ${entry.inputFiles.length} input file${entry.inputFiles.length === 1 ? "" : "s"}`
+          : ""}
+        {entry.key === artifact.outcomeEntryKey ? " · the outcome" : ""}
+      </span>
+    </>
+  );
+  const list = (key: string | null, depth: number) => {
+    const entries = partsOf(key);
+    if (entries.length === 0) return null;
+    return (
+      <ol className={`list-decimal space-y-1 pl-5 ${depth > 0 ? "mt-1" : ""}`}>
+        {entries.map((entry) => (
+          <li key={entry.key}>
+            {line(entry)}
+            {list(entry.key, depth + 1)}
+          </li>
+        ))}
+      </ol>
+    );
+  };
+  return (
+    <div className="space-y-2 text-sm">
+      <p>{artifact.summary}</p>
+      {list(null, 0)}
+      {milestones.length > 0 ? (
+        <div>
+          <p className="font-medium">Milestones</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {milestones.map((milestone) => (
+              <li key={milestone.key}>
+                {milestone.title}{" "}
+                <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                  {milestone.key}
+                  {milestone.dependsOn?.length
+                    ? ` · after ${milestone.dependsOn.join(", ")}`
+                    : ""}
+                  {` · ${artifact.entries
+                    .filter((entry) => entry.milestoneKey === milestone.key)
+                    .map((entry) => entry.key)
+                    .join(", ")}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className="text-zinc-600 dark:text-zinc-400">
+        Each entry becomes a subtask once the plan is final; an entry with parts
+        waits for them.
+      </p>
+    </div>
+  );
 }

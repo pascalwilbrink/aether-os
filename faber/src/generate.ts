@@ -19,16 +19,23 @@ import {
   type PlatformVariable,
 } from './components/environment.js';
 import {
+  BACKUP_SECRET_PATH,
+  ERASURE_LEDGER_SECRET_PATH,
+  OPENBAO_SNAPSHOT_IDENTITY,
+  OPENBAO_SNAPSHOT_TOKEN_PATH,
   type RoomsSpec,
   type StorageSpec,
   TARGETS,
   type TargetName,
 } from './components/model.js';
 import {
+  BACKUP_RETENTION_DAYS,
   LIVEKIT_RTC_TCP_PORT,
   LIVEKIT_RTC_UDP_PORT,
 } from './components/target.js';
+import { DOCKER_IMAGES } from './components/docker.js';
 import type { Descriptor } from './descriptor.js';
+import { drillScript } from './drill.js';
 import type { ServiceEnvironment } from './environment.js';
 
 /** Where the generated programs live, at the workspace's root. */
@@ -238,6 +245,22 @@ export function platformProgram(
       path: 'platform/BOOTSTRAP.md',
       text: bootstrap(target, descriptors, uses),
     },
+    {
+      path: 'platform/RESTORE.md',
+      text: restore(target, databases, Boolean(storage)),
+    },
+    {
+      path: 'platform/drill.sh',
+      text: drillScript({
+        target,
+        databases,
+        files: Boolean(storage),
+        images: {
+          postgres: DOCKER_IMAGES.postgres,
+          openbao: DOCKER_IMAGES.openbao,
+        },
+      }),
+    },
   ];
 }
 
@@ -257,6 +280,8 @@ export function storageOf(descriptors: Descriptor[]): StorageSpec | undefined {
   return loculus
     ? {
         host: STORAGE_HOST,
+        // Loculus's `S3_BUCKET`, or its schema's default.
+        bucket: loculus.config.S3_BUCKET ?? 'loculus',
         accessKeyId: loculus.config.S3_ACCESS_KEY_ID,
         secretPath: loculus.secrets.S3_SECRET_ACCESS_KEY,
       }
@@ -326,7 +351,11 @@ function bootstrap(
     .filter((d) => needsOpenBao(d, uses[d.service] ?? []))
     .map((d) => ({
       service: d.service,
-      paths: Object.values(ownSecretPaths(d, uses[d.service] ?? [], clients)),
+      // The erasure ledger's key too, whether or not the stack has one: a
+      // policy may name a path nobody wrote.
+      paths: Object.values(
+        ownSecretPaths(d, uses[d.service] ?? [], clients, true),
+      ),
       tenants: (uses[d.service] ?? []).includes('OPENBAO_TOKEN'),
     }));
 
@@ -345,6 +374,26 @@ function bootstrap(
   if (rooms) {
     paths.push([rooms.secretPath, 'platform (LiveKit)', 'its API secret']);
   }
+  paths.push([
+    BACKUP_SECRET_PATH,
+    'platform (backups, with aether:backup; a copy offline with the unseal keys)',
+    'its secret key',
+  ]);
+  // The erasure ledger's key (../../docs/backups.md, Deletions), for the
+  // services that erase.
+  const ledgerServices = descriptors
+    .filter((d) =>
+      (uses[d.service] ?? []).includes('ERASURE_LEDGER_SECRET_ACCESS_KEY'),
+    )
+    .map((d) => d.service)
+    .sort();
+  if (ledgerServices.length) {
+    paths.push([
+      ERASURE_LEDGER_SECRET_PATH,
+      `${ledgerServices.join(', ')} (the erasure ledger, with \`aether:backup.ledgerAccessKeyId\`)`,
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+    ]);
+  }
   paths.sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d));
   // What the platform starts once it can read its secrets.
   const starts = [
@@ -359,6 +408,7 @@ function bootstrap(
           `the shared OPA, with TLS (\`aether:${target === 'docker' ? 'tlsEmail' : 'tlsIssuer'}\`: its token URL must be https)`,
         ]
       : []),
+    'the backups, with `aether:backup` (RESTORE.md)',
   ];
 
   const lines = [
@@ -443,6 +493,26 @@ function bootstrap(
       );
     }
   }
+  // OpenBao's snapshots (../../docs/backups.md, step 2): a policy that
+  // takes only them, and the identity that holds it.
+  const snapshotPolicy = `   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | ${baoIn} policy write ${OPENBAO_SNAPSHOT_IDENTITY} -`;
+  lines.push(
+    "   With backups (`aether:backup`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:",
+    '',
+    '   ```bash',
+    snapshotPolicy,
+    target === 'kubernetes'
+      ? `   ${bao} write auth/kubernetes/role/${OPENBAO_SNAPSHOT_IDENTITY} bound_service_account_names=${OPENBAO_SNAPSHOT_IDENTITY} bound_service_account_namespaces=aether policies=${OPENBAO_SNAPSHOT_IDENTITY} ttl=15m`
+      : `   ${baoIn} token create -policy=${OPENBAO_SNAPSHOT_IDENTITY} -period=768h -field=token | ${baoIn} kv put secret/${OPENBAO_SNAPSHOT_TOKEN_PATH} value=-`,
+    '   ```',
+    '',
+  );
+  if (ledgerServices.length) {
+    lines.push(
+      `   With backups, **the erasure ledger** (Proposal, \`../../docs/backups.md\`, Deletions): ${ledgerServices.join(' and ')} write each erasure to the bucket's \`<prefix>erasures/\`, so a restore re-applies them (RESTORE.md, step 2). Make them a key of their own at the storage provider, allowed only to write objects under \`<bucket>/<prefix>erasures/\` (never to read, list or delete: the backups stay out of their reach), set its id as \`aether:backup.ledgerAccessKeyId\` and its secret at \`${ERASURE_LEDGER_SECRET_PATH}\` (step 5; their policies above read it). Without it they keep no ledger.`,
+      '',
+    );
+  }
   lines.push(
     '5. **Load the secrets** the descriptors name, each under `value`:',
     '',
@@ -477,5 +547,178 @@ function bootstrap(
       '',
     );
   }
+  return lines.join('\n');
+}
+
+/**
+ * The person's steps to bring the platform back to one moment from its
+ * backups (../../docs/backups.md, Restoring), for the target and the
+ * deployment's databases. Faber runs none of them.
+ */
+function restore(
+  target: TargetName,
+  databases: string[],
+  files: boolean,
+): string {
+  const docker = target === 'docker';
+  const psql = docker
+    ? 'docker exec -i aether-postgres psql -U postgres'
+    : 'kubectl exec -i -n aether aether-postgres-1 -- psql -U postgres';
+  const bao = docker
+    ? 'docker exec -it aether-openbao bao'
+    : 'kubectl exec -it -n aether openbao-0 -- bao';
+  const step = (() => {
+    let n = 0;
+    return (text: string) => `${++n}. ${text}`;
+  })();
+  const lines = [
+    "<!-- Written by `faber generate` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->",
+    '',
+    '# Restoring the platform',
+    '',
+    `How to bring this deployment, on the **${target}** target, back to one moment from its backups (\`aether:backup\`, \`../../docs/backups.md\`): every service's database, Loculus's files and OpenBao together, never one service or one organization alone. Backups are kept ${BACKUP_RETENTION_DAYS} days by default (\`aether:backup.retentionDays\`). Faber runs none of these steps.`,
+    '',
+    "You need: the backup bucket's credentials (kept offline with OpenBao's unseal keys, since OpenBao may be what was lost), the unseal keys themselves, and `rclone` with the remote `backup` set up for the bucket (`rclone config`).",
+    '',
+    `The databases: ${databases.map((d) => `\`${d}\``).join(', ')}.`,
+    '',
+    step(
+      '**Choose the moment**, in UTC: the last moment before the data was lost or damaged, or the latest backup after losing the host or cluster. Every step below uses it (`$MOMENT`, e.g. `2026-12-29T10:00:00Z`).',
+    ),
+    '',
+    step(
+      '**List what was erased since**: a restore brings it back. The erasure ledger (with `aether:backup.ledgerAccessKeyId`) has every account Pistis erased and every organization and project Polis deleted, or whose deletion was asked or cancelled, one object each, named by time; take those from the moment on:',
+    ),
+    '',
+    '   ```bash',
+    `   after=$(date -u -d "$MOMENT" +%Y%m%dT%H%M%S)`,
+    '   rclone lsf backup:<bucket>/<prefix>erasures/ | awk -v after="$after" \'$0 >= after\' |',
+    '     while read -r name; do rclone cat "backup:<bucket>/<prefix>erasures/$name"; done > erasures.jsonl',
+    '   ```',
+    '',
+    '   Each line is one erasure: its `eventType` (`user.deleted`, `organization.deletion-requested`, `organization.deletion-cancelled`, `organization.deleted`, `project.deleted`), `occurredAt` and the IDs (`payload`). Without a ledger, or to cross-check it, ask the damaged databases while they can still be read:',
+    '',
+    '   ```bash',
+    `   ${psql} -d pistis -c "SELECT id FROM users WHERE status = 'deleted' AND deleted_at > '$MOMENT'"`,
+    `   ${psql} -d polis -c "SELECT id, status FROM organizations WHERE deletion_requested_at > '$MOMENT'"`,
+    '   ```',
+    '',
+    "   (Projects deleted since leave no row: only the ledger, or Mnemon's audit log, has them.)",
+    '',
+    step(
+      docker
+        ? '**Stop the services** (their containers: `docker stop` each `aether-<service>-<n>`), so nothing writes while the data is replaced. Leave OpenBao and RabbitMQ running.'
+        : '**Stop the services**: `kubectl scale deployment -n aether --all --replicas=0`, so nothing writes while the data is replaced.',
+    ),
+    '',
+    step(
+      "**OpenBao**, only if it was lost (its data, or the whole host or cluster): its newest snapshot taken before the moment, restored into a fresh OpenBao. Initialize the fresh one (`bao operator init`, keys thrown away after), unseal it with those new keys, restore with the new root token, then it's the old OpenBao: unseal it with the **original** keys kept offline.",
+    ),
+    '',
+    '   ```bash',
+    '   rclone lsf backup:<bucket>/<prefix>openbao/   # pick the newest before $MOMENT',
+    '   rclone copy backup:<bucket>/<prefix>openbao/<name> .',
+    `   ${docker ? 'docker cp <name> aether-openbao:/tmp/openbao.snap' : 'kubectl cp <name> aether/openbao-0:/tmp/openbao.snap'}`,
+    `   ${bao} operator raft snapshot restore -force /tmp/openbao.snap   # BAO_TOKEN: the fresh one's root token`,
+    `   ${bao} operator unseal   # once per original key`,
+    '   ```',
+    '',
+  ];
+  if (docker) {
+    lines.push(
+      step(
+        '**Postgres**: the newest base backup taken before the moment (each is named for when it started), unpacked into an empty data volume:',
+      ),
+      '',
+      '   ```bash',
+      '   rclone lsf backup:<bucket>/<prefix>postgres/   # pick the newest name before $MOMENT',
+      '   rclone copy backup:<bucket>/<prefix>postgres/<name> ./base',
+      '   docker stop aether-postgres aether-postgres-backup',
+      '   docker run --rm -v aether-postgres:/data -v "$PWD/base:/base:ro" alpine sh -c \'find /data -mindepth 1 -delete && tar -xzf /base/base.tar.gz -C /data && mkdir -p /data/pg_wal && tar -xzf /base/pg_wal.tar.gz -C /data/pg_wal && chown -R 999:999 /data\'',
+      '   docker start aether-postgres aether-postgres-backup',
+      '   ```',
+      '',
+      '   The data comes back as it was when that backup was taken (no point-in-time recovery on Docker), roles and passwords with it.',
+      '',
+    );
+  } else {
+    lines.push(
+      step(
+        "**Postgres**: a new cluster recovered from the bucket to the moment (CloudNativePG's `bootstrap.recovery`), which then replaces the old one. Write it beside the old one:",
+      ),
+      '',
+      '   ```yaml',
+      '   apiVersion: postgresql.cnpg.io/v1',
+      '   kind: Cluster',
+      '   metadata: { name: aether-postgres-restored, namespace: aether }',
+      '   spec:',
+      '     instances: 1',
+      "     imageName: <the platform cluster's image>",
+      '     storage: { size: <its size> }',
+      '     bootstrap:',
+      '       recovery:',
+      '         source: aether-postgres',
+      '         recoveryTarget: { targetTime: "$MOMENT" }',
+      '     externalClusters:',
+      '       - name: aether-postgres',
+      "         barmanObjectStore: <the platform cluster's spec.backup.barmanObjectStore>",
+      '   ```',
+      '',
+      "   Once it's ready, check it (step 11's counts), then delete the old cluster and recreate `aether-postgres` from the restored one the same way (`source: aether-postgres-restored`, its own backups), or point the services' `DATABASE_URL` hosts at `aether-postgres-restored-rw` until then. Roles and passwords come back with it.",
+      '',
+    );
+  }
+  if (files) {
+    lines.push(
+      step(
+        "**Loculus's files**, as they were at the moment (the backup bucket keeps every version for the retention period):",
+      ),
+      '',
+      '   ```bash',
+      `   rclone sync backup:<bucket>/<prefix>files files:loculus --s3-version-at "$MOMENT"   # files: Loculus's storage`,
+      '   ```',
+      '',
+    );
+  }
+  lines.push(
+    step(
+      docker
+        ? '**RabbitMQ**: empty it (the services declare their queues again when they start): `docker exec aether-rabbitmq rabbitmqctl list_queues -q name | xargs -r -n1 docker exec aether-rabbitmq rabbitmqctl delete_queue`.'
+        : "**RabbitMQ**: empty it (the services declare their queues again when they start): `kubectl exec -n aether aether-rabbitmq-server-0 -- sh -c 'rabbitmqctl list_queues -q name | xargs -r -n1 rabbitmqctl delete_queue'`.",
+    ),
+    '',
+    step(
+      "**Send the last hour's events again**: in every database, mark the outbox's recently published events as unpublished; the services' relays send them again and every consumer drops the ones it had already handled (inboxes remember 30 days):",
+    ),
+    '',
+    '   ```bash',
+    `   for db in ${databases.join(' ')}; do`,
+    `     ${psql} -d "$db" -c "UPDATE outbox SET published_at = NULL WHERE published_at > timestamptz '$MOMENT' - interval '1 hour'"`,
+    '   done',
+    '   ```',
+    '',
+    step(
+      `**Start the services** in the order \`faber list --order\` prints (${docker ? '`docker start`, or `pulumi up` in each' : '`pulumi up` in each, which scales them back'}); their migrations run first, bringing an older schema forward.`,
+    ),
+    '',
+    step(
+      "**Re-apply the erasures** of step 2, in their order: each `user.deleted` with Pistis's `DELETE /v1/users/{userId}` (a platform token with `platform:manage`); an organization deleted since whose deletion was asked before the moment comes back `deleting` past its grace period, and Polis deletes it again by itself; one whose deletion was asked since (and not cancelled after) is asked again by its owners, with a new grace period (`../../docs/backups.md`, open question 4); each `project.deleted` by an owner or admin, archiving the project and deleting it again (Atlas). Every service then purges what it held for them again. Re-applying writes them to the ledger again, which is harmless.",
+    ),
+    '',
+    step(
+      "**Check** it: every service's `/health` answers `200`; the main tables' row counts are close to what they were; a few of Loculus's files download and match their SHA-256; a person signs in. Then tell the organizations what happened after the moment and is lost. Record the date and how long it took.",
+    ),
+    '',
+    '## Drills',
+    '',
+    `Monthly, and after any change to how backups are taken, run the drill (\`drill.sh\`, beside this file): it restores the newest backups into throwaway copies beside the live platform (${docker ? 'containers named `aether-drill-*`, without a network' : 'a CloudNativePG cluster `aether-drill` recovered from the bucket, and a pod `aether-drill-openbao`'}), checks every database, a sample of Loculus's files and OpenBao's snapshot, writes the result and the time it took to the bucket's \`drills/\`, and removes the copies. It exits 1 when a check failed.`,
+    '',
+    '```bash',
+    'BACKUP_PATH=<bucket>/<prefix> DRILL_UNSEAL_KEYS=<a file with the original keys> bash deploy/platform/drill.sh',
+    '```',
+    '',
+    "It doesn't start the services: once a year, or after a large change, restore into a separate stack following the steps above, and run the e2e flow against it (`pnpm --filter @aether-os/e2e flow`).",
+    '',
+  );
   return lines.join('\n');
 }

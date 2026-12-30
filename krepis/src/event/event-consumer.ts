@@ -216,8 +216,16 @@ export class EventConsumer implements OnApplicationBootstrap, OnModuleDestroy {
           `${source} event ${message.properties.messageId ?? '?'} failed (attempt ${attempt}); ${retry ? 'will retry' : 'dead-lettered'}: ${reason}`,
         );
       } catch (forwardError) {
-        // Couldn't park it: let RabbitMQ redeliver it later.
-        channel.nack(message, false, true);
+        // Couldn't park it: let RabbitMQ redeliver it later. A channel
+        // already closed (shutting down) can't nack, and needn't: the broker
+        // redelivers every message a closed channel left unacknowledged.
+        try {
+          channel.nack(message, false, true);
+        } catch (nackError) {
+          this.logger.warn(
+            `Could not nack a failed ${source} event (${nackError instanceof Error ? nackError.message : String(nackError)}); the broker redelivers it`,
+          );
+        }
         this.logger.error(
           `Could not forward a failed ${source} event`,
           forwardError instanceof Error

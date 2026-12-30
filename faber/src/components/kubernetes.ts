@@ -4,7 +4,9 @@ import * as random from '@pulumi/random';
 
 import { NotDeployableError } from './environment.js';
 import { appUrl, OPA_CLIENT } from './clients.js';
+import { BACKUP_SECRET_PATH, OPENBAO_SNAPSHOT_IDENTITY } from './model.js';
 import type {
+  BackupSpec,
   EnvVar,
   KubernetesPlatform,
   PlatformOutputs,
@@ -14,14 +16,26 @@ import type {
   WorkloadSpec,
 } from './model.js';
 import {
+  BACKUP_RETENTION_DAYS,
+  BACKUP_SECRET_VARIABLE,
+  BASE_BACKUP_SCHEDULE,
+  backupPath,
+  erasureLedger,
   busPermissions,
+  FILES_SECRET_VARIABLE,
+  filesCopyCommand,
   fillTemplate,
+  rcloneRemote,
   LIVEKIT_KEYS_VARIABLE,
   LIVEKIT_PORT,
   LIVEKIT_RTC_TCP_PORT,
   LIVEKIT_RTC_UDP_PORT,
   livekitConfig,
   OPA_PORT,
+  openbaoConfig,
+  openbaoKubernetesLogin,
+  openbaoSnapshotCommand,
+  snapshotUploadCommand,
   OPA_SECRET_VARIABLE,
   opaArgs,
   opaConfig,
@@ -50,6 +64,7 @@ export const KUBERNETES_VERSIONS = {
   rustfsImage: 'rustfs/rustfs:1.0.5',
   livekitImage: 'livekit/livekit-server:v1.9.4',
   postgresImage: 'ghcr.io/cloudnative-pg/postgresql:17.5',
+  rcloneImage: 'rclone/rclone:1.69.1',
 };
 
 const LABEL = 'app.kubernetes.io/name';
@@ -431,6 +446,282 @@ function container(spec: WorkloadSpec, command: 'start' | 'migrate') {
  * `value`), refreshed hourly: running pods keep what they started with
  * (open question 11).
  */
+/** The ClusterSecretStore the platform reads OpenBao through. */
+const secretStoreName = 'openbao';
+
+/** The secrets holding the backup bucket's credentials. */
+const BACKUP_KEYS_SECRET = 'aether-backup';
+const BACKUP_ID_SECRET = 'aether-backup-id';
+
+/**
+ * The backup bucket's credentials as CloudNativePG and the copy read them:
+ * its secret key from OpenBao (an ExternalSecret), its key id and region
+ * in a plain Secret (not secrets, but CloudNativePG reads them from one).
+ */
+function backupSecrets(
+  namespace: string,
+  spec: BackupSpec,
+  store: string,
+  opts: pulumi.CustomResourceOptions,
+): {
+  secrets: { id: string; keys: string };
+  resources: pulumi.Resource[];
+} {
+  return {
+    secrets: { id: BACKUP_ID_SECRET, keys: BACKUP_KEYS_SECRET },
+    resources: [
+      externalSecret(
+        BACKUP_KEYS_SECRET,
+        namespace,
+        store,
+        { [BACKUP_SECRET_VARIABLE]: BACKUP_SECRET_PATH },
+        opts,
+      ),
+      new k8s.core.v1.Secret(
+        BACKUP_ID_SECRET,
+        {
+          metadata: { name: BACKUP_ID_SECRET, namespace, labels: PART_OF },
+          stringData: {
+            ACCESS_KEY_ID: spec.accessKeyId,
+            ...(spec.region ? { REGION: spec.region } : {}),
+          },
+        },
+        opts,
+      ),
+    ],
+  };
+}
+
+/**
+ * The Cluster's Barman backups (../../../docs/backups.md): WAL archived to
+ * the bucket at least every 5 minutes, base backups kept for the retention
+ * period, so a recovery can reach any moment within it.
+ */
+export function postgresBackup(
+  spec: BackupSpec,
+  secrets: { id: string; keys: string },
+): Record<string, unknown> {
+  return {
+    postgresql: { parameters: { archive_timeout: '5min' } },
+    backup: {
+      retentionPolicy: `${spec.retentionDays ?? BACKUP_RETENTION_DAYS}d`,
+      barmanObjectStore: {
+        destinationPath: `s3://${backupPath(spec, 'postgres')}`,
+        endpointURL: spec.endpoint,
+        s3Credentials: {
+          accessKeyId: { name: secrets.id, key: 'ACCESS_KEY_ID' },
+          secretAccessKey: { name: secrets.keys, key: BACKUP_SECRET_VARIABLE },
+          ...(spec.region
+            ? { region: { name: secrets.id, key: 'REGION' } }
+            : {}),
+        },
+        wal: { compression: 'gzip' },
+        data: { compression: 'gzip' },
+      },
+    },
+  };
+}
+
+/**
+ * The hourly copy of Loculus's bucket into the backup bucket
+ * (`filesCopyCommand`), a CronJob that never runs twice at once.
+ */
+function filesBackup(
+  namespace: string,
+  image: string,
+  backup: BackupSpec,
+  storage: StorageSpec,
+  storageEndpoint: string,
+  opts: pulumi.CustomResourceOptions,
+): void {
+  const name = 'files-backup';
+  new k8s.batch.v1.CronJob(
+    name,
+    {
+      metadata: { name, namespace, labels: { [LABEL]: name, ...PART_OF } },
+      spec: {
+        schedule: '17 * * * *',
+        concurrencyPolicy: 'Forbid',
+        successfulJobsHistoryLimit: 1,
+        failedJobsHistoryLimit: 3,
+        jobTemplate: {
+          spec: {
+            backoffLimit: 2,
+            template: {
+              metadata: { labels: { [LABEL]: name } },
+              spec: {
+                restartPolicy: 'OnFailure',
+                automountServiceAccountToken: false,
+                securityContext: {
+                  runAsNonRoot: true,
+                  runAsUser: 65534,
+                  seccompProfile: { type: 'RuntimeDefault' },
+                },
+                containers: [
+                  {
+                    name,
+                    image,
+                    command: ['/bin/sh', '-c'],
+                    args: [filesCopyCommand(backup, storage.bucket)],
+                    env: [
+                      ...plainEnv(rcloneRemote('backup', backup)),
+                      ...plainEnv(
+                        rcloneRemote('files', {
+                          endpoint: storageEndpoint,
+                          accessKeyId: storage.accessKeyId,
+                        }),
+                      ),
+                      // rclone's cache and configuration, on the read-only filesystem.
+                      { name: 'HOME', value: '/tmp' },
+                      {
+                        name: BACKUP_SECRET_VARIABLE,
+                        valueFrom: {
+                          secretKeyRef: {
+                            name: BACKUP_KEYS_SECRET,
+                            key: BACKUP_SECRET_VARIABLE,
+                          },
+                        },
+                      },
+                      {
+                        name: FILES_SECRET_VARIABLE,
+                        valueFrom: {
+                          secretKeyRef: {
+                            name: 'rustfs-secrets',
+                            key: RUSTFS_SECRET_VARIABLE,
+                          },
+                        },
+                      },
+                    ],
+                    securityContext: {
+                      allowPrivilegeEscalation: false,
+                      readOnlyRootFilesystem: true,
+                      capabilities: { drop: ['ALL'] },
+                    },
+                    volumeMounts: [{ name: 'tmp', mountPath: '/tmp' }],
+                  },
+                ],
+                volumes: [{ name: 'tmp', emptyDir: {} }],
+              },
+            },
+          },
+        },
+      },
+    },
+    opts,
+  );
+}
+
+/**
+ * OpenBao's hourly snapshot (../../../docs/backups.md, step 2): a CronJob
+ * whose first container signs in with its own service account (the role
+ * BOOTSTRAP.md makes, allowed only the snapshot) and saves it into a
+ * shared directory, and whose second moves it to the bucket.
+ */
+function openbaoSnapshots(
+  namespace: string,
+  images: { openbao: string; rclone: string },
+  backup: BackupSpec,
+  openbaoAddr: string,
+  opts: pulumi.CustomResourceOptions,
+): void {
+  const name = OPENBAO_SNAPSHOT_IDENTITY;
+  const metadata = { name, namespace, labels: { [LABEL]: name, ...PART_OF } };
+  const account = new k8s.core.v1.ServiceAccount(name, { metadata }, opts);
+  const hardened = {
+    allowPrivilegeEscalation: false,
+    readOnlyRootFilesystem: true,
+    capabilities: { drop: ['ALL'] },
+  };
+  const dir = '/snapshots';
+  const mounts = [
+    { name: 'snapshots', mountPath: dir },
+    { name: 'tmp', mountPath: '/tmp' },
+  ];
+  new k8s.batch.v1.CronJob(
+    name,
+    {
+      metadata,
+      spec: {
+        schedule: '43 * * * *',
+        concurrencyPolicy: 'Forbid',
+        successfulJobsHistoryLimit: 1,
+        failedJobsHistoryLimit: 3,
+        jobTemplate: {
+          spec: {
+            backoffLimit: 2,
+            template: {
+              metadata: { labels: { [LABEL]: name } },
+              spec: {
+                restartPolicy: 'OnFailure',
+                serviceAccountName: name,
+                securityContext: {
+                  runAsNonRoot: true,
+                  runAsUser: 65534,
+                  seccompProfile: { type: 'RuntimeDefault' },
+                },
+                initContainers: [
+                  {
+                    name: 'snapshot',
+                    image: images.openbao,
+                    command: ['/bin/sh', '-c'],
+                    args: [
+                      [
+                        openbaoKubernetesLogin(name),
+                        openbaoSnapshotCommand(dir),
+                      ].join(' && '),
+                    ],
+                    env: [
+                      { name: 'BAO_ADDR', value: openbaoAddr },
+                      { name: 'HOME', value: '/tmp' },
+                    ],
+                    securityContext: hardened,
+                    volumeMounts: mounts,
+                  },
+                ],
+                containers: [
+                  {
+                    name: 'upload',
+                    image: images.rclone,
+                    command: ['/bin/sh', '-c'],
+                    args: [snapshotUploadCommand(backup, dir)],
+                    env: [
+                      ...plainEnv(rcloneRemote('backup', backup)),
+                      { name: 'HOME', value: '/tmp' },
+                      {
+                        name: BACKUP_SECRET_VARIABLE,
+                        valueFrom: {
+                          secretKeyRef: {
+                            name: BACKUP_KEYS_SECRET,
+                            key: BACKUP_SECRET_VARIABLE,
+                          },
+                        },
+                      },
+                    ],
+                    securityContext: hardened,
+                    volumeMounts: mounts,
+                  },
+                ],
+                volumes: [
+                  { name: 'snapshots', emptyDir: {} },
+                  { name: 'tmp', emptyDir: {} },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    { ...opts, dependsOn: [account] },
+  );
+}
+
+/** `NAME=value` pairs as a container's environment. */
+const plainEnv = (pairs: string[]) =>
+  pairs.map((pair) => {
+    const at = pair.indexOf('=');
+    return { name: pair.slice(0, at), value: pair.slice(at + 1) };
+  });
+
 function externalSecret(
   name: string,
   namespace: string,
@@ -517,6 +808,8 @@ export interface KubernetesPlatformArgs {
   storageSize?: string;
   /** The media server for Synaxis's rooms (LiveKit), once OpenBao is bootstrapped. */
   rooms?: RoomsSpec;
+  /** Where backups go (../../../docs/backups.md), once OpenBao is bootstrapped. */
+  backup?: BackupSpec;
   versions?: Partial<typeof KUBERNETES_VERSIONS>;
 }
 
@@ -635,7 +928,14 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       );
     });
     const postgresCluster = 'aether-postgres';
-    new k8s.apiextensions.CustomResource(
+    const backup =
+      args.backup && args.openbaoBootstrapped
+        ? backupSecrets(namespace, args.backup, secretStoreName, {
+            ...inNs,
+            dependsOn: after('externalSecrets').dependsOn,
+          })
+        : undefined;
+    const cluster = new k8s.apiextensions.CustomResource(
       postgresCluster,
       {
         apiVersion: 'postgresql.cnpg.io/v1',
@@ -653,10 +953,43 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
               passwordSecret: { name: databaseSecret(database) },
             })),
           },
+          ...(args.backup && backup
+            ? postgresBackup(args.backup, backup.secrets)
+            : {}),
         },
       },
-      { ...inNs, dependsOn: [...after('cnpg').dependsOn, ...roleSecrets] },
+      {
+        ...inNs,
+        dependsOn: [
+          ...after('cnpg').dependsOn,
+          ...roleSecrets,
+          ...(backup?.resources ?? []),
+        ],
+      },
     );
+    if (backup) {
+      // A base backup daily (and one at once), the WAL in between.
+      new k8s.apiextensions.CustomResource(
+        `${postgresCluster}-daily`,
+        {
+          apiVersion: 'postgresql.cnpg.io/v1',
+          kind: 'ScheduledBackup',
+          metadata: {
+            name: `${postgresCluster}-daily`,
+            namespace,
+            labels: PART_OF,
+          },
+          spec: {
+            schedule: BASE_BACKUP_SCHEDULE,
+            immediate: true,
+            backupOwnerReference: 'self',
+            method: 'barmanObjectStore',
+            cluster: { name: postgresCluster },
+          },
+        },
+        { ...inNs, dependsOn: [cluster] },
+      );
+    }
 
     const rabbitmqCluster = 'aether-rabbitmq';
     new k8s.apiextensions.CustomResource(
@@ -677,7 +1010,7 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       inNs,
     );
 
-    const secretStore = 'openbao';
+    const secretStore = secretStoreName;
     if (args.openbaoBootstrapped) {
       new k8s.apiextensions.CustomResource(
         'openbao-secret-store',
@@ -742,6 +1075,25 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
           secrets,
         );
       }
+      if (args.backup) {
+        openbaoSnapshots(
+          namespace,
+          { openbao: versions.openbaoImage, rclone: versions.rcloneImage },
+          args.backup,
+          openbaoAddr,
+          secrets,
+        );
+      }
+      if (args.backup && args.storage) {
+        filesBackup(
+          namespace,
+          versions.rcloneImage,
+          args.backup,
+          args.storage,
+          `http://rustfs.${namespace}.svc.cluster.local:${RUSTFS_PORT}`,
+          secrets,
+        );
+      }
       if (args.rooms) {
         rooms = livekit(
           namespace,
@@ -768,6 +1120,10 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       opaUrl,
       storage,
       rooms,
+      erasureLedger: erasureLedger(
+        args.backup,
+        args.openbaoBootstrapped ?? false,
+      ),
       openbaoAddr,
       openbaoBootstrapped: args.openbaoBootstrapped ?? false,
       postgresHost: `${postgresCluster}-rw.${namespace}.svc.cluster.local`,
@@ -804,12 +1160,10 @@ function openbao(
     {
       metadata,
       data: {
-        'config.json': JSON.stringify({
-          storage: { file: { path: '/openbao/data' } },
-          listener: { tcp: { address: '0.0.0.0:8200', tls_disable: true } },
-          disable_mlock: true,
-          ui: false,
-        }),
+        'config.json': openbaoConfig(
+          '/openbao/data',
+          `http://${name}.${namespace}.svc.cluster.local:8200`,
+        ),
       },
     },
     opts,

@@ -80,6 +80,19 @@ export function derivedVariables(descriptor: Descriptor): DerivedVariable[] {
       source: 'the platform’s storage, its public route',
       sample: 'https://files.example.com',
     },
+    ...[
+      ['ERASURE_LEDGER_ENDPOINT', 'https://s3.example.com'],
+      ['ERASURE_LEDGER_BUCKET', 'aether-backups'],
+      ['ERASURE_LEDGER_PREFIX', 'prod/'],
+      ['ERASURE_LEDGER_REGION', 'eu-central-1'],
+      ['ERASURE_LEDGER_ACCESS_KEY_ID', 'ledger-key'],
+      ['ERASURE_LEDGER_SECRET_ACCESS_KEY', null],
+    ].map(([name, sample]): DerivedVariable => ({
+      name: name!,
+      source:
+        'the platform’s backups (aether:backup with ledgerAccessKeyId), the erasure ledger',
+      sample,
+    })),
     {
       name: 'LIVEKIT_URL',
       source: 'the platform’s rooms (LiveKit), their public route',

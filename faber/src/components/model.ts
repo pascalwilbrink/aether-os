@@ -40,6 +40,19 @@ export interface PlatformOutputs {
    * Synaxis and Echo all use; none until OpenBao is bootstrapped (its key).
    */
   rooms?: { url: string };
+  /**
+   * The erasure ledger (../../../docs/backups.md, Deletions): the backup
+   * bucket and the ledger's own key, for the services that erase (Pistis,
+   * Polis); none without backups, their `ledgerAccessKeyId`, or OpenBao
+   * bootstrapped (its secret).
+   */
+  erasureLedger?: {
+    endpoint: string;
+    bucket: string;
+    region: string;
+    prefix: string;
+    accessKeyId: string;
+  };
   /** OpenBao's address inside the deployment. */
   openbaoAddr: string;
   /** Whether a person bootstrapped OpenBao (BOOTSTRAP.md): secrets can be read. */
@@ -136,6 +149,49 @@ export interface RoomsSpec {
 
 export interface StorageSpec {
   host: string;
+  /** Loculus's bucket (its `S3_BUCKET`), which the backups copy. */
+  bucket: string;
   accessKeyId: string;
   secretPath: string;
 }
+
+/**
+ * Where the platform's backups go (`aether:backup`, ../../../docs/backups.md):
+ * an S3-compatible bucket off the platform, versioned. Its secret key is in
+ * OpenBao (`BACKUP_SECRET_PATH`), never here.
+ */
+export interface BackupSpec {
+  /** The S3 API's address, e.g. `https://s3.eu-central-1.amazonaws.com`. */
+  endpoint: string;
+  bucket: string;
+  region?: string;
+  accessKeyId: string;
+  /** Inside the bucket, e.g. `prod/` (none: its root). */
+  prefix?: string;
+  /** How long backups are kept (35). */
+  retentionDays?: number;
+  /** Docker: hours between Postgres's base backups (6). */
+  intervalHours?: number;
+  /**
+   * The erasure ledger's own key (Proposal, ../../../docs/backups.md,
+   * Deletions): allowed only to write under `<prefix>erasures/`, its secret
+   * at `platform/backups/ledger-secret-access-key`. None: no ledger.
+   */
+  ledgerAccessKeyId?: string;
+}
+
+/** The backup bucket's secret key in OpenBao. */
+export const BACKUP_SECRET_PATH = 'platform/backups/secret-access-key';
+
+/** The erasure ledger's secret key in OpenBao (`BackupSpec.ledgerAccessKeyId`'s). */
+export const ERASURE_LEDGER_SECRET_PATH =
+  'platform/backups/ledger-secret-access-key';
+
+/**
+ * Docker: the OpenBao token that takes OpenBao's snapshots (its policy
+ * reads only `sys/storage/raft/snapshot`), which Pulumi reads from here.
+ */
+export const OPENBAO_SNAPSHOT_TOKEN_PATH = 'platform/backups/openbao-token';
+
+/** The policy, and on Kubernetes the role and service account, of OpenBao's snapshots. */
+export const OPENBAO_SNAPSHOT_IDENTITY = 'openbao-snapshot';

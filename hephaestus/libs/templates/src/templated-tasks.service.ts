@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
-import { Transactional, type ApiTypes } from '@hephaestus/core';
+import { DomainError, Transactional, type ApiTypes } from '@hephaestus/core';
 import {
   EvaluatorPins,
   ScaffoldPins,
@@ -44,6 +44,14 @@ export class TemplatedTasksService {
     templateId: string,
     request: ApiTypes.CreateTaskFromTemplateRequest,
     idempotencyKey: string,
+    /**
+     * A plan entry's (`TaskPlansService`): the subtask's origin and the
+     * files it starts from, which a request from outside doesn't carry.
+     */
+    from: {
+      origin?: ApiTypes.TaskOrigin;
+      inputFiles?: ApiTypes.TaskInputFile[];
+    } = {},
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const resolved = await this.templates.resolve(
       organizationId,
@@ -109,6 +117,7 @@ export class TemplatedTasksService {
           ...(request.deliverables ?? []),
         ],
         untrustedInputs: request.untrustedInputs,
+        ...(from.inputFiles?.length ? { inputFiles: from.inputFiles } : {}),
         evidence: request.evidence,
         onBehalfOf: request.onBehalfOf,
         agentId: effective.agentId,
@@ -136,8 +145,36 @@ export class TemplatedTasksService {
         acceptanceCriteria: templateCriteria,
       },
       pinned,
-      undefined,
+      from.origin ? { origin: from.origin } : undefined,
       scaffold,
     );
+  }
+
+  /**
+   * Why a template can't make a task in the project with these inputs, or
+   * null when it can: a task plan's entry, checked when it's submitted.
+   */
+  async problem(
+    organizationId: string,
+    projectId: string,
+    template: ApiTypes.TaskPlanEntryTemplate,
+  ): Promise<string | null> {
+    try {
+      const { effective } = await this.templates.resolve(
+        organizationId,
+        projectId,
+        template.templateId,
+        template.version,
+      );
+      render(effective, template.inputs ?? {});
+      return null;
+    } catch (error) {
+      if (error instanceof TemplateProblem) return error.message;
+      if (error instanceof NotFoundException) {
+        return `the template ${template.templateId}${template.version ? ` (version ${template.version})` : ''} isn't one this project can use`;
+      }
+      if (error instanceof DomainError) return error.message;
+      throw error;
+    }
   }
 }

@@ -7,7 +7,7 @@ import { NotDeployableError, serviceEnvironment } from './environment.js';
 import { KubernetesPlatformComponent } from './kubernetes.js';
 import type { PlatformOutputs } from './model.js';
 import { AetherService } from './service.js';
-import { busPermissions } from './target.js';
+import { busPermissions, erasureLedger } from './target.js';
 
 // What each target makes, under Pulumi's mocks (CLAUDE.md, Rules): every
 // resource registered, with its inputs; nothing reaches a cloud or Docker.
@@ -488,6 +488,7 @@ describe('an app', () => {
 describe('the shared OPA and the storage', () => {
   const STORAGE = {
     host: 'files',
+    bucket: 'loculus',
     accessKeyId: 'loculus',
     secretPath: 'platform/services/loculus/s3-secret-access-key',
   };
@@ -705,6 +706,257 @@ describe('rooms (LiveKit)', () => {
       env({ ...DOCKER, rooms: { url: 'wss://rooms.example.org' } }),
     ).toEqual({ name: 'LIVEKIT_URL', value: 'wss://rooms.example.org' });
     expect(env(DOCKER)).toBeUndefined();
+  });
+});
+
+describe('backups', () => {
+  const BACKUP = {
+    endpoint: 'https://s3.example.net',
+    bucket: 'aether-backups',
+    region: 'eu-1',
+    accessKeyId: 'backup-key',
+    prefix: 'prod/',
+  };
+  const STORAGE = {
+    host: 'files',
+    bucket: 'loculus',
+    accessKeyId: 'loculus',
+    secretPath: 'platform/services/loculus/s3-secret-access-key',
+  };
+
+  it('give the erasure ledger to who reads it, with its own key, only once it has one', () => {
+    const uses = [
+      'ERASURE_LEDGER_ENDPOINT',
+      'ERASURE_LEDGER_BUCKET',
+      'ERASURE_LEDGER_PREFIX',
+      'ERASURE_LEDGER_REGION',
+      'ERASURE_LEDGER_ACCESS_KEY_ID',
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+    ] as const;
+    expect(erasureLedger(BACKUP, true)).toBeUndefined();
+    expect(
+      erasureLedger({ ...BACKUP, ledgerAccessKeyId: 'ledger-key' }, false),
+    ).toBeUndefined();
+    const ledger = erasureLedger(
+      { ...BACKUP, region: undefined, ledgerAccessKeyId: 'ledger-key' },
+      true,
+    );
+    expect(ledger).toEqual({
+      endpoint: 'https://s3.example.net',
+      bucket: 'aether-backups',
+      region: 'us-east-1',
+      prefix: 'prod/',
+      accessKeyId: 'ledger-key',
+    });
+    const env = (platform: PlatformOutputs) =>
+      serviceEnvironment(POLIS, [...uses], platform, {
+        serviceUrl: (s) => `http://${s}`,
+        databaseSecret: 'db',
+        busSecret: 'bus',
+        openbaoIdentity: [{ name: 'OPENBAO_TOKEN', value: 'token' }],
+      });
+    const bootstrapped = { ...DOCKER, openbaoBootstrapped: true };
+    const withLedger = env({ ...bootstrapped, erasureLedger: ledger });
+    expect(
+      withLedger.filter((e) => e.name.startsWith('ERASURE_LEDGER_')),
+    ).toEqual([
+      { name: 'ERASURE_LEDGER_ACCESS_KEY_ID', value: 'ledger-key' },
+      { name: 'ERASURE_LEDGER_BUCKET', value: 'aether-backups' },
+      { name: 'ERASURE_LEDGER_ENDPOINT', value: 'https://s3.example.net' },
+      { name: 'ERASURE_LEDGER_PREFIX', value: 'prod/' },
+      { name: 'ERASURE_LEDGER_REGION', value: 'us-east-1' },
+    ]);
+    // The secret key is loaded by the service, never passed as a value.
+    expect(
+      withLedger.find((e) => e.name === 'OPENBAO_SECRETS')?.value,
+    ).toContain(
+      'ERASURE_LEDGER_SECRET_ACCESS_KEY=platform/backups/ledger-secret-access-key',
+    );
+    const without = env(bootstrapped);
+    expect(without.some((e) => e.name.startsWith('ERASURE_LEDGER_'))).toBe(
+      false,
+    );
+    expect(
+      without.find((e) => e.name === 'OPENBAO_SECRETS')?.value,
+    ).not.toContain('ERASURE_LEDGER');
+  });
+
+  it('on Docker take base backups over the socket and move them with the files', async () => {
+    const read = vi.fn((path: string) => Promise.resolve(`value of ${path}`));
+    new DockerPlatformComponent('before', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      backup: BACKUP,
+      readSecret: read,
+    });
+    await settle();
+    expect(made.some((m) => m.name === 'postgres-backup')).toBe(false);
+
+    made = [];
+    new DockerPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      openbaoBootstrapped: true,
+      storage: STORAGE,
+      backup: BACKUP,
+      readSecret: read,
+    });
+    await settle();
+    const postgres = find('docker:index/container:Container', 'postgres')
+      .inputs as { volumes: { containerPath: string }[] };
+    const backup = find('docker:index/container:Container', 'postgres-backup')
+      .inputs as {
+      command: string[];
+      volumes: { containerPath: string }[];
+    };
+    // Over the socket both mount, so Postgres opens no replication access.
+    for (const container of [postgres, backup]) {
+      expect(container.volumes.map((v) => v.containerPath)).toContain(
+        '/var/run/postgresql',
+      );
+    }
+    expect(backup.command[0]).toContain('pg_basebackup -h /var/run/postgresql');
+    expect(backup.command[0]).toContain('sleep 21600');
+    const upload = find('docker:index/container:Container', 'backup-upload')
+      .inputs as {
+      command: string[];
+      envs: unknown[] | { value: unknown[] };
+    };
+    // With a secret inside, the mocks hand the list over wrapped.
+    const envs = (
+      Array.isArray(upload.envs) ? upload.envs : upload.envs.value
+    ).map((e) => String(e));
+    expect(envs).toContain(
+      'RCLONE_CONFIG_BACKUP_ENDPOINT=https://s3.example.net',
+    );
+    expect(envs).toContain('RCLONE_CONFIG_FILES_ENDPOINT=http://rustfs:9000');
+    expect(upload.command[0]).toContain(
+      'rclone move /backups/postgres backup:aether-backups/prod/postgres',
+    );
+    expect(upload.command[0]).toContain('--min-age 35d');
+    expect(upload.command[0]).toContain(
+      'rclone sync files:loculus backup:aether-backups/prod/files',
+    );
+    expect(read).toHaveBeenCalledWith('platform/backups/secret-access-key');
+
+    // OpenBao on Raft, its snapshots taken hourly with a token of their own.
+    const openbao = find('docker:index/container:Container', 'openbao')
+      .inputs as { envs: string[] };
+    expect(openbao.envs[0]).toContain('"raft":{"path":"/openbao/file"');
+    const snapshot = find(
+      'docker:index/container:Container',
+      'openbao-snapshot',
+    ).inputs as { command: string[] };
+    expect(snapshot.command[0]).toContain('bao operator raft snapshot save');
+    expect(read).toHaveBeenCalledWith('platform/backups/openbao-token');
+    expect(upload.command[0]).toContain(
+      'rclone move /backups/openbao backup:aether-backups/prod/openbao',
+    );
+  });
+
+  it('on Kubernetes archive to the bucket with Barman and copy the files hourly', async () => {
+    new KubernetesPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      databases: ['loculus'],
+      installOperators: false,
+      openbaoBootstrapped: true,
+      storage: STORAGE,
+      backup: BACKUP,
+    });
+    await settle();
+    const cluster = made.find(
+      (m) =>
+        m.type === 'kubernetes:postgresql.cnpg.io/v1:Cluster' &&
+        m.name === 'aether-postgres',
+    )!.inputs as {
+      spec: {
+        postgresql: { parameters: Record<string, string> };
+        backup: {
+          retentionPolicy: string;
+          barmanObjectStore: {
+            destinationPath: string;
+            endpointURL: string;
+            s3Credentials: Record<string, { name: string; key: string }>;
+          };
+        };
+      };
+    };
+    expect(cluster.spec.postgresql.parameters.archive_timeout).toBe('5min');
+    expect(cluster.spec.backup.retentionPolicy).toBe('35d');
+    expect(cluster.spec.backup.barmanObjectStore).toMatchObject({
+      destinationPath: 's3://aether-backups/prod/postgres',
+      endpointURL: 'https://s3.example.net',
+      s3Credentials: {
+        accessKeyId: { name: 'aether-backup-id', key: 'ACCESS_KEY_ID' },
+        secretAccessKey: {
+          name: 'aether-backup',
+          key: 'BACKUP_SECRET_ACCESS_KEY',
+        },
+        region: { name: 'aether-backup-id', key: 'REGION' },
+      },
+    });
+    expect(
+      made.some(
+        (m) => m.type === 'kubernetes:postgresql.cnpg.io/v1:ScheduledBackup',
+      ),
+    ).toBe(true);
+    const job = find('kubernetes:batch/v1:CronJob', 'files-backup').inputs as {
+      spec: {
+        concurrencyPolicy: string;
+        jobTemplate: {
+          spec: {
+            template: { spec: { containers: { args: string[] }[] } };
+          };
+        };
+      };
+    };
+    expect(job.spec.concurrencyPolicy).toBe('Forbid');
+    const openbaoConfig = find('kubernetes:core/v1:ConfigMap', 'openbao')
+      .inputs as { data: { 'config.json': string } };
+    expect(openbaoConfig.data['config.json']).toContain('"raft"');
+    const snapshots = find('kubernetes:batch/v1:CronJob', 'openbao-snapshot')
+      .inputs as {
+      spec: {
+        jobTemplate: {
+          spec: {
+            template: {
+              spec: {
+                serviceAccountName: string;
+                initContainers: { args: string[] }[];
+                containers: { args: string[] }[];
+              };
+            };
+          };
+        };
+      };
+    };
+    const pod = snapshots.spec.jobTemplate.spec.template.spec;
+    expect(pod.serviceAccountName).toBe('openbao-snapshot');
+    expect(pod.initContainers[0].args[0]).toContain(
+      'auth/kubernetes/login role=openbao-snapshot',
+    );
+    expect(pod.containers[0].args[0]).toContain(
+      'backup:aether-backups/prod/openbao',
+    );
+    expect(
+      job.spec.jobTemplate.spec.template.spec.containers[0].args[0],
+    ).toContain('rclone sync files:loculus backup:aether-backups/prod/files');
+
+    made = [];
+    new KubernetesPlatformComponent('without', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      databases: ['loculus'],
+      installOperators: false,
+      openbaoBootstrapped: true,
+    });
+    await settle();
+    expect(
+      made.some(
+        (m) => m.type === 'kubernetes:postgresql.cnpg.io/v1:ScheduledBackup',
+      ),
+    ).toBe(false);
   });
 });
 

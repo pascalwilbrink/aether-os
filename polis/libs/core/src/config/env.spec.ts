@@ -23,6 +23,8 @@ describe('zEnv', () => {
       ]),
       RATE_LIMIT_DEFAULT: 1200,
       TRUST_PROXY: 'loopback, linklocal, uniquelocal',
+      ERASURE_LEDGER_PREFIX: '',
+      ERASURE_LEDGER_REGION: 'us-east-1',
     });
   });
 

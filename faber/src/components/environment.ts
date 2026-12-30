@@ -5,7 +5,25 @@ import {
   type PistisClientSpec,
   pistisClientsTemplate,
 } from './clients.js';
-import type { EnvVar, PlatformOutputs } from './model.js';
+import {
+  ERASURE_LEDGER_SECRET_PATH,
+  type EnvVar,
+  type PlatformOutputs,
+} from './model.js';
+
+/**
+ * Krepis's erasure ledger (../../../docs/backups.md, Deletions), for the
+ * services that erase: the backup bucket and the ledger's own key, set
+ * only when the platform has one, so they deploy without.
+ */
+export const ERASURE_LEDGER_VARIABLES = [
+  'ERASURE_LEDGER_ENDPOINT',
+  'ERASURE_LEDGER_BUCKET',
+  'ERASURE_LEDGER_PREFIX',
+  'ERASURE_LEDGER_REGION',
+  'ERASURE_LEDGER_ACCESS_KEY_ID',
+  'ERASURE_LEDGER_SECRET_ACCESS_KEY',
+] as const;
 
 /**
  * Variables the platform answers, set only for a service that reads them
@@ -20,6 +38,7 @@ export const PLATFORM_VARIABLES = [
   'S3_ENDPOINT',
   'S3_PUBLIC_ENDPOINT',
   'LIVEKIT_URL',
+  ...ERASURE_LEDGER_VARIABLES,
 ] as const;
 
 export type PlatformVariable = (typeof PLATFORM_VARIABLES)[number];
@@ -128,6 +147,29 @@ export function serviceEnvironment(
           env.push({ name: variable, value: platform.rooms.url });
         }
         break;
+      case 'ERASURE_LEDGER_ENDPOINT':
+      case 'ERASURE_LEDGER_BUCKET':
+      case 'ERASURE_LEDGER_PREFIX':
+      case 'ERASURE_LEDGER_REGION':
+      case 'ERASURE_LEDGER_ACCESS_KEY_ID': {
+        // Its secret key is loaded with the service's own secrets, below.
+        const ledger = platform.erasureLedger;
+        if (ledger) {
+          env.push({
+            name: variable,
+            value: {
+              ERASURE_LEDGER_ENDPOINT: ledger.endpoint,
+              ERASURE_LEDGER_BUCKET: ledger.bucket,
+              ERASURE_LEDGER_PREFIX: ledger.prefix,
+              ERASURE_LEDGER_REGION: ledger.region,
+              ERASURE_LEDGER_ACCESS_KEY_ID: ledger.accessKeyId,
+            }[variable],
+          });
+        }
+        break;
+      }
+      case 'ERASURE_LEDGER_SECRET_ACCESS_KEY':
+        break;
       case 'PISTIS_CLIENTS':
         if (!parts.pistisClients) {
           throw new Error(
@@ -194,7 +236,12 @@ export function serviceEnvironment(
       );
     }
     env.push({ name: 'OPENBAO_ADDR', value: platform.openbaoAddr });
-    const paths = ownSecretPaths(descriptor, uses, parts.pistisClients);
+    const paths = ownSecretPaths(
+      descriptor,
+      uses,
+      parts.pistisClients,
+      Boolean(platform.erasureLedger),
+    );
     if (Object.keys(paths).length) {
       env.push({
         name: 'OPENBAO_SECRETS',
@@ -230,17 +277,22 @@ export function needsOpenBao(
 
 /**
  * The secrets a NestJS service loads from OpenBao when it starts, by
- * variable: its `secrets`, and Pistis's every client's (the placeholders
- * in PISTIS_CLIENTS). Sorted.
+ * variable: its `secrets`, Pistis's every client's (the placeholders in
+ * PISTIS_CLIENTS), and the erasure ledger's key when the platform has a
+ * ledger and the service reads it. Sorted.
  */
 export function ownSecretPaths(
   descriptor: Descriptor,
   uses: readonly PlatformVariable[],
   pistisClients: readonly PistisClientSpec[] = [],
+  erasureLedger = false,
 ): Record<string, string> {
   const paths: Record<string, string> = { ...descriptor.secrets };
   if (uses.includes('PISTIS_CLIENTS')) {
     Object.assign(paths, clientSecretPaths(pistisClients));
+  }
+  if (erasureLedger && uses.includes('ERASURE_LEDGER_SECRET_ACCESS_KEY')) {
+    paths.ERASURE_LEDGER_SECRET_ACCESS_KEY = ERASURE_LEDGER_SECRET_PATH;
   }
   return Object.fromEntries(sortedEntries(paths));
 }

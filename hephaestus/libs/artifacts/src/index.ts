@@ -7,5 +7,6 @@ export * from './task-plans.service.js';
 export {
   MAX_PLAN_DEPTH,
   MAX_PLAN_ENTRIES,
+  MAX_PLAN_MILESTONES,
   MAX_TREE_TASKS,
 } from './task-plans.js';

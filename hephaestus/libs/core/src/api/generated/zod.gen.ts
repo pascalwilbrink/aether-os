@@ -628,6 +628,12 @@ export const zArtifactStatus = z.enum([
     'partial'
 ]);
 
+export const zTaskPlanEntryTemplate = z.object({
+    templateId: z.uuid(),
+    version: z.int().gte(1).optional(),
+    inputs: z.record(z.string(), z.string().max(10000)).optional()
+});
+
 /**
  * One subtask to create, with the same brief as a task (docs/tasks.md, Task fields).
  */
@@ -641,7 +647,24 @@ export const zTaskPlanEntry = z.object({
     deliverables: z.array(zTaskDeliverable).max(20).optional(),
     acceptanceCriteria: z.array(zAcceptanceCriterionRequest).max(50).optional(),
     agentId: z.uuid().nullish(),
-    dependsOn: z.array(z.string()).max(20).optional()
+    dependsOn: z.array(z.string()).max(20).optional(),
+    parentKey: z.string().nullish(),
+    milestoneKey: z.string().nullish(),
+    inputFiles: z.array(zTaskInputFile).max(20).optional(),
+    template: zTaskPlanEntryTemplate.nullish()
+});
+
+/**
+ * A point the plan reaches when every entry in it has succeeded
+ * (docs/tasks.md, Task plans). It makes no task; the entries of a
+ * milestone wait for those of the milestones it depends on.
+ *
+ */
+export const zTaskPlanMilestone = z.object({
+    key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+    title: z.string().min(1).max(200),
+    description: z.string().max(5000).optional(),
+    dependsOn: z.array(z.string()).max(10).optional()
 });
 
 export const zCriterionResult = z.object({
@@ -747,6 +770,7 @@ export const zTaskPlanArtifact = zArtifactBase.and(z.object({
     kind: z.literal('task_plan'),
     summary: z.string(),
     entries: z.array(zTaskPlanEntry).min(1).max(20),
+    milestones: z.array(zTaskPlanMilestone).max(10).optional(),
     outcomeEntryKey: z.string().nullable()
 }));
 

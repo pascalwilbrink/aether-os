@@ -22,6 +22,7 @@ import {
   argumentsOf,
   changedPrompt,
   UnsupportedChangeError,
+  type Prompt,
 } from './prompt-messages.js';
 
 /** Denied tool calls a run may have before the next one ends it. */
@@ -61,9 +62,12 @@ export interface ApsPolicyProcessorOptions {
  *   `redact` and `transform` change the prompt the model gets (the messages'
  *   text and earlier tool calls' arguments; `changedPrompt`);
  * - **output**, after every model call (`processOutputStep`), before any of
- *   its tool calls run: the text the model wrote, when it wrote any. It
- *   can't be changed (a session has streamed it already): `redact` and
- *   `transform` deny;
+ *   its tool calls run: the text the model wrote, when it wrote any. In a
+ *   session it can't be changed (it has streamed already): `redact` and
+ *   `transform` deny. In a task nothing has left yet, so a change of its
+ *   `content` (only) is kept (`keptText`): what the runtime records as the
+ *   step's text and the execution's summary, and, from the next model call
+ *   on, the model's own earlier answer in the prompt;
  * - **tool_call**, each tool call, as it runs: every tool of the step
  *   (Mastra's workspace and skill tools too) is wrapped in `processInputStep`
  *   so the check runs first, with the arguments `redact` and `transform`
@@ -94,6 +98,8 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
   private readonly runnable = new Set<string>();
   /** What the model wrote with each tool call (APS's `calling_message`). */
   private readonly callingText = new Map<string, string>();
+  /** A task's outputs the policies changed: what the model wrote → kept. */
+  private readonly changedOutputs = new Map<string, string>();
 
   constructor(
     private readonly engine: ApsEngine,
@@ -125,16 +131,36 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
     };
   }
 
+  /**
+   * The text to keep for what the model wrote, as the policies changed it
+   * at the output point (a task's): each changed output in it replaced, so
+   * a run's text (every step's, joined) is kept as well as one step's.
+   */
+  keptText(text: string): string;
+  keptText(text: string | undefined): string | undefined;
+  keptText(text: string | undefined): string | undefined {
+    if (text === undefined || this.changedOutputs.size === 0) return text;
+    let kept = text;
+    for (const [original, changed] of this.changedOutputs) {
+      if (original) kept = kept.split(original).join(changed);
+    }
+    return kept;
+  }
+
   async processLLMRequest({
-    prompt,
+    prompt: given,
     stepNumber,
   }: ProcessLLMRequestArgs): Promise<ProcessLLMRequestResult> {
     this.throwIfStopped();
+    // The model's earlier answers as the policies left them.
+    const prompt = this.withKeptOutputs(given);
     const aps = apsPrompt(prompt);
     const metadata = this.metadata(stepNumber);
     const context: InputContext = { messages: aps.messages, metadata };
     const checked = await this.engine.evaluateInput(context);
-    if (checked === context) return undefined;
+    if (checked === context) {
+      return prompt === given ? undefined : { prompt };
+    }
     try {
       return {
         prompt: changedPrompt(prompt, aps, checked, { metadata }),
@@ -166,16 +192,12 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
       };
       const checked = await this.engine.evaluateOutput(context);
       if (checked !== context && !isDeepStrictEqual(checked, context)) {
-        throw new PolicyDenialError({
-          interception_point: 'output',
-          reason:
-            "The policies would change the model's output, which Hephaestus can't do (it may have been streamed already).",
-          halt: true,
-        });
+        this.keepChangedOutput(context, checked);
       }
     }
+    const kept = this.keptText(content);
     for (const call of toolCalls ?? []) {
-      this.callingText.set(call.toolCallId, content);
+      this.callingText.set(call.toolCallId, kept);
       // A tool without `execute` (a session's frontend tools) or one the
       // step doesn't have: no wrapper sees the call, so it's checked here,
       // and a denial ends the run.
@@ -198,6 +220,67 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
   }: ProcessOutputResultArgs): ProcessOutputResultArgs['messages'] {
     this.throwIfStopped();
     return messages;
+  }
+
+  /**
+   * A changed output: a task's content is kept as the policies left it;
+   * anything else changed, or any change in a session, denies.
+   */
+  private keepChangedOutput(
+    context: { response: { role: 'assistant'; content: string } },
+    checked: unknown,
+  ): void {
+    const { response, ...rest } = (checked ?? {}) as {
+      response?: { role?: unknown; content?: unknown };
+      [key: string]: unknown;
+    };
+    const { response: _original, ...originalRest } = context as {
+      response: unknown;
+      [key: string]: unknown;
+    };
+    if (this.run.kind !== 'task') {
+      throw new PolicyDenialError({
+        interception_point: 'output',
+        reason:
+          "The policies would change the model's output, which Hephaestus can't do in a session (it has been streamed already).",
+        halt: true,
+      });
+    }
+    if (
+      !isDeepStrictEqual(rest, originalRest) ||
+      response?.role !== 'assistant' ||
+      typeof response.content !== 'string' ||
+      Object.keys(response).length !== 2
+    ) {
+      throw new PolicyDenialError({
+        interception_point: 'output',
+        reason:
+          "The policies changed more of the output than its text, which Hephaestus can't apply.",
+        halt: true,
+      });
+    }
+    this.changedOutputs.set(context.response.content, response.content);
+  }
+
+  /** The prompt with the model's earlier answers' text as it was kept. */
+  private withKeptOutputs(prompt: Prompt): Prompt {
+    if (this.changedOutputs.size === 0) return prompt;
+    let changed = false;
+    const next = prompt.map((message) => {
+      if (message.role !== 'assistant') return message;
+      let touched = false;
+      const content = message.content.map((part) => {
+        if (part.type !== 'text') return part;
+        const kept = this.changedOutputs.get(part.text);
+        if (kept === undefined) return part;
+        touched = true;
+        return { ...part, text: kept };
+      });
+      if (!touched) return message;
+      changed = true;
+      return { ...message, content };
+    });
+    return changed ? next : prompt;
   }
 
   private wrap(name: string, tool: RunnableTool): unknown {

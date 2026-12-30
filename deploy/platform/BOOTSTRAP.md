@@ -52,7 +52,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    docker exec -i aether-openbao bao token create -policy=kriterion -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/kriterion/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/services/loculus/s3-secret-access-key" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write loculus -
    docker exec -i aether-openbao bao token create -policy=loculus -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/loculus/openbao-token value=-
-   printf 'path "secret/data/platform/pistis-clients/agora" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/archeion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/echo" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/episteme" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/ergon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/hephaestus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kairos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kriterion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/opa" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/pylon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/seshat" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/themis" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/mfa-encryption-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-cookie-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-signing-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/root-account-password" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write pistis -
+   printf 'path "secret/data/platform/backups/ledger-secret-access-key" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/agora" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/archeion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/echo" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/episteme" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/ergon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/hephaestus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kairos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/kriterion" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/loculus" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/opa" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/pylon" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/seshat" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/synaxis" { capabilities = ["read"] }\npath "secret/data/platform/pistis-clients/themis" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/mfa-encryption-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-cookie-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/pistis-signing-keys" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/root-account-password" { capabilities = ["read"] }\npath "secret/data/platform/services/pistis/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write pistis -
    docker exec -i aether-openbao bao token create -policy=pistis -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/pistis/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/proxenos" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write proxenos -
    docker exec -i aether-openbao bao token create -policy=proxenos -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/proxenos/openbao-token value=-
@@ -68,6 +68,15 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    hephaestus, proxenos, pylon also read and write tenants' secrets (Krepis's `SecretStore`, with the same token): add those paths to their policies, as their `CLAUDE.md` files name them (open question 1).
 
+   With backups (`aether:backup`, RESTORE.md), **OpenBao's snapshots** sign in with a policy that may take only them:
+
+   ```bash
+   echo 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write openbao-snapshot -
+   docker exec -i aether-openbao bao token create -policy=openbao-snapshot -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/backups/openbao-token value=-
+   ```
+
+   With backups, **the erasure ledger** (Proposal, `../../docs/backups.md`, Deletions): pistis and polis write each erasure to the bucket's `<prefix>erasures/`, so a restore re-applies them (RESTORE.md, step 2). Make them a key of their own at the storage provider, allowed only to write objects under `<bucket>/<prefix>erasures/` (never to read, list or delete: the backups stay out of their reach), set its id as `aether:backup.ledgerAccessKeyId` and its secret at `platform/backups/ledger-secret-access-key` (step 5; their policies above read it). Without it they keep no ledger.
+
 5. **Load the secrets** the descriptors name, each under `value`:
 
    ```bash
@@ -76,6 +85,8 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    | Path | Service | Variable |
    |---|---|---|
+   | `platform/backups/ledger-secret-access-key` | pistis, polis (the erasure ledger, with `aether:backup.ledgerAccessKeyId`) | `ERASURE_LEDGER_SECRET_ACCESS_KEY` |
+   | `platform/backups/secret-access-key` | platform (backups, with aether:backup; a copy offline with the unseal keys) | `its secret key` |
    | `platform/livekit/api-secret` | platform (LiveKit) | `its API secret` |
    | `platform/livekit/api-secret` | synaxis | `LIVEKIT_API_SECRET` |
    | `platform/pistis-clients/agora` | agora | `PISTIS_CLIENT_SECRET` |
@@ -108,7 +119,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 
    Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.
 
-6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and LiveKit, for Synaxis’s rooms (its media on the host’s ports 7881/tcp and 7882/udp: open them in the firewall) and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) (with `BAO_TOKEN` set to the token of step 4):
+6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and LiveKit, for Synaxis’s rooms (its media on the host’s ports 7881/tcp and 7882/udp: open them in the firewall) and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) and the backups, with `aether:backup` (RESTORE.md) (with `BAO_TOKEN` set to the token of step 4):
 
    ```bash
    pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform

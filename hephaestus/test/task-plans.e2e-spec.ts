@@ -306,6 +306,119 @@ describe('Task plans (e2e)', () => {
     );
   });
 
+  it('makes a group wait for its parts, which wait for what the group waits for', async () => {
+    submitted = {
+      ...plan(
+        [
+          { key: 'design', title: 'Design it', description: 'The schema.' },
+          {
+            key: 'backend',
+            title: 'Backend',
+            description: 'The server side.',
+            dependsOn: ['design'],
+          },
+          {
+            key: 'model',
+            title: 'Add the model',
+            description: 'The entity.',
+            parentKey: 'backend',
+          },
+          {
+            key: 'api',
+            title: 'Add the API',
+            description: 'The routes.',
+            parentKey: 'backend',
+            dependsOn: ['model'],
+            milestoneKey: 'served',
+          },
+        ],
+        'backend',
+      ),
+      milestones: [{ key: 'served', title: 'Served' }],
+    };
+    const taskId = await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+
+    expect(rejections).toEqual([]);
+    const children = await subtasks(taskId);
+    expect(children.map((child) => child.title).sort()).toEqual([
+      'Backend',
+      'Design it',
+    ]);
+    const design = children.find((child) => child.title === 'Design it')!;
+    const backend = children.find((child) => child.title === 'Backend')!;
+    expect(backend).toMatchObject({ status: 'waiting', dependsOn: [] });
+    const parts = await subtasks(backend.id);
+    const model = parts.find((part) => part.title === 'Add the model')!;
+    const api = parts.find((part) => part.title === 'Add the API')!;
+    expect(model).toMatchObject({ status: 'blocked', dependsOn: [design.id] });
+    expect(api.status).toBe('blocked');
+    expect(new Set(api.dependsOn)).toEqual(new Set([model.id, design.id]));
+    const [artifact] = (
+      await owner.get(`${base}/${taskId}/artifacts`).expect(200)
+    ).body.items;
+    expect(artifact.milestones).toEqual([{ key: 'served', title: 'Served' }]);
+
+    await runAll();
+    const finishedBackend = await task(backend.id);
+    expect(finishedBackend.status).toBe('succeeded');
+    expect(await task(taskId)).toMatchObject({
+      status: 'succeeded',
+      primaryArtifactId: finishedBackend.primaryArtifactId,
+    });
+  });
+
+  it('tells the planner which part of a group failed, and what it left', async () => {
+    submitted = plan([
+      { key: 'backend', title: 'Backend', description: 'The server side.' },
+      {
+        key: 'model',
+        title: 'Add the model',
+        description: 'The entity.',
+        parentKey: 'backend',
+      },
+    ]);
+    const told: NonNullable<AgentRunInput['planFailure']>[] = [];
+    runtime.behaviour = async (input: AgentRunInput) => {
+      if (input.task.parentTaskId === null) {
+        if (input.planFailure) {
+          told.push(input.planFailure);
+          return { outcome: 'completed', summary: 'Giving up.' };
+        }
+        await input.artifacts.submit(submitted!);
+        return { outcome: 'completed', summary: 'Planned.' };
+      }
+      await input.artifacts.submit({
+        kind: 'text',
+        format: 'markdown',
+        title: 'Notes',
+        content: 'Half the entity.',
+      });
+      return { outcome: 'failed', error: 'Could not do it.' };
+    };
+    const taskId = await planningTask();
+    await runAll();
+
+    expect(told).toHaveLength(1);
+    expect(told[0].failed).toMatchObject({
+      entryKey: 'model',
+      groupKey: 'backend',
+      error: 'Could not do it.',
+      partialArtifacts: [
+        { kind: 'text', title: 'Notes', excerpt: 'Half the entity.' },
+      ],
+    });
+    expect(
+      told[0].subtasks.map((subtask) => [subtask.entryKey, subtask.groupKey]),
+    ).toEqual([
+      ['backend', null],
+      ['model', 'backend'],
+    ]);
+    expect((await task(taskId)).status).toBe('failed');
+  });
+
   it('fails the task when the agent gives up instead of revising', async () => {
     failSubtask = 'Add the model';
     const behaviour = runtime.behaviour;

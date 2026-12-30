@@ -403,23 +403,48 @@ export class ExecutionsService {
     if (!failure) {
       return null;
     }
-    const subtasks = (
-      await this.tasks.planSubtasks(
+    // Every task of the plan, groups' parts after their group.
+    const subtasks: PlanSubtask[] = [];
+    const visit = async (parentId: string, groupKey: string | null) => {
+      for (const subtask of await this.tasks.planSubtasks(
         task.organizationId,
-        task.id,
+        parentId,
         failure.planArtifactId,
-      )
-    ).map((subtask): PlanSubtask => ({
-      taskId: subtask.id,
-      entryKey:
-        subtask.origin?.kind === 'task-plan' ? subtask.origin.entryKey : '',
-      title: subtask.title,
-      status: subtask.status,
-      failureReason: subtask.failureReason,
-    }));
-    const failed = subtasks.find(
+      )) {
+        const entryKey =
+          subtask.origin?.kind === 'task-plan' ? subtask.origin.entryKey : '';
+        subtasks.push({
+          taskId: subtask.id,
+          entryKey,
+          groupKey,
+          title: subtask.title,
+          status: subtask.status,
+          failureReason: subtask.failureReason,
+        });
+        await visit(subtask.id, entryKey);
+      }
+    };
+    await visit(task.id, null);
+    // A group fails because one of its parts did: that part is the one to
+    // describe (the deepest that failed under the failed subtask).
+    let failed = subtasks.find(
       (subtask) => subtask.taskId === failure.failedTaskId,
     );
+    while (failed) {
+      const key = failed.entryKey;
+      const part =
+        subtasks.find(
+          (subtask) =>
+            subtask.groupKey === key &&
+            subtask.status === 'failed' &&
+            subtask.failureReason !== 'subtask_failed',
+        ) ??
+        subtasks.find(
+          (subtask) => subtask.groupKey === key && subtask.status === 'failed',
+        );
+      if (!part) break;
+      failed = part;
+    }
     if (!failed) {
       return null;
     }
@@ -434,6 +459,7 @@ export class ExecutionsService {
         ...failed,
         error: last?.error ?? null,
         summary: last?.summary ?? null,
+        partialArtifacts: await this.artifacts.partialsOf(failed.taskId),
       },
       subtasks,
     };

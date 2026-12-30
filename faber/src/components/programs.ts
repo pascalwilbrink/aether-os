@@ -10,6 +10,7 @@ import type {
   PlatformOutputs,
   RoomsSpec,
   StorageSpec,
+  BackupSpec,
   TargetName,
 } from './model.js';
 import { AetherService } from './service.js';
@@ -101,6 +102,8 @@ export function deployPlatform(options: {
     storage: options.storage,
     rooms: options.rooms,
     otlpEndpoint: config.get('otlpEndpoint'),
+    // Where backups go (../../../docs/backups.md); none: no backups.
+    backup: config.getObject<BackupSpec>('backup'),
     openbaoBootstrapped: config.getBoolean('openbaoBootstrapped') ?? false,
   };
   if (options.target === 'docker') {

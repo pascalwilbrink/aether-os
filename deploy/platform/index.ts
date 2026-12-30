@@ -29,6 +29,7 @@ export const { platform } = deployPlatform({
   themisPort: 3016,
   storage: {
     host: 'files',
+    bucket: 'loculus',
     accessKeyId: 'loculus',
     secretPath: 'platform/services/loculus/s3-secret-access-key',
   },

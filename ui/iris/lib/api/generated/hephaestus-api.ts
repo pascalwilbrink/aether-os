@@ -2449,7 +2449,8 @@ export interface components {
             /** @description The approach */
             summary: string;
             entries: components["schemas"]["TaskPlanEntry"][];
-            /** @description The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. */
+            milestones?: components["schemas"]["TaskPlanMilestone"][];
+            /** @description The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. Only an entry that is part of no other. */
             outcomeEntryKey: string | null;
         } & {
             /**
@@ -2475,6 +2476,47 @@ export interface components {
              */
             agentId?: string | null;
             /** @description Keys of entries that must succeed first. */
+            dependsOn?: string[];
+            /**
+             * @description Another entry this one is part of. An entry with parts is a group:
+             *     its task doesn't run (no agent, deliverables or criteria of its
+             *     own), waits for its parts and succeeds when they all have. Its
+             *     parts start once the group's own dependencies have succeeded.
+             *     Groups nest at most two levels below the plan.
+             */
+            parentKey?: string | null;
+            /** @description The plan's milestone the entry belongs to; its entries wait for the milestones it depends on. */
+            milestoneKey?: string | null;
+            /** @description Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox. */
+            inputFiles?: components["schemas"]["TaskInputFile"][];
+            /**
+             * @description A task template of the project or organization the subtask is
+             *     made from: its brief, agent and criteria, with the entry's
+             *     requirements, constraints, deliverables and criteria added. The
+             *     entry's title and description name it in the plan.
+             */
+            template?: components["schemas"]["TaskPlanEntryTemplate"] | null;
+        };
+        TaskPlanEntryTemplate: {
+            /** Format: uuid */
+            templateId: string;
+            /** @description The latest if left out. */
+            version?: number;
+            /** @description Values for the template's inputs, by name. */
+            inputs?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description A point the plan reaches when every entry in it has succeeded
+         *     (docs/tasks.md, Task plans). It makes no task; the entries of a
+         *     milestone wait for those of the milestones it depends on.
+         */
+        TaskPlanMilestone: {
+            key: string;
+            title: string;
+            description?: string;
+            /** @description Keys of milestones that must be reached first. */
             dependsOn?: string[];
         };
         CriterionResult: {
