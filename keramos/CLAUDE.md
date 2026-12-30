@@ -8,7 +8,7 @@ Keramos is Aether-os's **command-line interface**: one `keramos` command for the
 
 Package: **`@aether-os/keramos`** (the executable `keramos`), in `keramos/`.
 
-Status: **designed, nothing built.** This document is the starting point. Its statements are marked like the other components' design documents:
+Status: **roadmap steps 1 and 2 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution. Nothing calls the platform yet. This document is the starting point. Its statements are marked like the other components' design documents:
 
 - Statements without a marker are **decided**:
   - Keramos is a client, never a service.
@@ -49,22 +49,23 @@ The commands below are the target. The Roadmap says which come first, and the se
 | `account create` | Pistis | Open question 2: Pistis has no self-service sign-up yet. |
 | `organization create` / `list` / `show` / `use` | Polis | `list` shows the person's memberships. `use` takes a slug or an ID (`GET /v1/organizations/by-slug/{slug}`). `create` makes the person the owner (Polis). |
 | `workspace init` | (local) | Makes a local workspace (Local workspace, below). |
-| `workspace create` / `list` / `show` / `use` / `delete` | Polis | Open question 1: which platform concept a "remote workspace" is. |
+| `project create` / `list` / `show` / `use` / `archive` | Polis | A local workspace's remote side is a Polis project (decided, open question 1). Polis archives projects; it doesn't delete them. |
 | `agent create` / `list` / `show` | Agora | Agents and their versions. `create` from flags or from a file in the local workspace. |
-| `agent publish` / `deprecate` / `archive` | Agora | **(Proposal)** in place of the brief's `agent deploy` (open question 3). |
+| `agent publish` / `deprecate` / `archive` | Agora | In place of the brief's `agent deploy` (decided, open question 3). |
 | `agent run` | Hephaestus | **(Proposal)** creates a task with the agent in the current project, then follows its activity until it ends (`--detach` returns the task ID). Running a version is Hephaestus's job, always. |
 | `knowledge search` | Seshat | The project's hybrid search. |
 | `knowledge ingest` | Seshat (through Loculus) | Uploads a document to the project's knowledge (Loculus's signed upload, then Seshat indexes it). |
 | `knowledge sync` | Seshat / Episteme | Open question 4: what syncing a local `knowledge/` directory means. |
 | `services list` / `status` | every service | Each service's `/health` (Krepis's `HealthModule`), with the dependency it reports down. |
-| `config get` / `set` / `list` | (local) | Keramos's own configuration (Configuration, below). |
+| `config get` / `set` / `unset` / `list` | (local) | Keramos's own configuration (Configuration, below). Built. |
+| `profile list` / `create` / `use` / `delete` | (local) | The platforms Keramos knows (Configuration, below). Built. |
 
-Later resources follow the same pattern when their services are ready: `project`, `task`, `automation` (Kairos), `work` (Ergon), `policy` (Themis), `file` (Loculus) and `key` and `budget` (Pylon). Adding one must not change Keramos's structure (Code, below).
+Later resources follow the same pattern when their services are ready: `task`, `workflow` (Kairos), `automation` (Kairos), `work` (Ergon), `policy` (Themis), `file` (Loculus) and `key` and `budget` (Pylon). Adding one must not change Keramos's structure (Code, below).
 
 **Correcting the brief.** The brief that started Keramos described some services differently from what they own. Keramos follows the services as they are in the root `../CLAUDE.md`:
 
 - **Kerykes** is notifications, not integrations. Connections to external systems (GitHub, later Slack and others) belong to **Proxenos**.
-- **Kairos** is automations (a trigger bound to an agent), not workflows. Aether-os has no workflow concept, so there's no `workflow` resource and no `workflows/` directory until one exists (open question 5).
+- **Kairos** is automations (a trigger bound to an agent) and, since, workflows (`../docs/workflows.md`): versioned definitions of steps, run on Kairos's own Postgres. A `workflow` resource follows Kairos's API when it's added; until a command reads them, there's no `workflows/` directory (open question 5).
 - **Episteme** governs the organization's canonical knowledge (policies, procedures, runbooks, their review and publication), not an ontology.
 
 ## Context
@@ -74,7 +75,7 @@ A command acts **as someone** (the signed-in user), **in an organization** and, 
 1. A flag: `--organization <slug|id>`, `--project <slug|id>`.
 2. An environment variable: `KERAMOS_ORGANIZATION`, `KERAMOS_PROJECT`.
 3. The nearest `keramos.yaml`, looking upwards from the current directory.
-4. The global configuration (set by `organization use`, `workspace use`).
+4. The global configuration's current profile (set by `organization use`, `project use`, `config set`).
 
 When nothing gives a needed part, the command fails and names the flag to pass. It never guesses. The one exception is `organization use`: with exactly one membership, that membership is the answer. **(Proposal)**
 
@@ -86,18 +87,18 @@ A Pistis token is **scoped to one organization** (`../docs/identity.md`), so the
 - **Scopes and resource:** like Iris (`../ui/sign-in/CLAUDE.md`): `openid profile email api offline_access`, and the resource `urn:aether-os:org:<id>` for an organization or `urn:aether-os` before one is chosen. The refresh token keeps the person signed in.
 - **Changing organization:** a token is for one organization, so `organization use` gets a token for the new one. If Keramos already holds a token for it, that's used; otherwise it's a new sign-in for that resource, which Pistis's browser session answers without a page. Open question 6.
 - **Automation and CI:** an **API key of a service account** (Pistis's service accounts, `aos_…`), given in `KERAMOS_API_KEY`, is exchanged for a service account token (Pistis's token exchange). It's scoped to the service account's organization, so no sign-in is needed. Keramos never asks for a password itself and never sends one to Pistis's API.
-- **Where tokens live** **(Proposal):** in the operating system's credential store (macOS Keychain, Windows Credential Manager, the Secret Service on Linux), one entry per platform URL and organization. Never in `keramos.yaml` or the global configuration file. Open question 7 covers machines without one.
+- **Where tokens live:** in the operating system's credential store (macOS Keychain, Windows Credential Manager, the Secret Service on Linux), one entry per platform and organization. Never in `keramos.yaml` or the global configuration file. On a machine without one, `account login` refuses and points to `KERAMOS_API_KEY` (decided, open question 7): no encrypted or plain token file.
 - `account logout` signs out at Pistis (revoking the refresh token) and deletes the stored tokens. `--all` does this for every organization.
 
 ## Configuration
 
 Keramos has two kinds of configuration, which never mix:
 
-- **Global (per user):** `$XDG_CONFIG_HOME/keramos/config.yaml` (`~/.config/keramos/` by default, `%APPDATA%\keramos\` on Windows). It holds the platform URL, the current organization and project, the output format, and per-service URL overrides. Several platforms (local development, staging, production) are kept as **profiles** **(Proposal)**, chosen with `--profile` or `KERAMOS_PROFILE`, with one marked current.
+- **Global (per user):** `$XDG_CONFIG_HOME/keramos/config.yaml` (`~/.config/keramos/` by default, `%APPDATA%\keramos\` on Windows). Several platforms (local development, staging, production) are kept as **profiles**, chosen with `--profile` or `KERAMOS_PROFILE`, else the one marked current (`profile use`), else `local`. Each profile holds the platform's `domain`, its organization and project, the output format, and per-service URL overrides. `local` always exists, even without the file. The file is written readable by the user only (`0600`). Its schema is strict: an unknown key, including any credential, is an error naming the file.
 - **Local (per workspace):** `keramos.yaml` in the workspace's directory. It's committed with the workspace, so it never holds a credential or anything personal.
 - **Precedence:** a flag beats an environment variable (`KERAMOS_*`), which beats `keramos.yaml`, which beats the global configuration, which beats the defaults.
-- **Service URLs (Proposal):** Keramos needs one URL, the platform's. Each service's address follows one convention under it (open question 8). A profile can override a single service's URL (`services.agora.url`), and the `local` profile knows the development ports (`localhost:3001` and the others, root `../CLAUDE.md`, Local development). Pistis's issuer comes from its discovery document (`/.well-known/openid-configuration`), never from configuration.
-- `config get` / `set` / `list` read and write the global file (`--local` writes `keramos.yaml`). Setting a key that holds a credential is refused.
+- **Service URLs** (decided, open question 8): **a host per service**, as Faber routes them: each service at `https://<host>.<domain>`, the host being the descriptor's `route.host`, which is the service's name except Pistis's `auth` (`src/services.ts`). A profile can override a single service's URL (`services.agora.url`). A profile without a domain is the local development platform: every service on `http://localhost:<port>` (root `../CLAUDE.md`, Local development). Pistis's issuer comes from its discovery document (`/.well-known/openid-configuration`), never from configuration.
+- `config get` / `set` / `unset` / `list` read and write the current profile (`--local` writes `keramos.yaml`, keeping its comments). The keys are `domain`, `organization`, `project`, `output` and `services.<service>.url`; `keramos.yaml` holds only `organization` and `project`. A key that names a credential (`token`, `apiKey`, `secret`, …) is refused with a pointer to `account login` and `KERAMOS_API_KEY`. `config list` shows every setting in effect and where it came from.
 
 ## Local workspace
 
@@ -137,7 +138,7 @@ Rules:
 
 - **Prompts only where they help, and only in a terminal.** When stdin isn't a TTY, or with `--no-input` or `CI=true`, a missing value is an error naming its flag, never a prompt.
 - **Help on every command**, with an example. `keramos <resource>` alone lists its actions.
-- **Errors say what to do next:** "Not signed in: run `keramos account login`" and "No project: pass `--project` or run `keramos workspace use`".
+- **Errors say what to do next:** "Not signed in: run `keramos account login`" and "No project: pass `--project` or run `keramos project use`".
 - **Nothing surprising.** No telemetry, no update checks and no network call that the command doesn't need.
 
 ## Code
@@ -146,19 +147,24 @@ Same libraries as Faber, so the repository's two CLIs read alike: **commander** 
 
 ```
 keramos/src/
-  cli.ts              # the entry point: builds the program, maps errors to exit codes
-  program.ts          # registers every resource's commands
-  commands/<resource>/   # one file per resource: argument parsing, prompts, output; no HTTP
-  context/            # resolving the organization, project and profile (Context)
+  cli.ts              # the entry point: runs the program with the process's environment
+  program.ts          # registers every resource's commands, maps errors to exit codes
+  errors.ts           # the errors commands end with, each with its exit code
+  output.ts           # text tables and JSON, problem documents on stderr
+  services.ts         # the services: their local ports and hosts
+  context.ts          # resolving the profile, organization, project, output and service URLs
+  testing.ts          # a sandbox per test (configuration, working directory, captured output)
   config/             # the global file and keramos.yaml, with Zod schemas
-  auth/               # sign-in, token store, refresh, API key exchange
-  clients/            # one client per service, behind an interface; generated types and schemas
-  output/             # text tables and JSON, problem details
+  commands/           # one file per resource (`config.ts`, `profile.ts`), `declared.ts` for those not built yet, `run.ts` for what every action gets
+  auth/               # (step 3) sign-in, token store, refresh, API key exchange
+  clients/            # (step 7) one client per service, behind an interface; generated types and schemas
 ```
+
+Every run gets its environment (`Deps`: output streams, environment variables, working directory, home), never the process's globals, so tests run the whole program in a temporary directory (`src/testing.ts`).
 
 - **Commands don't call HTTP.** A command gets what it needs from a small set of interfaces (`Clients`, `ContextResolver`, `TokenStore`, `Prompts`, `Output`) passed in when the program is built. Tests build the program with fakes, as Faber's tests pass `Prompts`.
 - **Clients are generated from the contracts** with `@hey-api/openapi-ts` (`../docs/engineering.md`), from `node_modules/@aether-os/contracts/*.openapi.yaml`, with `pnpm generate:api` and committed like the services'. A thin wrapper per service adds the base URL, the token and problem-details errors. Keramos depends on `@aether-os/contracts` with `workspace:*`. It never imports a service's code, and never Krepis (Krepis is for NestJS services).
-- **A new resource** is a new folder under `commands/`, its client if new, and one line in `program.ts`. Nothing else changes.
+- **A new resource** is a new file (or folder) under `commands/`, its client if new, and one line in `program.ts`; its entry leaves `declared.ts`. Nothing else changes.
 - **Tests:**
   - **Unit tests** for each command against fake clients: arguments, prompts, output and exit codes.
   - **Context resolution:** every precedence order.
@@ -177,29 +183,29 @@ keramos/src/
 
 ## Open questions
 
-1. **What a "remote workspace" is.** Polis has organizations, departments, projects and teams, and no workspaces. In Hephaestus a *workspace* is a task's sandbox (`workspace:read` and `workspace:manage` in `../docs/identity.md`), so the word is already taken. **(Proposal)** The remote side of a local workspace is a **Polis project**. The commands would be `project create` / `list` / `show` / `use` / `archive` (Polis archives projects; it doesn't delete them), with `workspace` kept only for the local directory (`workspace init`). The alternative is to keep the brief's `workspace create` and friends as names for projects, at the cost of two meanings for one word.
+1. **Decided (2026-12-30): projects.** The remote side of a local workspace is a Polis project; `project create` / `list` / `show` / `use` / `archive`, `workspace` only for the local directory. What was asked: Polis has organizations, departments, projects and teams, and no workspaces. In Hephaestus a *workspace* is a task's sandbox (`workspace:read` and `workspace:manage` in `../docs/identity.md`), so the word is already taken. **(Proposal)** The remote side of a local workspace is a **Polis project**. The commands would be `project create` / `list` / `show` / `use` / `archive` (Polis archives projects; it doesn't delete them), with `workspace` kept only for the local directory (`workspace init`). The alternative is to keep the brief's `workspace create` and friends as names for projects, at the cost of two meanings for one word.
 2. **`account create`.** Pistis has no self-service sign-up. `POST /v1/users` is for platform operators (`platform:manage`), and a person otherwise becomes a user at their first sign-in through an external provider. Options:
    - `account create` opens Pistis's sign-in page, so the first sign-in creates the account where a provider is configured.
    - Pistis gets a sign-up flow first (it would need email verification, `../docs/invitations.md`).
    - `account create` is an operator command (`--platform`).
 
    Until this is settled, `account create` isn't built.
-3. **`agent deploy`.** Agora's lifecycle is draft → published → deprecated → archived, and Hephaestus runs the published version on demand. There's no deployment step. **(Proposal)** `agent publish` (and `deprecate`, `archive`) instead of `deploy`. If "deploy" should mean more later (an agent served on a channel, an automation), it belongs to the service that would own it (Kairos, Proxenos).
+3. **Decided (2026-12-30): `agent publish` / `deprecate` / `archive`, no `deploy`.** What was asked: Agora's lifecycle is draft → published → deprecated → archived, and Hephaestus runs the published version on demand. There's no deployment step. **(Proposal)** `agent publish` (and `deprecate`, `archive`) instead of `deploy`. If "deploy" should mean more later (an agent served on a channel, an automation), it belongs to the service that would own it (Kairos, Proxenos).
 4. **`knowledge sync`.** Syncing a local `knowledge/` directory could mean:
    - Markdown files becoming Seshat knowledge items (written by people, so accepted).
    - Files uploaded as documents through Loculus (`knowledge ingest`, many at once).
    - Episteme resources' drafts (governed, reviewed before publishing).
 
    Each has different rules about who may write and what happens on a change. **(Proposal)** Build `search` and `ingest` first, and decide `sync` with Seshat's and Episteme's owners.
-5. **Workflows.** The brief's `workflows/` and `keramos workflow` have no service behind them. The nearest are Kairos's automations and Ergon's work items. Decide which it is (or that a workflow service is coming) before adding either.
+5. **Workflows: Kairos's.** Kairos has built workflows since this was written (`../docs/workflows.md`), so `keramos workflow` follows Kairos's API when it's added. Still open: whether a local `workflows/` directory holds definitions to publish, and what syncing it would mean (as `knowledge sync`, open question 4).
 6. **One sign-in for several organizations.** Pistis issues a token per organization, and Iris gets another organization's token with a new sign-in round trip. A CLI can do the same through the browser. Could Pistis issue a token for another of the person's organizations from the refresh token instead (a refresh with another `resource`), so `organization use` needs no browser? That's Pistis's decision.
-7. **Machines without a credential store** (CI containers, minimal Linux). Options:
+7. **Decided (2026-12-30): refuse and point to `KERAMOS_API_KEY`.** Machines without a credential store (CI containers, minimal Linux). The options were:
    - Refuse and point to `KERAMOS_API_KEY`.
    - An encrypted file with a passphrase.
    - A plain file readable only by the user (`0600`), behind a flag that says what it does.
 
    The brief says no plaintext credentials, which rules out the last one by default.
-8. **Reaching the services from outside.** Faber's descriptors currently route only Pistis, Proxenos and Hephaestus publicly (`../faber/CLAUDE.md`, open question 5). Keramos needs Polis, Agora, Seshat, Loculus and the rest from outside the cluster too. Iris calls them from its own server, which a CLI can't. Options:
+8. **Decided (2026-12-30): a host per service** (Configuration, Service URLs). Still to do in Faber: a `route` in the descriptor of each service Keramos calls (Polis, Agora, Seshat, Loculus, Kairos, … beside Pistis, Proxenos and Hephaestus), with each step that adds the commands calling it. What was asked: Faber's descriptors currently route only Pistis, Proxenos and Hephaestus publicly (`../faber/CLAUDE.md`, open question 5). Keramos needs Polis, Agora, Seshat, Loculus and the rest from outside the cluster too. Iris calls them from its own server, which a CLI can't. Options:
    - One public host with a path per service (`api.<domain>/polis`, the shape Faber's descriptor example already shows). That would make each service's URL `<platform>/<service>`.
    - A host per service.
    - A gateway.
@@ -207,17 +213,17 @@ keramos/src/
    This is the same decision as Faber's routes, so settle it there and have Keramos follow.
 9. **Distribution.** Keramos is a private workspace package, as Faber is. How do people outside this repository install it: a package registry (`@aether-os/keramos` on npm or GitHub's registry), single-file binaries, or both? It doesn't affect the code. The workspace already keeps packages publishable (root `../CLAUDE.md`).
 
-## Roadmap (Proposal)
+## Roadmap
 
 Foundation first, each step usable on its own:
 
-1. **Bootstrap:**
+1. **Bootstrap (built):**
    - the package in the workspace (`pnpm-workspace.yaml`), `keramos --version` and `--help`;
    - the command registry with "not implemented yet" (exit code 2) for declared commands;
    - output (text and JSON) and exit codes;
    - CI coverage through the affected filter like every package.
-2. **Configuration and context:**
-   - the global file and profiles, `config get` / `set` / `list`;
+2. **Configuration and context (built):**
+   - the global file and profiles, `config get` / `set` / `unset` / `list`, `profile list` / `create` / `use` / `delete`;
    - `keramos.yaml` and the resolution order, with tests for every precedence.
 3. **Authentication:**
    - the `keramos` client in Pistis;
@@ -225,10 +231,10 @@ Foundation first, each step usable on its own:
    - the credential store, refresh and `KERAMOS_API_KEY`.
 4. **Organizations:** `organization list` / `show` / `use` / `create` and tokens per organization.
 5. **Local workspace:** `workspace init`.
-6. **Projects** (or remote workspaces, open question 1): `create` / `list` / `show` / `use`.
+6. **Projects:** `project create` / `list` / `show` / `use` / `archive`.
 7. **Clients:** generation from the contracts for the services the next steps need, and `services list` / `status`.
 8. **Agents and knowledge:**
-   - `agent create` / `list` / `show` / `publish` / `run`;
+   - `agent create` / `list` / `show` / `publish` / `deprecate` / `archive` / `run`;
    - `knowledge search` / `ingest`.
 
 Then the later resources (tasks, automations, work, policies, files, keys and budgets) as people need them.

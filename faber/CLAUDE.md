@@ -237,7 +237,7 @@ Raised by the first descriptors (step 1); none is settled in code:
 2. ~~**Iris's address**~~: settled with step 4: `calls: [iris]` (a call to an app is its public address, a link).
 3. **Loculus's storage:** built as a Proposal (Decisions: RustFS in the platform, `files.<domain>`). To confirm, or replace with the target's own (S3, Blob Storage); RustFS's user and data directory on Kubernetes (`runAsUser: 1000`) are unverified (open question 7).
 4. **Hephaestus's sandboxes:** `SANDBOX_DRIVER` stays `none` (no agent version that needs a sandbox can run) until Docker's sandboxes have a driver (`../docs/missing.md`).
-5. **Public routes:** the descriptors give Pistis (`auth`), Proxenos (`proxenos`, GitHub's webhooks), Hephaestus (`hephaestus`, the third-party API), Iris (`app`), Atlas (`admin`) and Loculus's storage (`files`) a host each; the rest are internal. To confirm, with how the hosts are named.
+5. **Public routes:** the descriptors give Pistis (`auth`), Proxenos (`proxenos`, GitHub's webhooks), Hephaestus (`hephaestus`, the third-party API), Iris (`app`), Atlas (`admin`) and Loculus's storage (`files`) a host each; the rest are internal. Decided for Keramos (2026-12-30, `../keramos/CLAUDE.md`, Configuration): a host per service, each the service's name (Pistis's `auth`), so a service Keramos calls gets a `route` with the step that adds its commands.
 
 Raised by the components and `faber generate` (step 3):
 
