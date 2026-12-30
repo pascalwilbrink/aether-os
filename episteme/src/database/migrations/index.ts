@@ -8,6 +8,7 @@ import { ConceptFields1797100000000 } from './1797100000000-ConceptFields.js';
 import { ConceptLookupMisses1797200000000 } from './1797200000000-ConceptLookupMisses.js';
 import { GovernanceOverTime1797300000000 } from './1797300000000-GovernanceOverTime.js';
 import { Taxonomy1797400000000 } from './1797400000000-Taxonomy.js';
+import { RestrictionsAndReviewRules1797500000000 } from './1797500000000-RestrictionsAndReviewRules.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -21,4 +22,5 @@ export const migrations = [
   ConceptLookupMisses1797200000000,
   GovernanceOverTime1797300000000,
   Taxonomy1797400000000,
+  RestrictionsAndReviewRules1797500000000,
 ];

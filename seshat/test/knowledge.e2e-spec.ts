@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 
-import { DocumentFileError, DocumentIndexer } from '@seshat/knowledge';
+import { zipSync } from 'fflate';
+
+import {
+  DocumentFileError,
+  DocumentIndexer,
+  PageReaderError,
+} from '@seshat/knowledge';
 
 import {
   asMember,
@@ -17,6 +23,7 @@ import {
   type Client,
 } from './app.js';
 import type { FakeFiles } from './fake-files.js';
+import type { FakePageReader } from './fake-page-reader.js';
 import type { FakePolis } from './fake-polis.js';
 import { outboxEvents } from './outbox.js';
 
@@ -36,13 +43,14 @@ describe('Knowledge (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let files: FakeFiles;
+  let pageReader: FakePageReader;
   let orgId: string;
   let projectId: string;
   let base: string;
   let admin: Client;
 
   beforeEach(async () => {
-    ({ app, polis, files } = await createApp());
+    ({ app, polis, files, pageReader } = await createApp());
     orgId = polis.organization();
     projectId = polis.project(orgId);
     base = `/v1/organizations/${orgId}/projects/${projectId}/knowledge`;
@@ -618,6 +626,82 @@ describe('Knowledge (e2e)', () => {
     const failed = await admin.get(`${base}/items/${broken}`).expect(200);
     expect(failed.body.document.indexing).toMatchObject({ status: 'failed' });
     expect(failed.body.document.indexing.error).toMatch(/PDF can't be read/);
+  });
+
+  it('reads a scanned PDF through the page reader, and Office files', async () => {
+    const upload = async (
+      name: string,
+      contentType: string,
+      bytes = fixture(name),
+    ) => {
+      const fileId = files.add(orgId, projectId, bytes, {
+        fileName: name,
+        contentType,
+      });
+      const res = await admin
+        .post(`${base}/documents`)
+        .send({ fileId })
+        .expect(201);
+      return res.body.id as string;
+    };
+    const scan = await upload('no-text.pdf', 'application/pdf');
+    const odt = await upload(
+      'notes.odt',
+      'application/vnd.oasis.opendocument.text',
+      zipSync({
+        'content.xml': new TextEncoder().encode(
+          '<office:document-content><office:body><office:text><text:p>Invoices are approved by finance.</text:p></office:text></office:body></office:document-content>',
+        ),
+      }),
+    );
+    await indexDocuments();
+    for (const id of [scan, odt]) {
+      const item = await admin.get(`${base}/items/${id}`).expect(200);
+      expect(item.body.document.indexing).toMatchObject({ status: 'indexed' });
+    }
+    // Charged to the document's project.
+    expect(pageReader.reads).toEqual([
+      expect.objectContaining({ organizationId: orgId, projectId }),
+    ]);
+    expect(
+      (await search(admin, { query: 'archive seven years' })).map(
+        (r) => r.item.id,
+      ),
+    ).toEqual([scan]);
+    expect(
+      (await search(admin, { query: 'invoices finance' })).map(
+        (r) => r.item.id,
+      ),
+    ).toEqual([odt]);
+
+    // A budget that ran out is tried again; a model Pylon refuses isn't.
+    pageReader.failure = new PageReaderError(
+      'Pylon answered 402 BUDGET_EXHAUSTED',
+      true,
+    );
+    const later = await upload('no-text.pdf', 'application/pdf');
+    await indexDocuments();
+    let item = await admin.get(`${base}/items/${later}`).expect(200);
+    expect(item.body.document.indexing).toMatchObject({ status: 'pending' });
+    expect(item.body.document.indexing.error).toMatch(/402 BUDGET_EXHAUSTED/);
+
+    pageReader.failure = new PageReaderError(
+      'Pylon answered 409 MODEL_NOT_AVAILABLE',
+      false,
+    );
+    const refused = await upload('no-text.pdf', 'application/pdf');
+    await indexDocuments();
+    item = await admin.get(`${base}/items/${refused}`).expect(200);
+    expect(item.body.document.indexing).toMatchObject({ status: 'failed' });
+
+    // Without a model, a scanned PDF says why it can't be read.
+    pageReader.failure = undefined;
+    pageReader.model = null;
+    const unread = await upload('no-text.pdf', 'application/pdf');
+    await indexDocuments();
+    item = await admin.get(`${base}/items/${unread}`).expect(200);
+    expect(item.body.document.indexing).toMatchObject({ status: 'failed' });
+    expect(item.body.document.indexing.error).toMatch(/OCR_MODEL/);
   });
 
   it('retries a document while Loculus is unavailable and gives up on a broken one', async () => {

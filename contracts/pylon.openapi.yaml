@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pylon API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     The model gateway (`../docs/pylon.md`, `../docs/models.md`): every model
     call and embedding in Aether-os goes through Pylon, which picks the
@@ -230,6 +230,46 @@ paths:
         "502": { $ref: "#/components/responses/ProviderUnavailable" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/projects/{projectId}/image-texts:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [providers]
+      operationId: readImageText
+      x-permission: "`model:invoke` in the project (task tokens and service accounts, not people), or a platform service with `model:invoke` (Seshat)"
+      description: |
+        Reads the text in an image (a scanned page) with a chat model that
+        takes images, charged to the project like every call: the same
+        model, policy and budget checks, keys and metering. Seshat reads
+        scanned PDFs' pages with it (`../seshat/CLAUDE.md`, Scanned PDFs).
+        Pylon asks the model to transcribe the page as Markdown, nothing
+        else, and returns its answer; the image is never kept or logged.
+        Providers: `anthropic`, and `openai`, `mistral` and `ollama`
+        (OpenAI's chat completions with an image); others are
+        `MODEL_NOT_AVAILABLE`, like a model that isn't a `chat` model of the
+        catalogue. `X-Aether-Purpose` is `knowledge` when absent.
+      parameters:
+        - $ref: "#/components/parameters/PurposeHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageTextRequest" }
+      responses:
+        "200":
+          description: The text in the image
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImageTextResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/budget-checks:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1520,6 +1560,48 @@ components:
           required: [inputTokens, costUsd]
           properties:
             inputTokens: { type: [integer, "null"], minimum: 0 }
+            costUsd:
+              oneOf:
+                - $ref: "#/components/schemas/Usd"
+                - type: "null"
+
+    ImageTextRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, model, image]
+      properties:
+        provider: { $ref: "#/components/schemas/ModelProvider" }
+        model: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$" }
+        image:
+          type: object
+          additionalProperties: false
+          required: [mediaType, data]
+          properties:
+            mediaType: { type: string, enum: [image/png, image/jpeg] }
+            data:
+              type: string
+              description: The image, base64 (no `data:` prefix); at most about 7.5 MB of image.
+              minLength: 1
+              maxLength: 10000000
+        language:
+          type: string
+          description: A hint for the page's language (`nl`, `German`), when known.
+          maxLength: 40
+    ImageTextResponse:
+      type: object
+      required: [provider, model, text, usage]
+      properties:
+        provider: { type: string }
+        model: { type: string }
+        text:
+          type: string
+          description: The page's text as Markdown; empty when the image has none.
+        usage:
+          type: object
+          required: [inputTokens, outputTokens, costUsd]
+          properties:
+            inputTokens: { type: [integer, "null"], minimum: 0 }
+            outputTokens: { type: [integer, "null"], minimum: 0 }
             costUsd:
               oneOf:
                 - $ref: "#/components/schemas/Usd"

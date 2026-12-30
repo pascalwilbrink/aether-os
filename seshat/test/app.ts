@@ -10,6 +10,7 @@ import {
   Embeddings,
   EpistemeSource,
   NoEmbeddings,
+  PageReader,
   RepositoryFiles,
 } from '@seshat/knowledge';
 import { PolisClient } from '@seshat/tenancy';
@@ -17,6 +18,7 @@ import { PolisClient } from '@seshat/tenancy';
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeEmbeddings } from './fake-embeddings.js';
+import { FakePageReader } from './fake-page-reader.js';
 import { FakeEpisteme } from './fake-episteme.js';
 import { FakeFiles } from './fake-files.js';
 import { FakePolis } from './fake-polis.js';
@@ -26,7 +28,7 @@ import { tokens } from './tokens.js';
 /**
  * The whole Seshat app, configured as in main.ts, on an empty database,
  * with fakes for Polis, Loculus, Proxenos's repositories, Episteme's
- * resources and Pylon's embeddings (`embeddings: null` for none, as without PYLON_URL).
+ * resources, Pylon's embeddings and its page reader (OCR) (`embeddings: null` for none, as without PYLON_URL).
  */
 export async function createApp(
   options: { embeddings?: Embeddings | null } = {},
@@ -37,12 +39,14 @@ export async function createApp(
   embeddings: FakeEmbeddings;
   repositories: FakeRepositories;
   episteme: FakeEpisteme;
+  pageReader: FakePageReader;
 }> {
   const polis = new FakePolis();
   const files = new FakeFiles();
   const embeddings = new FakeEmbeddings();
   const repositories = new FakeRepositories();
   const episteme = new FakeEpisteme();
+  const pageReader = new FakePageReader();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
@@ -58,6 +62,8 @@ export async function createApp(
         ? embeddings
         : (options.embeddings ?? new NoEmbeddings()),
     )
+    .overrideProvider(PageReader)
+    .useValue(pageReader)
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -73,6 +79,7 @@ export async function createApp(
     embeddings,
     repositories,
     episteme,
+    pageReader,
   };
 }
 

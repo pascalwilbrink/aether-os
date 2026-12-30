@@ -169,7 +169,7 @@ export class KnowledgeSchedulesService
       resourceId,
       true,
     );
-    this.access.assertCan(resource, 'read');
+    await this.access.assertOn(resource, 'read');
     if (this.access.actor().subType !== 'user') {
       throw new ForbiddenException('Only people confirm a review');
     }

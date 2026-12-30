@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { ValidationProblemException } from '@episteme/core';
 
 import { PolisClient } from './polis-client.js';
 import {
+  PolisUnavailableError,
   DepartmentArchivedError,
   OrganizationSuspendedError,
   ProjectArchivedError,
@@ -27,7 +28,55 @@ export interface Owner {
  */
 @Injectable()
 export class TenancyService {
+  private readonly logger = new Logger(TenancyService.name);
+  /** Persons' groups, briefly: every read of a restricted resource asks. */
+  private readonly groups = new Map<
+    string,
+    { at: number; groups: { departmentIds: string[]; teamIds: string[] } }
+  >();
+
   constructor(private readonly polis: PolisClient) {}
+
+  /**
+   * The departments and active teams these persons are in, for matching a
+   * restricted resource's access list (kept a minute). Without Polis, none:
+   * restricted resources stay closed to whoever only a group opens them to.
+   */
+  async groupsOf(
+    organizationId: string,
+    personIds: Iterable<string>,
+  ): Promise<{ departmentIds: Set<string>; teamIds: Set<string> }> {
+    const departmentIds = new Set<string>();
+    const teamIds = new Set<string>();
+    const now = Date.now();
+    for (const personId of personIds) {
+      const key = `${organizationId}:${personId}`;
+      let cached = this.groups.get(key);
+      if (!cached || now - cached.at > GROUPS_TTL_MS) {
+        try {
+          const found = await this.polis.getPersonGroups(
+            organizationId,
+            personId,
+          );
+          cached = {
+            at: now,
+            groups: found ?? { departmentIds: [], teamIds: [] },
+          };
+          if (this.groups.size >= GROUPS_CACHE_SIZE) this.groups.clear();
+          this.groups.set(key, cached);
+        } catch (error) {
+          if (!(error instanceof PolisUnavailableError)) throw error;
+          this.logger.warn(
+            `Couldn't ask Polis for a person's groups: ${error.message}`,
+          );
+          continue;
+        }
+      }
+      cached.groups.departmentIds.forEach((id) => departmentIds.add(id));
+      cached.groups.teamIds.forEach((id) => teamIds.add(id));
+    }
+    return { departmentIds, teamIds };
+  }
 
   /** 404 for an unknown organization, `ORGANIZATION_SUSPENDED` for a suspended one. */
   async assertOrganizationAcceptsWrites(organizationId: string): Promise<void> {
@@ -99,6 +148,9 @@ export class TenancyService {
     return unknown;
   }
 }
+
+const GROUPS_TTL_MS = 60_000;
+const GROUPS_CACHE_SIZE = 10_000;
 
 function unknownOwner(
   field: 'projectId' | 'departmentId',

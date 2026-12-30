@@ -68,7 +68,7 @@ export class KnowledgeRelationshipsService {
     query: ApiTypes.ListKnowledgeRelationshipsData['query'],
   ): Promise<ApiTypes.KnowledgeRelationshipList> {
     const resource = await this.store.resource(organizationId, resourceId);
-    this.access.assertCan(resource, 'read');
+    await this.access.assertOn(resource, 'read');
     const links = await this.links.of(
       resourceId,
       query?.direction ?? 'both',
@@ -134,7 +134,7 @@ export class KnowledgeRelationshipsService {
       !other ||
       other.id === resource.id ||
       other.status === 'archived' ||
-      !this.access.can(other, 'read')
+      !(await this.access.filterReadable([other])).length
     ) {
       throw unknownResource(request.toResourceId);
     }
@@ -213,7 +213,7 @@ export class KnowledgeRelationshipsService {
     depth = 3,
   ): Promise<ApiTypes.KnowledgeDependents> {
     const resource = await this.store.resource(organizationId, resourceId);
-    this.access.assertCan(resource, 'read');
+    await this.access.assertOn(resource, 'read');
     const seen = new Set([resourceId]);
     const items: ApiTypes.KnowledgeDependent[] = [];
     let frontier = [resourceId];
@@ -291,7 +291,7 @@ export class KnowledgeRelationshipsService {
       by.id === resource.id ||
       !by.publishedVersionId ||
       !AUTHORITATIVE.includes(by.status) ||
-      !this.access.can(by, 'read')
+      !(await this.access.filterReadable([by])).length
     ) {
       throw unknownResource(request.byResourceId);
     }
@@ -405,9 +405,10 @@ export class KnowledgeRelationshipsService {
       ...new Set(ids),
     ]);
     return new Map(
-      resources
-        .filter((resource) => this.access.can(resource, 'read'))
-        .map((resource) => [resource.id, resource]),
+      (await this.access.filterReadable(resources)).map((resource) => [
+        resource.id,
+        resource,
+      ]),
     );
   }
 

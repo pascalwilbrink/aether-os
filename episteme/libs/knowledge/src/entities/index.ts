@@ -8,3 +8,4 @@ export * from './knowledge-relationship.entity.js';
 export * from './knowledge-file-deletion.entity.js';
 export * from './knowledge-category.entity.js';
 export * from './knowledge-type-schema.entity.js';
+export * from './knowledge-review-rules.entity.js';

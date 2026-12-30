@@ -18,12 +18,14 @@ import {
   KNOWLEDGE_OPTIONS,
   type KnowledgeOptions,
 } from './knowledge.options.js';
+import { PageReader, PageReaderError } from './page-reader.js';
 import { RepositoryFiles } from './repository-files.js';
 
 /**
  * Indexes documents in the background: claims a pending one, reads its
  * file from Loculus (or a repository document's from its repository,
- * through Proxenos), extracts its text (`extractText`) and stores it as
+ * through Proxenos), extracts its text (`extractText`; a scanned PDF's
+ * pages read by a model through Pylon, `PageReader`) and stores it as
  * searchable passages (`finishIndexing`). A failure that may pass is tried
  * again with backoff, up to five times; one that won't fails it.
  */
@@ -39,6 +41,7 @@ export class DocumentIndexer
     private readonly items: KnowledgeItemsService,
     private readonly files: DocumentFiles,
     private readonly repositoryFiles: RepositoryFiles,
+    private readonly pageReader: PageReader,
     @Inject(KNOWLEDGE_OPTIONS) private readonly options: KnowledgeOptions,
   ) {}
 
@@ -147,6 +150,14 @@ export class DocumentIndexer
         item.contentType ?? '',
         item.fileName ?? '',
       );
+      if (extracted.kind === 'scanned') {
+        return await this.readPages(
+          item.organizationId,
+          item.projectId,
+          bytes,
+          extracted.reason,
+        );
+      }
       // A file that can't be read won't read better next time.
       return extracted.kind === 'unreadable'
         ? { kind: 'failed', error: extracted.reason, retryable: false }
@@ -160,6 +171,37 @@ export class DocumentIndexer
         };
       }
       return { kind: 'failed', error: String(error), retryable: true };
+    }
+  }
+
+  /** A scanned PDF's text, read from its pages when a model is set (OCR). */
+  private async readPages(
+    organizationId: string,
+    projectId: string,
+    bytes: Uint8Array,
+    reason: string,
+  ): Promise<IndexingResult> {
+    if (!this.pageReader.model) {
+      return { kind: 'failed', error: reason, retryable: false };
+    }
+    try {
+      const text = await this.pageReader.read(organizationId, projectId, bytes);
+      return text.trim()
+        ? { kind: 'text', text }
+        : {
+            kind: 'failed',
+            error: `No text was found in the scanned PDF's pages (${this.pageReader.model}).`,
+            retryable: false,
+          };
+    } catch (error) {
+      if (error instanceof PageReaderError) {
+        return {
+          kind: 'failed',
+          error: `The scanned PDF's pages can't be read: ${error.message}`,
+          retryable: error.retryable,
+        };
+      }
+      throw error;
     }
   }
 }

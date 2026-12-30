@@ -18,6 +18,12 @@ export interface GroupState {
   status: 'active' | 'archived';
 }
 
+/** The departments and active teams a person of Polis is in. */
+export interface PersonGroups {
+  departmentIds: string[];
+  teamIds: string[];
+}
+
 /**
  * Polis, as Episteme needs it: the current state of one organization or
  * project, or null if Polis doesn't know it. Throws `PolisUnavailableError`
@@ -42,4 +48,10 @@ export abstract class PolisClient {
     organizationId: string,
     teamId: string,
   ): Promise<GroupState | null>;
+
+  /** The person's departments and active teams, or null if Polis doesn't know them. */
+  abstract getPersonGroups(
+    organizationId: string,
+    personId: string,
+  ): Promise<PersonGroups | null>;
 }

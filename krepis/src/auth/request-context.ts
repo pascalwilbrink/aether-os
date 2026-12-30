@@ -7,6 +7,12 @@ import type { Principal } from './principal.js';
 export interface RequestContext {
   /** Set by the authentication guard once the token checks out. */
   principal?: Principal;
+  /**
+   * The verified bearer token itself, for a call another service must
+   * answer as the caller (Seshat asking Episteme what the caller may read).
+   * Never logged or stored.
+   */
+  token?: string;
   /** The request's `If-Match` header, for `assertIfMatch` (`http/etag.ts`). */
   ifMatch?: string;
 }
@@ -28,6 +34,11 @@ export function currentRequestContext(): RequestContext | undefined {
 /** The authenticated principal of the current request, if any. */
 export function currentPrincipal(): Principal | undefined {
   return storage.getStore()?.principal;
+}
+
+/** The current request's verified bearer token, if any (`RequestContext.token`). */
+export function currentToken(): string | undefined {
+  return storage.getStore()?.token;
 }
 
 /** The current principal as an event's `actor` (docs/events.md), or null. */

@@ -15,8 +15,10 @@ export interface StoredDecision {
 
 /**
  * One submission of a version for review (episteme/CLAUDE.md, Review and
- * approval), for the checksum submitted. Any decision closes it, since one
- * approval is enough; its decisions are kept with it.
+ * approval), for the checksum submitted. Rejecting or asking for changes
+ * closes it, and so does the last approval it needs (`approvalsRequired`,
+ * from the type's review rules when it was opened); its decisions are kept
+ * with it.
  */
 @Entity({ name: 'knowledge_reviews' })
 @Check(
@@ -64,6 +66,10 @@ export class KnowledgeReviewEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   closedAt: Date | null;
+
+  /** Approvals from different persons it needs (0 to 3). */
+  @Column({ type: 'integer', default: 1 })
+  approvalsRequired: number;
 
   @Column({ type: 'jsonb' })
   decisions: StoredDecision[];

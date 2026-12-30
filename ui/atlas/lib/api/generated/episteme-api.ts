@@ -138,6 +138,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Who may read it. `organization` (the default): everyone with the
+         *     owner's read permission. `restricted`: of those, only its stewards,
+         *     the persons, teams and departments named (Polis's, active ones when
+         *     named; ones archived since may stay) and the service accounts named
+         *     (Pistis's), and whoever may govern it. Everyone else gets a 404 for
+         *     it, its versions and everything under it, and doesn't see it in
+         *     lists, lookups or relationships. Seshat gets the list with every
+         *     version it indexes and serves its passages to the same people
+         *     (`POST …/knowledge/readable`).
+         */
+        put: operations["setKnowledgeResourceAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/knowledge/readable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Which of these resources the caller may read: the ones it names that
+         *     exist, belong to the organization and that the caller may read
+         *     (restricted ones included only for those they're open to). Seshat
+         *     asks it with the caller's token before serving passages of
+         *     restricted resources.
+         */
+        post: operations["filterReadableKnowledgeResources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/knowledge/review-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description How each knowledge type is reviewed, one entry per type (the defaults where the organization set none). */
+        get: operations["listKnowledgeReviewRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                knowledgeType: components["schemas"]["KnowledgeType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description How versions of this type are reviewed from now on. A review already
+         *     open keeps the number of approvals it was opened with.
+         */
+        put: operations["setKnowledgeReviewRules"];
+        post?: never;
+        /** @description Back to the defaults (one approval, the author may approve, agents may draft). Deleting rules that aren't there is a 204. */
+        delete: operations["deleteKnowledgeReviewRules"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions": {
         parameters: {
             query?: never;
@@ -222,6 +320,8 @@ export interface paths {
         /**
          * @description `draft` → `in_review`: frozen from now on, and a review is opened for
          *     its checksum. Submitting a version in review returns it unchanged.
+         *     When the type's review rules ask for no approvals it's `approved`
+         *     at once, and published too when the submitter may publish it.
          */
         post: operations["submitKnowledgeVersion"];
         delete?: never;
@@ -266,12 +366,16 @@ export interface paths {
         put?: never;
         /**
          * @description A decision on the version's open review (`NOT_IN_REVIEW` otherwise).
-         *     One approval is enough: `approve` → `approved` (recorded against the
-         *     version's checksum); `reject` → `rejected`, closed (a comment is
-         *     required); `request_changes` → `draft` again (a comment is
-         *     required). Reviewers and approvers are the resource's stewards with
-         *     those roles; anyone holding the permission may reject or ask for
-         *     changes. Approving a version you wrote is allowed.
+         *     `approve` is recorded against the version's checksum; once the review
+         *     has the approvals its type's review rules ask for (`review-rules`,
+         *     one by default) from different persons, the version is `approved`
+         *     and the review closed (approving twice: `ALREADY_APPROVED`).
+         *     `reject` → `rejected`, closed (a comment is required);
+         *     `request_changes` → `draft` again (a comment is required). Reviewers
+         *     and approvers are the resource's stewards with those roles; anyone
+         *     holding the permission may reject or ask for changes. Approving a
+         *     version you wrote is allowed unless the type's rules say otherwise
+         *     (`SELF_APPROVAL`).
          */
         post: operations["decideKnowledgeVersion"];
         delete?: never;
@@ -1045,10 +1149,13 @@ export interface components {
          *     `NOT_PUBLISHED` (re-indexing a resource with no authoritative
          *     published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
          *     `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
-         *     `FILE_TOO_LARGE` (converting an attachment).
+         *     `FILE_TOO_LARGE` (converting an attachment); `ALREADY_APPROVED` (approving a version again);
+         *     `SELF_APPROVAL` (its author approving it where the type's review
+         *     rules don't allow it); `AGENTS_MAY_NOT_DRAFT` (an agent drafting a
+         *     type the review rules keep to people).
          * @enum {string}
          */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "DEPARTMENT_ARCHIVED" | "INVALID_TRANSITION" | "DRAFT_EXISTS" | "NOT_A_DRAFT" | "NOT_IN_REVIEW" | "NOT_APPROVED" | "RESOURCE_ARCHIVED" | "RESOURCE_PUBLISHED" | "OWNER_REQUIRED" | "UNKNOWN_PERSON" | "UNKNOWN_VERSION" | "UNKNOWN_CONCEPT" | "CONCEPT_CYCLE" | "CONCEPT_LABEL_TAKEN" | "CONCEPT_IN_USE" | "UNKNOWN_RESOURCE" | "RELATIONSHIP_EXISTS" | "RELATIONSHIP_CYCLE" | "ATTACHMENTS_PENDING" | "TOO_MANY_ATTACHMENTS" | "NOT_READY" | "UPLOAD_INCOMPLETE" | "NOT_PUBLISHED" | "UNKNOWN_CATEGORY" | "CATEGORY_EXISTS" | "CATEGORY_TOO_DEEP" | "CATEGORY_IN_USE" | "UNSUPPORTED_FORMAT" | "FILE_TOO_LARGE";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "DEPARTMENT_ARCHIVED" | "INVALID_TRANSITION" | "DRAFT_EXISTS" | "NOT_A_DRAFT" | "NOT_IN_REVIEW" | "NOT_APPROVED" | "RESOURCE_ARCHIVED" | "RESOURCE_PUBLISHED" | "OWNER_REQUIRED" | "UNKNOWN_PERSON" | "UNKNOWN_VERSION" | "UNKNOWN_CONCEPT" | "CONCEPT_CYCLE" | "CONCEPT_LABEL_TAKEN" | "CONCEPT_IN_USE" | "UNKNOWN_RESOURCE" | "RELATIONSHIP_EXISTS" | "RELATIONSHIP_CYCLE" | "ATTACHMENTS_PENDING" | "TOO_MANY_ATTACHMENTS" | "NOT_READY" | "UPLOAD_INCOMPLETE" | "NOT_PUBLISHED" | "UNKNOWN_CATEGORY" | "CATEGORY_EXISTS" | "CATEGORY_TOO_DEEP" | "CATEGORY_IN_USE" | "UNSUPPORTED_FORMAT" | "FILE_TOO_LARGE" | "ALREADY_APPROVED" | "SELF_APPROVAL" | "AGENTS_MAY_NOT_DRAFT";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1112,6 +1219,59 @@ export interface components {
             /** Format: uuid */
             personId: string;
         };
+        /**
+         * @description `organization`: everyone with the owner's read permission;
+         *     `restricted`: of those, only its stewards, whoever is named and
+         *     whoever may govern it.
+         * @enum {string}
+         */
+        KnowledgeAccessMode: "organization" | "restricted";
+        /** @description Who may read the resource (`PUT …/access`). The lists are kept, and ignored, while it's `organization`. */
+        KnowledgeResourceAccess: {
+            mode: components["schemas"]["KnowledgeAccessMode"];
+            /** @description Persons of Polis. */
+            persons?: string[];
+            /** @description Teams of Polis; their members. */
+            teams?: string[];
+            /** @description Departments of Polis; the persons in them. */
+            departments?: string[];
+            /** @description Service accounts of Pistis (agents' tasks run as one), by their subject. */
+            serviceAccounts?: string[];
+        };
+        KnowledgeReadableRequest: {
+            resourceIds: string[];
+        };
+        KnowledgeReadableResponse: {
+            resourceIds: string[];
+        };
+        KnowledgeReviewRulesRequest: {
+            /**
+             * @description Approvals from different persons a version needs. 0: submitting
+             *     approves it at once, and publishes it when the submitter may
+             *     publish (an agent's waits for a person to publish it).
+             */
+            approvalsRequired: number;
+            /** @description Whether the person who wrote the version may approve it. */
+            authorMayApprove: boolean;
+            /** @description Whether agents may create resources of the type and draft their versions. */
+            agentsMayDraft: boolean;
+        };
+        KnowledgeReviewRules: {
+            knowledgeType: components["schemas"]["KnowledgeType"];
+            approvalsRequired: number;
+            authorMayApprove: boolean;
+            agentsMayDraft: boolean;
+            /** @description True when the organization set none for the type. */
+            isDefault: boolean;
+            updatedBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** @description 0 for the defaults; `If-Match`. */
+            version: number;
+        };
+        KnowledgeReviewRulesList: {
+            items: components["schemas"]["KnowledgeReviewRules"][];
+        };
         KnowledgeScopesRequest: {
             /** @description Empty for the whole organization. */
             scopes: components["schemas"]["KnowledgeScope"][];
@@ -1142,6 +1302,8 @@ export interface components {
              * @description One of the organization's categories (`UNKNOWN_CATEGORY`).
              */
             categoryId?: string | null;
+            /** @description Left out, `organization`. */
+            access?: components["schemas"]["KnowledgeResourceAccess"];
             metadata?: components["schemas"]["KnowledgeMetadata"];
             content: components["schemas"]["MarkdownContent"];
             fields?: components["schemas"]["VersionFields"];
@@ -1184,6 +1346,7 @@ export interface components {
             status: components["schemas"]["KnowledgeResourceStatus"];
             scopes: components["schemas"]["KnowledgeScope"][];
             stewards: components["schemas"]["KnowledgeSteward"][];
+            access: components["schemas"]["KnowledgeResourceAccess"];
             /** @description Its published version, authoritative while the resource is `active` or `under_review` (still readable, not authoritative, when it is `expired` or `superseded`); null when never published or archived. */
             publishedVersion: null | components["schemas"]["KnowledgeVersionSummary"];
             /** @description The version in `draft` or `in_review`, or null. */
@@ -1376,6 +1539,8 @@ export interface components {
             requestedAt: string;
             /** Format: date-time */
             closedAt: string | null;
+            /** @description Approvals from different persons it needs, from the type's review rules when it was opened. It stays open until it has them, or someone rejects or asks for changes. */
+            approvalsRequired: number;
             decisions: components["schemas"]["KnowledgeReviewDecision"][];
         };
         KnowledgeReviewPage: {
@@ -1383,7 +1548,7 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         /** @enum {string} */
-        KnowledgeAuditAction: "resource_created" | "resource_updated" | "scopes_changed" | "stewards_changed" | "resource_archived" | "resource_deleted" | "version_created" | "version_edited" | "version_submitted" | "version_withdrawn" | "version_approved" | "version_rejected" | "changes_requested" | "version_published" | "version_superseded" | "review_schedule_changed" | "review_due" | "review_confirmed" | "resource_expired" | "resource_superseded" | "relationship_added" | "relationship_removed" | "attachment_added" | "attachment_removed" | "reindex_requested";
+        KnowledgeAuditAction: "resource_created" | "resource_updated" | "scopes_changed" | "stewards_changed" | "access_changed" | "resource_archived" | "resource_deleted" | "version_created" | "version_edited" | "version_submitted" | "version_withdrawn" | "version_approved" | "version_rejected" | "changes_requested" | "version_published" | "version_superseded" | "review_schedule_changed" | "review_due" | "review_confirmed" | "resource_expired" | "resource_superseded" | "relationship_added" | "relationship_removed" | "attachment_added" | "attachment_removed" | "reindex_requested";
         /** @description One governance change, written in the transaction that made it. */
         KnowledgeAuditEntry: {
             /** Format: uuid */
@@ -2231,6 +2396,155 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    setKnowledgeResourceAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The resource's `version` as read (`"3"` or `3`); leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeResourceAccess"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeResourceResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    filterReadableKnowledgeResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeReadableRequest"];
+            };
+        };
+        responses: {
+            /** @description The readable ones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReadableResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listKnowledgeReviewRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReviewRulesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setKnowledgeReviewRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The resource's `version` as read (`"3"` or `3`); leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                knowledgeType: components["schemas"]["KnowledgeType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeReviewRulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Set */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReviewRules"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deleteKnowledgeReviewRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                knowledgeType: components["schemas"]["KnowledgeType"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listKnowledgeVersions: {

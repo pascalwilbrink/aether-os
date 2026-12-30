@@ -120,6 +120,16 @@ export interface KnowledgeResourceArchived {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -176,6 +186,16 @@ export interface KnowledgeResourceCreated {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -235,6 +255,16 @@ export interface KnowledgeResourceExpired {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -292,6 +322,16 @@ export interface KnowledgeResourceReviewDue {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -345,6 +385,16 @@ export interface KnowledgeResourceReviewed {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -401,6 +451,16 @@ export interface KnowledgeResourceSuperseded {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -458,6 +518,16 @@ export interface KnowledgeResourceUpdated {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -469,8 +539,26 @@ export interface KnowledgeResourceUpdated {
     | 'metadata'
     | 'scopes'
     | 'stewards'
+    | 'access'
     | 'reviewSchedule'
   )[];
+}
+
+/**
+ * Payload of `knowledge-review-rules.updated`.
+ */
+export interface KnowledgeReviewRulesUpdated {
+  /**
+   * The API's `KnowledgeType`.
+   */
+  knowledgeType: string;
+  approvalsRequired: number;
+  authorMayApprove: boolean;
+  agentsMayDraft: boolean;
+  /**
+   * True once reset to the defaults.
+   */
+  isDefault: boolean;
 }
 
 /**
@@ -595,6 +683,16 @@ export interface KnowledgeVersionIndexingFailed {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -653,6 +751,16 @@ export interface KnowledgeVersionPublished {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -725,6 +833,16 @@ export interface KnowledgeVersionReindexRequested {
       role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
       personId: string;
     }[];
+    /**
+     * Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+     */
+    access: {
+      mode: 'organization' | 'restricted';
+      persons: string[];
+      teams: string[];
+      departments: string[];
+      serviceAccounts: string[];
+    };
     publishedVersionId: string | null;
     latestVersionNumber: number;
   };
@@ -862,6 +980,7 @@ export interface EpistemeEventPayloads {
   'knowledge-resource.reviewed': KnowledgeResourceReviewed;
   'knowledge-resource.superseded': KnowledgeResourceSuperseded;
   'knowledge-resource.updated': KnowledgeResourceUpdated;
+  'knowledge-review-rules.updated': KnowledgeReviewRulesUpdated;
   'knowledge-type-schema.deleted': KnowledgeTypeSchemaDeleted;
   'knowledge-type-schema.updated': KnowledgeTypeSchemaUpdated;
   'knowledge-version.approved': KnowledgeVersionApproved;
@@ -892,6 +1011,7 @@ export const EPISTEME_EVENT_TYPES = [
   'knowledge-resource.reviewed',
   'knowledge-resource.superseded',
   'knowledge-resource.updated',
+  'knowledge-review-rules.updated',
   'knowledge-type-schema.deleted',
   'knowledge-type-schema.updated',
   'knowledge-version.approved',

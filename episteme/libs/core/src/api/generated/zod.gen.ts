@@ -26,7 +26,10 @@ import * as z from 'zod';
  * `NOT_PUBLISHED` (re-indexing a resource with no authoritative
  * published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
  * `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
- * `FILE_TOO_LARGE` (converting an attachment).
+ * `FILE_TOO_LARGE` (converting an attachment); `ALREADY_APPROVED` (approving a version again);
+ * `SELF_APPROVAL` (its author approving it where the type's review
+ * rules don't allow it); `AGENTS_MAY_NOT_DRAFT` (an agent drafting a
+ * type the review rules keep to people).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -61,6 +64,9 @@ export const zDomainErrorCode = z.enum([
   'CATEGORY_IN_USE',
   'UNSUPPORTED_FORMAT',
   'FILE_TOO_LARGE',
+  'ALREADY_APPROVED',
+  'SELF_APPROVAL',
+  'AGENTS_MAY_NOT_DRAFT',
 ]);
 
 /**
@@ -160,6 +166,54 @@ export const zKnowledgeStewardRole = z.enum([
 export const zKnowledgeSteward = z.object({
   role: zKnowledgeStewardRole,
   personId: z.uuid(),
+});
+
+/**
+ * `organization`: everyone with the owner's read permission;
+ * `restricted`: of those, only its stewards, whoever is named and
+ * whoever may govern it.
+ *
+ */
+export const zKnowledgeAccessMode = z.enum(['organization', 'restricted']);
+
+/**
+ * Who may read the resource (`PUT …/access`). The lists are kept, and ignored, while it's `organization`.
+ */
+export const zKnowledgeResourceAccess = z.object({
+  mode: zKnowledgeAccessMode,
+  persons: z.array(z.uuid()).max(100).optional(),
+  teams: z.array(z.uuid()).max(100).optional(),
+  departments: z.array(z.uuid()).max(100).optional(),
+  serviceAccounts: z.array(z.uuid()).max(100).optional(),
+});
+
+export const zKnowledgeReadableRequest = z.object({
+  resourceIds: z.array(z.uuid()).min(1).max(200),
+});
+
+export const zKnowledgeReadableResponse = z.object({
+  resourceIds: z.array(z.uuid()),
+});
+
+export const zKnowledgeReviewRulesRequest = z.object({
+  approvalsRequired: z.int().gte(0).lte(3),
+  authorMayApprove: z.boolean(),
+  agentsMayDraft: z.boolean(),
+});
+
+export const zKnowledgeReviewRules = z.object({
+  knowledgeType: zKnowledgeType,
+  approvalsRequired: z.int().gte(0).lte(3),
+  authorMayApprove: z.boolean(),
+  agentsMayDraft: z.boolean(),
+  isDefault: z.boolean(),
+  updatedBy: zActor.nullable(),
+  updatedAt: z.iso.datetime().nullable(),
+  version: z.int().gte(0),
+});
+
+export const zKnowledgeReviewRulesList = z.object({
+  items: z.array(zKnowledgeReviewRules),
 });
 
 export const zKnowledgeScopesRequest = z.object({
@@ -271,6 +325,7 @@ export const zKnowledgeReviewResponse = z.object({
   requestedBy: zActor,
   requestedAt: z.iso.datetime(),
   closedAt: z.iso.datetime().nullable(),
+  approvalsRequired: z.int().gte(0).lte(3),
   decisions: z.array(zKnowledgeReviewDecision),
 });
 
@@ -279,6 +334,7 @@ export const zKnowledgeAuditAction = z.enum([
   'resource_updated',
   'scopes_changed',
   'stewards_changed',
+  'access_changed',
   'resource_archived',
   'resource_deleted',
   'version_created',
@@ -676,6 +732,7 @@ export const zKnowledgeResourceCreateRequest = z.object({
   scopes: z.array(zKnowledgeScope).max(100).optional(),
   stewards: z.array(zKnowledgeSteward).min(1).max(100),
   categoryId: z.uuid().nullish(),
+  access: zKnowledgeResourceAccess.optional(),
   metadata: zKnowledgeMetadata.optional(),
   content: zMarkdownContent,
   fields: zVersionFields.optional(),
@@ -704,6 +761,7 @@ export const zKnowledgeResourceResponse = z.object({
   status: zKnowledgeResourceStatus,
   scopes: z.array(zKnowledgeScope),
   stewards: z.array(zKnowledgeSteward),
+  access: zKnowledgeResourceAccess,
   publishedVersion: zKnowledgeVersionSummary.nullable(),
   openVersion: zKnowledgeVersionSummary.nullable(),
   latestVersionNumber: z.int().gte(1),
@@ -970,6 +1028,69 @@ export const zSetKnowledgeResourceStewardsPath = z.object({
  * Updated
  */
 export const zSetKnowledgeResourceStewardsResponse = zKnowledgeResourceResponse;
+
+export const zSetKnowledgeResourceAccessBody = zKnowledgeResourceAccess;
+
+export const zSetKnowledgeResourceAccessHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zSetKnowledgeResourceAccessPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Updated
+ */
+export const zSetKnowledgeResourceAccessResponse = zKnowledgeResourceResponse;
+
+export const zFilterReadableKnowledgeResourcesBody = zKnowledgeReadableRequest;
+
+export const zFilterReadableKnowledgeResourcesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The readable ones
+ */
+export const zFilterReadableKnowledgeResourcesResponse =
+  zKnowledgeReadableResponse;
+
+export const zListKnowledgeReviewRulesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The rules
+ */
+export const zListKnowledgeReviewRulesResponse = zKnowledgeReviewRulesList;
+
+export const zDeleteKnowledgeReviewRulesPath = z.object({
+  organizationId: z.uuid(),
+  knowledgeType: zKnowledgeType,
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteKnowledgeReviewRulesResponse = z.void();
+
+export const zSetKnowledgeReviewRulesBody = zKnowledgeReviewRulesRequest;
+
+export const zSetKnowledgeReviewRulesHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zSetKnowledgeReviewRulesPath = z.object({
+  organizationId: z.uuid(),
+  knowledgeType: zKnowledgeType,
+});
+
+/**
+ * Set
+ */
+export const zSetKnowledgeReviewRulesResponse = zKnowledgeReviewRules;
 
 export const zListKnowledgeVersionsPath = z.object({
   organizationId: z.uuid(),

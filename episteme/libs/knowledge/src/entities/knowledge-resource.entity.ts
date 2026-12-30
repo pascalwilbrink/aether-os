@@ -4,6 +4,7 @@ import type { ApiTypes } from '@episteme/core';
 
 import type {
   Metadata,
+  ResourceAccess,
   ResourceStatus,
   Scope,
   Steward,
@@ -90,6 +91,19 @@ export class KnowledgeResourceEntity {
   @Index('ix_knowledge_resources_stewards', { synchronize: false })
   @Column({ type: 'jsonb' })
   stewards: Steward[];
+
+  /** Who may read it (`domain/access.ts`). */
+  @Column({ type: 'jsonb' })
+  access: ResourceAccess;
+
+  /** Whether `access` restricts it, kept apart for the lists' filter. */
+  @Column({ type: 'boolean', default: false })
+  restricted: boolean;
+
+  /** The keys a restricted resource is open to (`audienceOf`: its list and its stewards); empty otherwise. */
+  @Index('ix_knowledge_resources_audience', { synchronize: false })
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  audience: string[];
 
   @Column({ type: 'uuid', nullable: true })
   publishedVersionId: string | null;

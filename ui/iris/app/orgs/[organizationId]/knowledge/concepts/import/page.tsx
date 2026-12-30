@@ -24,7 +24,10 @@ export default function ImportConceptsPage({ params }: Props) {
 async function ImportConcepts({ params }: Pick<Props, "params">) {
   const { organizationId } = await params;
   const base = `/orgs/${organizationId}/knowledge`;
-  const session = await requireOrganization(organizationId, `${base}/concepts/import`);
+  const session = await requireOrganization(
+    organizationId,
+    `${base}/concepts/import`,
+  );
   const directory = await loadDirectory(session.accessToken, organizationId);
   const me = directory.personOfUser(session.sub);
   return (
@@ -37,9 +40,10 @@ async function ImportConcepts({ params }: Pick<Props, "params">) {
         </p>
         <h1 className="text-2xl font-semibold">Import a glossary</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Each term becomes a concept draft (at most 200 at once), owned and stewarded as chosen
-          here. Terms already published by the same owner, and repeated ones, are skipped. Submit
-          each draft for review when it&apos;s right.
+          Each term becomes a concept draft (at most 200 at once), owned and
+          stewarded as chosen here. Terms already published by the same owner,
+          and repeated ones, are skipped. Submit each draft for review when
+          it&apos;s right.
         </p>
       </div>
       <ImportConceptsForm

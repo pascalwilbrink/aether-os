@@ -23,6 +23,7 @@ import { formatTime } from "@/lib/tasks";
 import { deleteResourceAction } from "../../actions";
 import { loadDirectory } from "../../directory";
 import {
+  AccessForm,
   ArchiveForm,
   ClassifyForm,
   MetadataForm,
@@ -51,8 +52,8 @@ async function Settings({ params }: Props) {
     organizationId,
     `${path}/settings`,
   );
-  const [resource, audit, versions, directory, published, categories, schemas] = await Promise.all(
-    [
+  const [resource, audit, versions, directory, published, categories, schemas] =
+    await Promise.all([
       getKnowledgeResource(token, organizationId, resourceId),
       listKnowledgeAudit(token, organizationId, resourceId),
       listKnowledgeVersions(token, organizationId, resourceId),
@@ -60,12 +61,15 @@ async function Settings({ params }: Props) {
       // What can replace it: the organization's published resources.
       listKnowledgeResources(token, organizationId, { status: "active" }),
       // The taxonomy (Atlas's): none when Episteme can't list it.
-      listKnowledgeCategories(token, organizationId).then(categoryChoices, () => []),
+      listKnowledgeCategories(token, organizationId).then(
+        categoryChoices,
+        () => [],
+      ),
       listKnowledgeTypeSchemas(token, organizationId).catch(() => []),
-    ],
-  );
+    ]);
   const metadataFields =
-    schemas.find((schema) => schema.knowledgeType === resource.knowledgeType)?.fields ?? [];
+    schemas.find((schema) => schema.knowledgeType === resource.knowledgeType)
+      ?.fields ?? [];
   const ref = { organizationId, resourceId, version: resource.version };
   const archived = resource.status === "archived";
   const superseded = resource.status === "superseded";
@@ -151,12 +155,29 @@ async function Settings({ params }: Props) {
             />
           </section>
 
+          <section className="space-y-3">
+            <h2 className="font-medium">Who may read it</h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Where it applies says where it&apos;s relevant, not who may read
+              it. Restricted, anyone not named gets nothing: not in lists, not
+              in Seshat&apos;s search, not to agents.
+            </p>
+            <AccessForm
+              key={key}
+              resource={ref}
+              persons={directory.persons}
+              teams={directory.teams}
+              departments={directory.departments}
+              access={resource.access}
+            />
+          </section>
+
           {superseded ? null : (
             <section className="space-y-3">
               <h2 className="font-medium">Reviews and expiry</h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                Once published, it&apos;s due for review every so many days
-                (it stays authoritative, flagged, until someone confirms it or
+                Once published, it&apos;s due for review every so many days (it
+                stays authoritative, flagged, until someone confirms it or
                 publishes a new version), and expires after the date given (no
                 longer authoritative, until a new version is published). Its
                 owners are told.
@@ -178,8 +199,8 @@ async function Settings({ params }: Props) {
             <section className="space-y-3">
               <h2 className="font-medium">Replace it</h2>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                When another published resource takes its place: this one
-                stops being authoritative and is linked from its replacement.
+                When another published resource takes its place: this one stops
+                being authoritative and is linked from its replacement.
               </p>
               <SupersedeForm resource={ref} candidates={replacements} />
             </section>

@@ -94,6 +94,11 @@ export type KnowledgeSource = {
 
 /**
  * The Episteme resource and its published version the item holds.
+ * A restricted resource (its access list in Episteme) is only returned
+ * to whoever Episteme says may read it: Seshat asks Episteme with the
+ * caller's token, and leaves it out (or answers 404) when Episteme
+ * can't answer.
+ *
  */
 export type EpistemeVersionRef = {
   resourceId: string;
@@ -103,6 +108,10 @@ export type EpistemeVersionRef = {
    * Episteme's `KnowledgeType` (policy, procedure, runbook, …).
    */
   knowledgeType: string;
+  /**
+   * Only the people, teams, departments and service accounts on the resource's access list (and its stewards and governors) may read it.
+   */
+  restricted: boolean;
 };
 
 /**

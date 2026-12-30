@@ -15,6 +15,7 @@ import {
 import {
   Created,
   ETag,
+  PlatformAccess,
   RequirePermission,
   ZodSerializerDto,
 } from '@episteme/core';
@@ -27,7 +28,13 @@ import {
   IndexingPage,
   IndexingQuery,
   OrganizationParams,
+  ReadableRequest,
+  ReadableResponse,
   ReindexRequest,
+  ReviewRulesList,
+  ReviewRulesParams,
+  ReviewRulesRequest,
+  ReviewRulesResponse,
   ReindexResponse,
   ResourceParams,
   ResourceResponse,
@@ -37,11 +44,14 @@ import {
   TypeSchemaResponse,
 } from './dto/knowledge.dto.js';
 import { KnowledgeIndexingService } from './knowledge-indexing.service.js';
+import { KnowledgeResourcesService } from './knowledge-resources.service.js';
+import { KnowledgeReviewRulesService } from './knowledge-review-rules.service.js';
 import { KnowledgeTaxonomyService } from './knowledge-taxonomy.service.js';
 
 /**
  * The organization's taxonomy (categories, metadata schemas per type) and
- * indexing (what Seshat hasn't made searchable, re-indexing). The route
+ * indexing (what Seshat hasn't made searchable, re-indexing, which
+ * resources a caller may read). The route
  * checks the organization (`org:read`); the services check `govern`.
  */
 @Controller('organizations/:organizationId/knowledge')
@@ -49,7 +59,50 @@ export class KnowledgeTaxonomyController {
   constructor(
     private readonly taxonomy: KnowledgeTaxonomyService,
     private readonly indexing: KnowledgeIndexingService,
+    private readonly resources: KnowledgeResourcesService,
+    private readonly reviewRules: KnowledgeReviewRulesService,
   ) {}
+
+  @Get('review-rules')
+  @RequirePermission('org:read')
+  @ZodSerializerDto(ReviewRulesList)
+  listReviewRules(@Param() { organizationId }: OrganizationParams) {
+    return this.reviewRules.list(organizationId);
+  }
+
+  @Put('review-rules/:knowledgeType')
+  @RequirePermission('org:read')
+  @ZodSerializerDto(ReviewRulesResponse)
+  @ETag()
+  setReviewRules(
+    @Param() { organizationId, knowledgeType }: ReviewRulesParams,
+    @Body() body: ReviewRulesRequest,
+    @Headers('if-match') ifMatch?: string,
+  ) {
+    return this.reviewRules.set(organizationId, knowledgeType, body, ifMatch);
+  }
+
+  @Delete('review-rules/:knowledgeType')
+  @RequirePermission('org:read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetReviewRules(
+    @Param() { organizationId, knowledgeType }: ReviewRulesParams,
+  ): Promise<void> {
+    await this.reviewRules.reset(organizationId, knowledgeType);
+  }
+
+  /** Which of these resources the caller may read (Seshat asks with the caller's token). */
+  @Post('readable')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('org:read')
+  @PlatformAccess('platform:read')
+  @ZodSerializerDto(ReadableResponse)
+  readable(
+    @Param() { organizationId }: OrganizationParams,
+    @Body() body: ReadableRequest,
+  ) {
+    return this.resources.readableIds(organizationId, body.resourceIds);
+  }
 
   @Get('categories')
   @RequirePermission('org:read')

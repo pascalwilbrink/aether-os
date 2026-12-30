@@ -81,7 +81,7 @@ export class AuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
-    const principal = await this.authenticate(request);
+    const { principal, token } = await this.authenticate(request);
     if (this.accessChanges?.isStale(principal)) {
       throw new ProblemException(
         403,
@@ -93,6 +93,7 @@ export class AuthGuard implements CanActivate {
     const requestContext = currentRequestContext();
     if (requestContext) {
       requestContext.principal = principal;
+      requestContext.token = token;
     }
 
     if (principal.subType === 'service' && principal.organizationId === null) {
@@ -106,7 +107,9 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  private async authenticate(request: AuthRequest): Promise<Principal> {
+  private async authenticate(
+    request: AuthRequest,
+  ): Promise<{ principal: Principal; token: string }> {
     const header = request.headers.authorization;
     const value = Array.isArray(header) ? header[0] : header;
     const match = value
@@ -116,7 +119,10 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('A bearer token is required');
     }
     try {
-      return await this.verifier.verify(match[1]);
+      return {
+        principal: await this.verifier.verify(match[1]),
+        token: match[1],
+      };
     } catch {
       throw new UnauthorizedException('The token is invalid or expired');
     }

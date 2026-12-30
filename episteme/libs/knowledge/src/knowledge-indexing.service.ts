@@ -56,8 +56,8 @@ export class KnowledgeIndexingService {
       resourceId,
       true,
     );
-    this.access.assertCan(resource, 'read');
-    this.access.assertCan(resource, 'govern');
+    await this.access.assertOn(resource, 'read');
+    await this.access.assertOn(resource, 'govern');
     await this.access.assertWritable(resource, ifMatch);
     if (
       !resource.publishedVersionId ||

@@ -50,6 +50,7 @@ export class KnowledgeMapper {
       status: entity.status,
       scopes: entity.scopes,
       stewards: entity.stewards,
+      access: entity.access,
       publishedVersion: summary(entity.publishedVersionId),
       openVersion: summary(entity.openVersionId),
       latestVersionNumber: entity.latestVersionNumber,
@@ -145,6 +146,7 @@ export class KnowledgeMapper {
       requestedBy: entity.requestedBy,
       requestedAt: entity.requestedAt.toISOString(),
       closedAt: iso(entity.closedAt),
+      approvalsRequired: entity.approvalsRequired,
       decisions: entity.decisions,
     };
   }
@@ -213,6 +215,7 @@ export class KnowledgeMapper {
       tags: entity.tags,
       categoryId: entity.categoryId,
       scopes: entity.scopes,
+      access: entity.access,
       stewards: entity.stewards,
       publishedVersionId: entity.publishedVersionId,
       latestVersionNumber: entity.latestVersionNumber,

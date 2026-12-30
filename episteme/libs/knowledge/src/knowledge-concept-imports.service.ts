@@ -175,7 +175,12 @@ export class KnowledgeConceptImportsService {
       const concepts = await this.store.conceptsWithLabel(
         organizationId,
         label,
-        { projects: 'all', organization: true },
+        {
+          projects: 'all',
+          organization: true,
+          audience: 'all',
+          governedProjects: [],
+        },
         20,
       );
       const nameable = concepts.find(

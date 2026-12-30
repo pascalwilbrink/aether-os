@@ -591,7 +591,13 @@ export interface components {
             repository?: components["schemas"]["KnowledgeRepositoryFile"] | null;
             episteme?: components["schemas"]["EpistemeVersionRef"] | null;
         };
-        /** @description The Episteme resource and its published version the item holds. */
+        /**
+         * @description The Episteme resource and its published version the item holds.
+         *     A restricted resource (its access list in Episteme) is only returned
+         *     to whoever Episteme says may read it: Seshat asks Episteme with the
+         *     caller's token, and leaves it out (or answers 404) when Episteme
+         *     can't answer.
+         */
         EpistemeVersionRef: {
             /** Format: uuid */
             resourceId: string;
@@ -600,6 +606,8 @@ export interface components {
             versionNumber: number;
             /** @description Episteme's `KnowledgeType` (policy, procedure, runbook, …). */
             knowledgeType: string;
+            /** @description Only the people, teams, departments and service accounts on the resource's access list (and its stewards and governors) may read it. */
+            restricted: boolean;
         };
         /** @description A file in a repository linked to the project, at a commit of its default branch. */
         KnowledgeRepositoryFile: {

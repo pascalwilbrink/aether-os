@@ -9,6 +9,8 @@ import { DocumentFiles } from './document-files.js';
 import { DocumentIndexer } from './document-indexer.js';
 import { Embeddings, NoEmbeddings } from './embeddings.js';
 import { HttpEmbeddings } from './http-embeddings.js';
+import { NoPageReader, PageReader } from './page-reader.js';
+import { PylonPageReader } from './pylon-page-reader.js';
 import { KnowledgeEmbedder } from './knowledge-embedder.js';
 import { KnowledgeEmbeddingEntity } from './knowledge-embedding.entity.js';
 import { DocumentsService } from './documents.service.js';
@@ -35,6 +37,7 @@ import { HttpRepositoryFiles } from './http-repository-files.js';
 import { NoRepositoryFiles, RepositoryFiles } from './repository-files.js';
 import { RepositorySyncer } from './repository-syncer.js';
 import { EpistemeSource, NoEpistemeSource } from './episteme-source.js';
+import { EpistemeRestrictions } from './episteme-restrictions.js';
 import { HttpEpistemeSource } from './http-episteme-source.js';
 import { KnowledgeEpistemeService } from './knowledge-episteme.service.js';
 import {
@@ -65,6 +68,7 @@ import {
     KnowledgeRepositoriesController,
   ],
   providers: [
+    EpistemeRestrictions,
     KnowledgeItemsService,
     KnowledgeItemMapper,
     KnowledgeVersionsService,
@@ -143,6 +147,26 @@ import {
               tokens,
             )
           : new NoEmbeddings();
+      },
+    },
+    {
+      // Scanned PDFs read through Pylon with PYLON_URL and OCR_MODEL.
+      provide: PageReader,
+      inject: [ConfigService, ServiceTokens],
+      useFactory: (config: ConfigService<Env, true>, tokens: ServiceTokens) => {
+        const baseUrl = config.get('PYLON_URL', { infer: true });
+        const model = config.get('OCR_MODEL', { infer: true });
+        return baseUrl && model
+          ? new PylonPageReader(
+              {
+                baseUrl,
+                model,
+                maxPages: config.get('OCR_MAX_PAGES', { infer: true }),
+                scale: config.get('OCR_SCALE', { infer: true }),
+              },
+              tokens,
+            )
+          : new NoPageReader();
       },
     },
   ],

@@ -38,6 +38,7 @@ import {
   UpdateKnowledgeDocumentRequest,
   UpdateKnowledgeItemRequest,
 } from './dto/knowledge.dto.js';
+import { EpistemeRestrictions } from './episteme-restrictions.js';
 import { KnowledgeItemsService } from './knowledge-items.service.js';
 import { KnowledgeSearchService } from './knowledge-search.service.js';
 
@@ -53,6 +54,7 @@ export class KnowledgeController {
     private readonly items: KnowledgeItemsService,
     private readonly documents: DocumentsService,
     private readonly searches: KnowledgeSearchService,
+    private readonly restrictions: EpistemeRestrictions,
   ) {}
 
   @Post('items')
@@ -78,11 +80,15 @@ export class KnowledgeController {
     @Param() { organizationId, projectId }: ProjectParams,
     @Query() { type, status, sessionId, ...page }: ListKnowledgeItemsQuery,
   ) {
-    return this.items.list(
+    const found = await this.items.list(
       await this.items.projectScope(organizationId, projectId),
       { type, status, sessionId },
       page,
     );
+    return {
+      ...found,
+      items: await this.restrictions.filter(organizationId, found.items),
+    };
   }
 
   @Get('items/:itemId')
@@ -92,9 +98,12 @@ export class KnowledgeController {
   @ZodSerializerDto(KnowledgeItemResponse)
   @ETag('revision')
   async findById(@Param() { organizationId, projectId, itemId }: ItemParams) {
-    return this.items.findById(
-      await this.items.projectScope(organizationId, projectId),
-      itemId,
+    return this.restrictions.assertReadable(
+      organizationId,
+      await this.items.findById(
+        await this.items.projectScope(organizationId, projectId),
+        itemId,
+      ),
     );
   }
 
@@ -120,11 +129,12 @@ export class KnowledgeController {
     @Param() { organizationId, projectId, itemId }: ItemParams,
     @Query() page: ListKnowledgeItemVersionsQuery,
   ) {
-    return this.items.versionsOf(
-      await this.items.projectScope(organizationId, projectId),
-      itemId,
-      page,
+    const scope = await this.items.projectScope(organizationId, projectId);
+    await this.restrictions.assertReadable(
+      organizationId,
+      await this.items.findById(scope, itemId),
     );
+    return this.items.versionsOf(scope, itemId, page);
   }
 
   @Get('items/:itemId/passages')
@@ -134,11 +144,12 @@ export class KnowledgeController {
     @Param() { organizationId, projectId, itemId }: ItemParams,
     @Query() page: ListKnowledgeItemPassagesQuery,
   ) {
-    return this.items.passagesOf(
-      await this.items.projectScope(organizationId, projectId),
-      itemId,
-      page,
+    const scope = await this.items.projectScope(organizationId, projectId);
+    await this.restrictions.assertReadable(
+      organizationId,
+      await this.items.findById(scope, itemId),
     );
+    return this.items.passagesOf(scope, itemId, page);
   }
 
   @Post('items/:itemId/accept')

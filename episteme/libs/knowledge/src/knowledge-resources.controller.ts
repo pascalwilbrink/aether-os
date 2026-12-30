@@ -21,6 +21,7 @@ import {
 } from '@episteme/core';
 
 import {
+  AccessRequest,
   AuditPage,
   ListResourcesQuery,
   OrganizationParams,
@@ -37,7 +38,7 @@ import {
 import { KnowledgeResourcesService } from './knowledge-resources.service.js';
 
 /**
- * Knowledge resources, their scopes, stewards and audit. The route checks
+ * Knowledge resources, their scopes, stewards, access and audit. The route checks
  * the organization (`org:read`); what the caller may do with a resource
  * follows its owner, which `KnowledgeAccess` checks.
  */
@@ -139,6 +140,18 @@ export class KnowledgeResourcesController {
       body,
       ifMatch,
     );
+  }
+
+  @Put(':resourceId/access')
+  @RequirePermission('org:read')
+  @ZodSerializerDto(ResourceResponse)
+  @ETag()
+  setAccess(
+    @Param() { organizationId, resourceId }: ResourceParams,
+    @Body() body: AccessRequest,
+    @Headers('if-match') ifMatch?: string,
+  ) {
+    return this.resources.setAccess(organizationId, resourceId, body, ifMatch);
   }
 
   @Get(':resourceId/audit')

@@ -2,7 +2,11 @@ import Link from "next/link";
 
 import { ActionButton } from "@/app/components/action-forms";
 import type { EpistemeSchema } from "@/lib/api";
-import { knowledgeTypeLabel, relationshipLabel, resourceStatusLabel } from "@/lib/episteme";
+import {
+  knowledgeTypeLabel,
+  relationshipLabel,
+  resourceStatusLabel,
+} from "@/lib/episteme";
 
 import { removeRelationshipAction, type ResourceRef } from "../actions";
 import { RelationshipForm } from "../knowledge-forms";
@@ -30,18 +34,26 @@ export function Relationships({
       {relationships.length ? (
         <ul className="divide-y divide-zinc-200 rounded-md border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
           {relationships.map((link) => (
-            <li key={`${link.id}:${link.direction}`} className="flex flex-wrap items-center gap-2 p-3">
+            <li
+              key={`${link.id}:${link.direction}`}
+              className="flex flex-wrap items-center gap-2 p-3"
+            >
               <span className="text-zinc-600 dark:text-zinc-400">
                 {relationshipLabel(link.type, link.direction)}
               </span>
-              <Link href={`${base}/${link.other.id}`} className="font-medium hover:underline">
+              <Link
+                href={`${base}/${link.other.id}`}
+                className="font-medium hover:underline"
+              >
                 {link.other.title}
               </Link>
               <span className="text-xs text-zinc-500">
                 {knowledgeTypeLabel(link.other.knowledgeType)} ·{" "}
                 {resourceStatusLabel(link.other.status)}
               </span>
-              {writable && link.direction === "outgoing" && link.type !== "supersedes" ? (
+              {writable &&
+              link.direction === "outgoing" &&
+              link.type !== "supersedes" ? (
                 <span className="ml-auto">
                   <ActionButton
                     action={removeRelationshipAction.bind(null, {
@@ -57,7 +69,9 @@ export function Relationships({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">No links yet.</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          No links yet.
+        </p>
       )}
       {further.length ? (
         <div className="space-y-1 text-sm">
@@ -68,7 +82,10 @@ export function Relationships({
           <ul className="list-disc pl-5">
             {further.map((item) => (
               <li key={item.resource.id}>
-                <Link href={`${base}/${item.resource.id}`} className="hover:underline">
+                <Link
+                  href={`${base}/${item.resource.id}`}
+                  className="hover:underline"
+                >
                   {item.resource.title}
                 </Link>{" "}
                 <span className="text-xs text-zinc-500">
@@ -79,7 +96,9 @@ export function Relationships({
           </ul>
         </div>
       ) : null}
-      {writable ? <RelationshipForm resource={resource} candidates={candidates} /> : null}
+      {writable ? (
+        <RelationshipForm resource={resource} candidates={candidates} />
+      ) : null}
     </section>
   );
 }

@@ -43,6 +43,20 @@ export const zEnv = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
     .default('openai/text-embedding-3-small'),
+  /**
+   * The model that reads scanned PDFs' pages (OCR), `<provider>/<model>` of
+   * Pylon's catalogue: a chat model that takes images (Anthropic, OpenAI,
+   * Mistral or Ollama), through Pylon on the project's keys and budget.
+   * Without it (or without PYLON_URL), a PDF without a text layer fails.
+   */
+  OCR_MODEL: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
+    .optional(),
+  /** The most pages of one scanned PDF read; the rest are left out, and say so. */
+  OCR_MAX_PAGES: z.coerce.number().int().min(1).max(500).default(50),
+  /** How much larger than its PDF size a page is rendered (2 is 144 dpi). */
+  OCR_SCALE: z.coerce.number().min(0.5).max(4).default(2),
   /** How often the embedder looks for passages to embed (ms); 0 turns it off. */
   EMBEDDER_INTERVAL_MS: z.coerce.number().int().min(0).default(2000),
   /**

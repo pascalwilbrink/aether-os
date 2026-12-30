@@ -31,4 +31,6 @@ for (const name of [
 process.env.MODEL_ENDPOINT_ALLOW_PRIVATE = 'true';
 process.env.PLATFORM_MODEL_KEYS = 'true';
 process.env.PROVIDER_RETRIES = '1';
+// Every model allowed, whatever a local .env says (model-policies.spec.ts tests OPA).
+process.env.POLICY_DRIVER = 'none';
 initializeTransactions();

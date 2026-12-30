@@ -50,6 +50,9 @@ export async function GET(
         ? text("This file isn't uploaded yet.", 409)
         : text("This file can't be found.", 404);
     }
-    return text("Files can't be reached right now. Try again in a moment.", 503);
+    return text(
+      "Files can't be reached right now. Try again in a moment.",
+      503,
+    );
   }
 }

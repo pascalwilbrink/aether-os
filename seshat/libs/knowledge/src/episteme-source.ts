@@ -12,6 +12,11 @@ export interface EpistemePublished {
   knowledgeType: string;
   title: string;
   tags: string[];
+  /**
+   * Its access is restricted in Episteme (an access list): only whoever
+   * Episteme says may read it gets it back (`EpistemeRestrictions`).
+   */
+  restricted: boolean;
   /** The resource's `version` as read: grows with every change there. */
   resourceVersion: number;
   versionId: string;
@@ -52,6 +57,17 @@ export abstract class EpistemeSource {
     organizationId: string,
     resourceId: string,
   ): Promise<EpistemeResourceState>;
+
+  /**
+   * Which of these resources the caller may read, asked of Episteme with
+   * the caller's own token (`token`), so Episteme decides as it does for
+   * its own API. Throws `EpistemeSourceError` when it can't answer.
+   */
+  abstract readable(
+    organizationId: string,
+    resourceIds: string[],
+    token: string,
+  ): Promise<string[]>;
 }
 
 /** No Episteme configured: nothing of it is indexed. */
@@ -67,5 +83,10 @@ export class NoEpistemeSource extends EpistemeSource {
         false,
       ),
     );
+  }
+
+  /** Nothing of Episteme is indexed without it: nothing to let through. */
+  readable(): Promise<string[]> {
+    return Promise.resolve([]);
   }
 }

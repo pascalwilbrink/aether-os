@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Episteme API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Knowledge governance (`../episteme/CLAUDE.md`): the organization's
     authoritative knowledge as **resources** (a policy, a procedure, a
@@ -34,6 +34,12 @@ info:
     Each operation's `x-permission` names the organization's; a project's
     resource takes the project's equivalent from this table (a project the
     caller can't read is a 404).
+
+    **Restricted resources:** a resource is open to everyone who may read
+    what its owner owns (`organization`), or `restricted` to its stewards,
+    the persons, teams, departments and service accounts its access list
+    names, and whoever may govern it (`PUT …/access`). To anyone else a
+    restricted resource doesn't exist: a 404, and left out of every list.
 
     **Scope is not authorization**, and neither is stewardship: scopes say
     where knowledge is relevant (departments, teams, projects of Polis; none
@@ -382,6 +388,135 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "412": { $ref: "#/components/responses/VersionMismatch" }
 
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/access:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [stewardship]
+      operationId: setKnowledgeResourceAccess
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
+      description: |
+        Who may read it. `organization` (the default): everyone with the
+        owner's read permission. `restricted`: of those, only its stewards,
+        the persons, teams and departments named (Polis's, active ones when
+        named; ones archived since may stay) and the service accounts named
+        (Pistis's), and whoever may govern it. Everyone else gets a 404 for
+        it, its versions and everything under it, and doesn't see it in
+        lists, lookups or relationships. Seshat gets the list with every
+        version it indexes and serves its passages to the same people
+        (`POST …/knowledge/readable`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeResourceAccess" }
+      responses:
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/knowledge/readable:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [resources]
+      operationId: filterReadableKnowledgeResources
+      x-permission: "Any token of the organization; answers for the caller"
+      description: |
+        Which of these resources the caller may read: the ones it names that
+        exist, belong to the organization and that the caller may read
+        (restricted ones included only for those they're open to). Seshat
+        asks it with the caller's token before serving passages of
+        restricted resources.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeReadableRequest" }
+      responses:
+        "200":
+          description: The readable ones
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeReadableResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/knowledge/review-rules:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [reviews]
+      operationId: listKnowledgeReviewRules
+      x-permission: "`org:knowledge:read`"
+      description: How each knowledge type is reviewed, one entry per type (the defaults where the organization set none).
+      responses:
+        "200":
+          description: The rules
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeReviewRulesList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: knowledgeType
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/KnowledgeType" }
+    put:
+      tags: [reviews]
+      operationId: setKnowledgeReviewRules
+      x-permission: "`org:knowledge:govern`"
+      description: |
+        How versions of this type are reviewed from now on. A review already
+        open keeps the number of approvals it was opened with.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeReviewRulesRequest" }
+      responses:
+        "200":
+          description: Set
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeReviewRules" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+    delete:
+      tags: [reviews]
+      operationId: deleteKnowledgeReviewRules
+      x-permission: "`org:knowledge:govern`"
+      description: Back to the defaults (one approval, the author may approve, agents may draft). Deleting rules that aren't there is a 204.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -522,6 +657,8 @@ paths:
       description: |
         `draft` → `in_review`: frozen from now on, and a review is opened for
         its checksum. Submitting a version in review returns it unchanged.
+        When the type's review rules ask for no approvals it's `approved`
+        at once, and published too when the submitter may publish it.
       parameters:
         - $ref: "#/components/parameters/IfMatchRevision"
       requestBody:
@@ -580,12 +717,16 @@ paths:
       x-permission: "`org:knowledge:review` (people only); to approve, one of the resource's approvers, or `org:knowledge:publish` when it has none (403 otherwise)"
       description: |
         A decision on the version's open review (`NOT_IN_REVIEW` otherwise).
-        One approval is enough: `approve` → `approved` (recorded against the
-        version's checksum); `reject` → `rejected`, closed (a comment is
-        required); `request_changes` → `draft` again (a comment is
-        required). Reviewers and approvers are the resource's stewards with
-        those roles; anyone holding the permission may reject or ask for
-        changes. Approving a version you wrote is allowed.
+        `approve` is recorded against the version's checksum; once the review
+        has the approvals its type's review rules ask for (`review-rules`,
+        one by default) from different persons, the version is `approved`
+        and the review closed (approving twice: `ALREADY_APPROVED`).
+        `reject` → `rejected`, closed (a comment is required);
+        `request_changes` → `draft` again (a comment is required). Reviewers
+        and approvers are the resource's stewards with those roles; anyone
+        holding the permission may reject or ask for changes. Approving a
+        version you wrote is allowed unless the type's rules say otherwise
+        (`SELF_APPROVAL`).
       requestBody:
         required: true
         content:
@@ -1612,7 +1753,10 @@ components:
         `NOT_PUBLISHED` (re-indexing a resource with no authoritative
         published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
         `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
-        `FILE_TOO_LARGE` (converting an attachment).
+        `FILE_TOO_LARGE` (converting an attachment); `ALREADY_APPROVED` (approving a version again);
+        `SELF_APPROVAL` (its author approving it where the type's review
+        rules don't allow it); `AGENTS_MAY_NOT_DRAFT` (an agent drafting a
+        type the review rules keep to people).
       enum:
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
@@ -1645,6 +1789,9 @@ components:
         - CATEGORY_IN_USE
         - UNSUPPORTED_FORMAT
         - FILE_TOO_LARGE
+        - ALREADY_APPROVED
+        - SELF_APPROVAL
+        - AGENTS_MAY_NOT_DRAFT
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1740,6 +1887,113 @@ components:
       properties:
         role: { $ref: "#/components/schemas/KnowledgeStewardRole" }
         personId: { type: string, format: uuid }
+    KnowledgeAccessMode:
+      type: string
+      description: |
+        `organization`: everyone with the owner's read permission;
+        `restricted`: of those, only its stewards, whoever is named and
+        whoever may govern it.
+      enum: [organization, restricted]
+    KnowledgeResourceAccess:
+      type: object
+      description: Who may read the resource (`PUT …/access`). The lists are kept, and ignored, while it's `organization`.
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode: { $ref: "#/components/schemas/KnowledgeAccessMode" }
+        persons:
+          type: array
+          maxItems: 100
+          description: Persons of Polis.
+          items: { type: string, format: uuid }
+        teams:
+          type: array
+          maxItems: 100
+          description: Teams of Polis; their members.
+          items: { type: string, format: uuid }
+        departments:
+          type: array
+          maxItems: 100
+          description: Departments of Polis; the persons in them.
+          items: { type: string, format: uuid }
+        serviceAccounts:
+          type: array
+          maxItems: 100
+          description: Service accounts of Pistis (agents' tasks run as one), by their subject.
+          items: { type: string, format: uuid }
+    KnowledgeReadableRequest:
+      type: object
+      additionalProperties: false
+      required: [resourceIds]
+      properties:
+        resourceIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
+    KnowledgeReadableResponse:
+      type: object
+      required: [resourceIds]
+      properties:
+        resourceIds:
+          type: array
+          items: { type: string, format: uuid }
+    KnowledgeReviewRulesRequest:
+      type: object
+      additionalProperties: false
+      required: [approvalsRequired, authorMayApprove, agentsMayDraft]
+      properties:
+        approvalsRequired:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: |
+            Approvals from different persons a version needs. 0: submitting
+            approves it at once, and publishes it when the submitter may
+            publish (an agent's waits for a person to publish it).
+        authorMayApprove:
+          type: boolean
+          description: Whether the person who wrote the version may approve it.
+        agentsMayDraft:
+          type: boolean
+          description: Whether agents may create resources of the type and draft their versions.
+    KnowledgeReviewRules:
+      type: object
+      required:
+        [
+          knowledgeType,
+          approvalsRequired,
+          authorMayApprove,
+          agentsMayDraft,
+          isDefault,
+          updatedBy,
+          updatedAt,
+          version,
+        ]
+      properties:
+        knowledgeType: { $ref: "#/components/schemas/KnowledgeType" }
+        approvalsRequired: { type: integer, minimum: 0, maximum: 3 }
+        authorMayApprove: { type: boolean }
+        agentsMayDraft: { type: boolean }
+        isDefault:
+          type: boolean
+          description: True when the organization set none for the type.
+        updatedBy:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
+        updatedAt: { type: [string, "null"], format: date-time }
+        version:
+          type: integer
+          minimum: 0
+          description: 0 for the defaults; `If-Match`.
+    KnowledgeReviewRulesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeReviewRules" }
     KnowledgeScopesRequest:
       type: object
       additionalProperties: false
@@ -1794,6 +2048,10 @@ components:
           type: [string, "null"]
           format: uuid
           description: One of the organization's categories (`UNKNOWN_CATEGORY`).
+        access:
+          description: Left out, `organization`.
+          allOf:
+            - $ref: "#/components/schemas/KnowledgeResourceAccess"
         metadata: { $ref: "#/components/schemas/KnowledgeMetadata" }
         content: { $ref: "#/components/schemas/MarkdownContent" }
         fields: { $ref: "#/components/schemas/VersionFields" }
@@ -1834,6 +2092,7 @@ components:
           status,
           scopes,
           stewards,
+          access,
           publishedVersion,
           openVersion,
           latestVersionNumber,
@@ -1875,6 +2134,7 @@ components:
         stewards:
           type: array
           items: { $ref: "#/components/schemas/KnowledgeSteward" }
+        access: { $ref: "#/components/schemas/KnowledgeResourceAccess" }
         publishedVersion:
           description: Its published version, authoritative while the resource is `active` or `under_review` (still readable, not authoritative, when it is `expired` or `superseded`); null when never published or archived.
           oneOf:
@@ -2122,6 +2382,7 @@ components:
           requestedBy,
           requestedAt,
           closedAt,
+          approvalsRequired,
           decisions,
         ]
       properties:
@@ -2142,6 +2403,11 @@ components:
         requestedBy: { $ref: "#/components/schemas/Actor" }
         requestedAt: { type: string, format: date-time }
         closedAt: { type: [string, "null"], format: date-time }
+        approvalsRequired:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: Approvals from different persons it needs, from the type's review rules when it was opened. It stays open until it has them, or someone rejects or asks for changes.
         decisions:
           type: array
           items: { $ref: "#/components/schemas/KnowledgeReviewDecision" }
@@ -2162,6 +2428,7 @@ components:
         - resource_updated
         - scopes_changed
         - stewards_changed
+        - access_changed
         - resource_archived
         - resource_deleted
         - version_created

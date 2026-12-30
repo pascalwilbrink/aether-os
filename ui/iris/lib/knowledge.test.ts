@@ -102,6 +102,7 @@ describe("knowledge", () => {
             versionId: "v-2",
             versionNumber: 2,
             knowledgeType: "standard_operating_procedure",
+            restricted: false,
           },
         },
         createdBy: "episteme",

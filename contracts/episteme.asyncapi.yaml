@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Episteme events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Episteme publishes to the `episteme.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -15,7 +15,8 @@ info:
     resource. `projectId` is the resource's owning project, null for the
     organization's or a department's (whose ID is in the snapshot). The
     taxonomy's events (`knowledge-category.*`, `knowledge-type-schema.*`)
-    have the category or the type schema as aggregate and no project.
+    have the category or the type schema as aggregate and no project, and
+    `knowledge-review-rules.updated` the type's rules.
 
     Payloads carry IDs, states and checksums, never content, titles or
     personal data: read the resource or version from Episteme's API
@@ -94,6 +95,8 @@ channels:
         { $ref: "#/components/messages/knowledgeTypeSchemaUpdated" }
       knowledgeTypeSchemaDeleted:
         { $ref: "#/components/messages/knowledgeTypeSchemaDeleted" }
+      knowledgeReviewRulesUpdated:
+        { $ref: "#/components/messages/knowledgeReviewRulesUpdated" }
 
 operations:
   publishEpistemeEvents:
@@ -124,6 +127,7 @@ operations:
       - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryDeleted"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeTypeSchemaUpdated"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeTypeSchemaDeleted"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeReviewRulesUpdated"
 
 components:
   messages:
@@ -383,8 +387,38 @@ components:
               eventType: { const: knowledge-type-schema.deleted }
               payload:
                 { $ref: "#/components/schemas/KnowledgeTypeSchemaChanged" }
+    knowledgeReviewRulesUpdated:
+      name: knowledge-review-rules.updated
+      summary: "A knowledge type's review rules were set, or reset to the defaults."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-review-rules.updated }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeReviewRulesUpdated" }
   schemas:
     Uuid: { type: string, format: uuid }
+    KnowledgeReviewRulesUpdated:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          knowledgeType,
+          approvalsRequired,
+          authorMayApprove,
+          agentsMayDraft,
+          isDefault,
+        ]
+      properties:
+        knowledgeType:
+          { type: string, description: "The API's `KnowledgeType`." }
+        approvalsRequired: { type: integer, minimum: 0, maximum: 3 }
+        authorMayApprove: { type: boolean }
+        agentsMayDraft: { type: boolean }
+        isDefault:
+          { type: boolean, description: True once reset to the defaults. }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
@@ -442,6 +476,7 @@ components:
           categoryId,
           scopes,
           stewards,
+          access,
           publishedVersionId,
           latestVersionNumber,
         ]
@@ -493,6 +528,25 @@ components:
               role:
                 { type: string, enum: [owner, maintainer, reviewer, approver] }
               personId: { $ref: "#/components/schemas/Uuid" }
+        access:
+          type: object
+          description: Who may read it. Restricted, only its stewards, the persons, teams, departments and service accounts named, and whoever may govern it; Seshat serves its passages only to those Episteme's `POST …/knowledge/readable` says may read it.
+          additionalProperties: false
+          required: [mode, persons, teams, departments, serviceAccounts]
+          properties:
+            mode: { type: string, enum: [organization, restricted] }
+            persons:
+              type: array
+              items: { $ref: "#/components/schemas/Uuid" }
+            teams:
+              type: array
+              items: { $ref: "#/components/schemas/Uuid" }
+            departments:
+              type: array
+              items: { $ref: "#/components/schemas/Uuid" }
+            serviceAccounts:
+              type: array
+              items: { $ref: "#/components/schemas/Uuid" }
         publishedVersionId:
           oneOf:
             - $ref: "#/components/schemas/Uuid"
@@ -541,6 +595,7 @@ components:
                   metadata,
                   scopes,
                   stewards,
+                  access,
                   reviewSchedule,
                 ],
             }

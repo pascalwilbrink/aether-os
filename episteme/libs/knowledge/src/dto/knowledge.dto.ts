@@ -60,6 +60,13 @@ import {
   zKnowledgeTypeSchemaList,
   zSetKnowledgeTypeSchemaPath,
   zKnowledgeConvertRequest,
+  zKnowledgeResourceAccess,
+  zKnowledgeReadableRequest,
+  zKnowledgeReadableResponse,
+  zKnowledgeReviewRulesRequest,
+  zKnowledgeReviewRules,
+  zKnowledgeReviewRulesList,
+  zSetKnowledgeReviewRulesPath,
 } from '@episteme/core';
 
 export class OrganizationParams extends createZodDto(
@@ -174,3 +181,16 @@ export class TypeSchemaParams extends createZodDto(
   zSetKnowledgeTypeSchemaPath,
 ) {}
 export class ConvertRequest extends createZodDto(zKnowledgeConvertRequest) {}
+export class AccessRequest extends createZodDto(zKnowledgeResourceAccess) {}
+export class ReadableRequest extends createZodDto(zKnowledgeReadableRequest) {}
+export class ReadableResponse extends createZodDto(
+  zKnowledgeReadableResponse,
+) {}
+export class ReviewRulesRequest extends createZodDto(
+  zKnowledgeReviewRulesRequest,
+) {}
+export class ReviewRulesResponse extends createZodDto(zKnowledgeReviewRules) {}
+export class ReviewRulesList extends createZodDto(zKnowledgeReviewRulesList) {}
+export class ReviewRulesParams extends createZodDto(
+  zSetKnowledgeReviewRulesPath,
+) {}

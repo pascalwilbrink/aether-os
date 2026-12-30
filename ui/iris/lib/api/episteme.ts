@@ -107,6 +107,20 @@ export const setKnowledgeScopes = (
     { method: "PUT", body, headers: ifMatch(version) },
   );
 
+/** Who may read it: the organization, or only those named (`PUT …/access`). */
+export const setKnowledgeAccess = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  body: EpistemeSchema<"KnowledgeResourceAccess">,
+  version?: number,
+) =>
+  episteme<KnowledgeResource>(
+    `${resourceOf(organizationId, resourceId)}/access`,
+    token,
+    { method: "PUT", body, headers: ifMatch(version) },
+  );
+
 export const setKnowledgeStewards = (
   token: string,
   organizationId: string,
@@ -439,7 +453,11 @@ export async function attachKnowledgeFile(
   organizationId: string,
   resourceId: string,
   versionId: string,
-  file: { fileName: string; contentType: string; bytes: Uint8Array<ArrayBuffer> },
+  file: {
+    fileName: string;
+    contentType: string;
+    bytes: Uint8Array<ArrayBuffer>;
+  },
   revision?: number,
 ): Promise<KnowledgeAttachment> {
   const attachments = `${versionOf(organizationId, resourceId, versionId)}/attachments`;
@@ -511,14 +529,20 @@ const knowledgeOf = (organizationId: string) =>
   `/v1/organizations/${organizationId}/knowledge`;
 
 /** The organization's categories (governed in Atlas), parents first. */
-export const listKnowledgeCategories = (token: string, organizationId: string) =>
+export const listKnowledgeCategories = (
+  token: string,
+  organizationId: string,
+) =>
   episteme<EpistemeSchema<"KnowledgeCategoryList">>(
     `${knowledgeOf(organizationId)}/categories`,
     token,
   ).then((list) => list.items);
 
 /** Each kind's metadata fields (governed in Atlas). */
-export const listKnowledgeTypeSchemas = (token: string, organizationId: string) =>
+export const listKnowledgeTypeSchemas = (
+  token: string,
+  organizationId: string,
+) =>
   episteme<EpistemeSchema<"KnowledgeTypeSchemaList">>(
     `${knowledgeOf(organizationId)}/type-schemas`,
     token,

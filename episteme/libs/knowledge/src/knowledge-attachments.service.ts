@@ -139,7 +139,7 @@ export class KnowledgeAttachmentsService {
     versionId: string,
     attachmentId: string,
   ): Promise<ApiTypes.KnowledgeAttachmentDownload> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );

@@ -644,6 +644,85 @@ describe('Model calls (e2e)', () => {
     expect(providerRefused.body.code).toBe('PROVIDER_REFUSED');
   });
 
+  it("reads an image's text for a project, charged to it", async () => {
+    const seshat = await asPlatform(app, ['model:invoke']);
+    const route = `/v1/organizations/${orgId}/projects/${projectId}/image-texts`;
+    const image = { mediaType: 'image/png', data: 'iVBORw0KGgo=' };
+    const anthropic = await seshat
+      .post(route)
+      .send({ provider: 'anthropic', model: 'claude-sonnet-5-5', image })
+      .expect(200);
+    expect(anthropic.body).toMatchObject({
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      text: 'Hello',
+    });
+    expect(providers.last()).toMatchObject({
+      path: '/v1/messages',
+      headers: { 'x-api-key': 'anthropic-org-key' },
+      body: {
+        messages: [
+          {
+            content: [
+              {
+                type: 'image',
+                source: { type: 'base64', media_type: 'image/png' },
+              },
+              { type: 'text' },
+            ],
+          },
+        ],
+      },
+    });
+
+    const openai = await seshat
+      .post(route)
+      .send({ provider: 'openai', model: 'gpt-6.2-sol', image, language: 'nl' })
+      .expect(200);
+    expect(openai.body.text).toBe('Hi');
+    expect(providers.last()).toMatchObject({
+      path: '/v1/chat/completions',
+      body: {
+        messages: [
+          {
+            content: [
+              {
+                type: 'image_url',
+                image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' },
+              },
+              { type: 'text' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(await usage('?groupBy=model')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          modelCalls: 1,
+          group: 'anthropic/claude-sonnet-5-5',
+        }),
+        expect.objectContaining({ modelCalls: 1, group: 'openai/gpt-6.2-sol' }),
+      ]),
+    );
+
+    // People don't; embedding models and Google don't read images here.
+    await owner
+      .post(route)
+      .send({ provider: 'openai', model: 'gpt-6.2-sol', image })
+      .expect(403);
+    for (const [provider, model] of [
+      ['openai', 'text-embedding-3-small'],
+      ['google', 'gemini-3-pro'],
+    ]) {
+      const refused = await seshat
+        .post(route)
+        .send({ provider, model, image })
+        .expect(409);
+      expect(refused.body.code).toBe('MODEL_NOT_AVAILABLE');
+    }
+  });
+
   it('records who called, and what for', async () => {
     const agentId = await agoraAgent(app, orgId);
     await (

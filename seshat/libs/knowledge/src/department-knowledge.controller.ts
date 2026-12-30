@@ -33,6 +33,7 @@ import {
   SearchKnowledgeRequest,
   UpdateKnowledgeItemRequest,
 } from './dto/knowledge.dto.js';
+import { EpistemeRestrictions } from './episteme-restrictions.js';
 import { KnowledgeItemsService } from './knowledge-items.service.js';
 import { KnowledgeSearchService } from './knowledge-search.service.js';
 
@@ -46,6 +47,7 @@ export class DepartmentKnowledgeController {
   constructor(
     private readonly items: KnowledgeItemsService,
     private readonly searches: KnowledgeSearchService,
+    private readonly restrictions: EpistemeRestrictions,
   ) {}
 
   @Post('items')
@@ -66,15 +68,19 @@ export class DepartmentKnowledgeController {
   @Get('items')
   @RequirePermission('org:read')
   @ZodSerializerDto(KnowledgeItemPage)
-  list(
+  async list(
     @Param() { organizationId, departmentId }: DepartmentParams,
     @Query() { type, status, ...page }: ListDepartmentKnowledgeItemsQuery,
   ) {
-    return this.items.list(
+    const found = await this.items.list(
       this.items.departmentScope(organizationId, departmentId),
       { type, status },
       page,
     );
+    return {
+      ...found,
+      items: await this.restrictions.filter(organizationId, found.items),
+    };
   }
 
   @Get('items/:itemId')
@@ -82,12 +88,15 @@ export class DepartmentKnowledgeController {
   @PlatformAccess('platform:read')
   @ZodSerializerDto(KnowledgeItemResponse)
   @ETag('revision')
-  findById(
+  async findById(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
   ) {
-    return this.items.findById(
-      this.items.departmentScope(organizationId, departmentId),
-      itemId,
+    return this.restrictions.assertReadable(
+      organizationId,
+      await this.items.findById(
+        this.items.departmentScope(organizationId, departmentId),
+        itemId,
+      ),
     );
   }
 
@@ -109,15 +118,16 @@ export class DepartmentKnowledgeController {
   @Get('items/:itemId/versions')
   @RequirePermission('org:read')
   @ZodSerializerDto(KnowledgeItemVersionPage)
-  versions(
+  async versions(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
     @Query() page: ListKnowledgeItemVersionsQuery,
   ) {
-    return this.items.versionsOf(
-      this.items.departmentScope(organizationId, departmentId),
-      itemId,
-      page,
+    const scope = this.items.departmentScope(organizationId, departmentId);
+    await this.restrictions.assertReadable(
+      organizationId,
+      await this.items.findById(scope, itemId),
     );
+    return this.items.versionsOf(scope, itemId, page);
   }
 
   @Post('items/:itemId/accept')

@@ -96,7 +96,10 @@ async function NewKnowledge({ params, searchParams }: Props) {
           content: concept ? "" : STARTER_CONTENT,
           // A term agents looked up without a match (Atlas's Vocabulary page).
           ...(concept && typeof term === "string" && term.trim()
-            ? { prefLabel: term.trim().slice(0, 200), title: term.trim().slice(0, 200) }
+            ? {
+                prefLabel: term.trim().slice(0, 200),
+                title: term.trim().slice(0, 200),
+              }
             : {}),
         }}
         concepts={concepts}

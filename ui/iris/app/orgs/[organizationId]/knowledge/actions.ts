@@ -22,6 +22,7 @@ import {
   deleteKnowledgeResource,
   importConcepts,
   publishKnowledgeVersion,
+  setKnowledgeAccess,
   setKnowledgeScopes,
   setKnowledgeStewards,
   submitKnowledgeVersion,
@@ -423,6 +424,49 @@ export async function setScopesAction(
   return { notice: "Saved." };
 }
 
+/**
+ * Who may read it: `access:mode` (`organization` or `restricted`) and a
+ * checkbox per person, team and department (`access:person:<id>`, …). The
+ * service accounts it names stay as they were (`access:account:<id>`,
+ * hidden fields): Iris doesn't list Pistis's accounts.
+ */
+export async function setAccessAction(
+  ref: ResourceRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${resourcePath(ref)}/settings`,
+  );
+  const named = (kind: string) =>
+    [...form.keys()]
+      .filter((key) => key.startsWith(`access:${kind}:`))
+      .map((key) => key.slice(`access:${kind}:`.length));
+  try {
+    await setKnowledgeAccess(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      {
+        mode:
+          form.get("access:mode") === "restricted"
+            ? "restricted"
+            : "organization",
+        persons: named("person"),
+        teams: named("team"),
+        departments: named("department"),
+        serviceAccounts: named("account"),
+      },
+      ref.version,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { notice: "Saved." };
+}
+
 export async function setStewardsAction(
   ref: ResourceRef,
   _state: FormState,
@@ -497,7 +541,12 @@ export async function deleteResourceAction(
 
 /** What the import made: drafts created and entries skipped. */
 export interface ImportState extends FormState {
-  created?: { resourceId: string; prefLabel: string; source: string; unresolved?: string[] }[];
+  created?: {
+    resourceId: string;
+    prefLabel: string;
+    source: string;
+    unresolved?: string[];
+  }[];
   skipped?: { source: string; detail: string }[];
 }
 
@@ -798,7 +847,9 @@ export async function convertAttachmentAction(
 }
 
 /** Asks Seshat to index the published version again. */
-export async function reindexResourceAction(ref: ResourceRef): Promise<FormState> {
+export async function reindexResourceAction(
+  ref: ResourceRef,
+): Promise<FormState> {
   const session = await requireOrganization(
     ref.organizationId,
     resourcePath(ref),

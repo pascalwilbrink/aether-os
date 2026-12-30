@@ -84,6 +84,9 @@ import type {
   ListOrganizationModelKeysData,
   ListOrganizationModelKeysErrors,
   ListOrganizationModelKeysResponses,
+  ReadImageTextData,
+  ReadImageTextErrors,
+  ReadImageTextResponses,
   SetAgentBudgetData,
   SetAgentBudgetErrors,
   SetAgentBudgetResponses,
@@ -321,6 +324,36 @@ export const createEmbeddings = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/embeddings',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Reads the text in an image (a scanned page) with a chat model that
+ * takes images, charged to the project like every call: the same
+ * model, policy and budget checks, keys and metering. Seshat reads
+ * scanned PDFs' pages with it (`../seshat/CLAUDE.md`, Scanned PDFs).
+ * Pylon asks the model to transcribe the page as Markdown, nothing
+ * else, and returns its answer; the image is never kept or logged.
+ * Providers: `anthropic`, and `openai`, `mistral` and `ollama`
+ * (OpenAI's chat completions with an image); others are
+ * `MODEL_NOT_AVAILABLE`, like a model that isn't a `chat` model of the
+ * catalogue. `X-Aether-Purpose` is `knowledge` when absent.
+ *
+ */
+export const readImageText = <ThrowOnError extends boolean = false>(
+  options: Options<ReadImageTextData, ThrowOnError>,
+): RequestResult<ReadImageTextResponses, ReadImageTextErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ReadImageTextResponses,
+    ReadImageTextErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/image-texts',
     ...options,
     headers: {
       'Content-Type': 'application/json',
