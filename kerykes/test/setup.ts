@@ -23,5 +23,10 @@ process.env.SMTP_URL = 'smtp://smtp.invalid:25';
 process.env.EMAIL_POLL_INTERVAL_MS = '0';
 process.env.EMAIL_RETRY_BACKOFF_MS = '1000';
 process.env.EMAIL_MAX_ATTEMPTS = '3';
+// Pushes "on", through test/fake-push.ts; tests send with PushDispatcher.tick().
+process.env.PUSH_DRIVER = 'log';
+process.env.PUSH_POLL_INTERVAL_MS = '0';
+process.env.PUSH_RETRY_BACKOFF_MS = '1000';
+process.env.PUSH_MAX_ATTEMPTS = '3';
 process.env.IRIS_URL = 'https://iris.test';
 initializeTransactions();

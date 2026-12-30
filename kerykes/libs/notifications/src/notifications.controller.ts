@@ -11,6 +11,7 @@ import {
 import { RequirePermission, ZodSerializerDto } from '@kerykes/core';
 
 import {
+  GetNotificationParams,
   ListNotificationsQuery,
   NotificationPage,
   NotificationParams,
@@ -47,6 +48,12 @@ export class NotificationsController {
   @ZodSerializerDto(ReadAllResponse)
   readAll(@Param() { organizationId }: NotificationsParams) {
     return this.inbox.markAllRead(organizationId);
+  }
+
+  @Get(':notificationId')
+  @ZodSerializerDto(NotificationResponse)
+  get(@Param() { organizationId, notificationId }: GetNotificationParams) {
+    return this.inbox.get(organizationId, notificationId);
   }
 
   @Post(':notificationId/read')

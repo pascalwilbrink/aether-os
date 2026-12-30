@@ -20,6 +20,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Pages only: not Next's assets, nor the sign-in routes (which manage the
-  // cookie themselves), nor `/health` (no session; the waiting page reads it).
-  matcher: ["/((?!_next/|auth/|health|favicon.ico).*)"],
+  // cookie themselves), nor `/health` (no session; the waiting page reads it),
+  // nor the Android app's links (`.well-known/`, `app/oauth/`: public).
+  matcher: [
+    "/((?!_next/|auth/|health|favicon.ico|\\.well-known/|app/oauth/).*)",
+  ],
 };

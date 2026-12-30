@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { parse, stringify } from 'yaml';
@@ -184,6 +184,87 @@ export function pistisClientOf(
 }
 
 export class DescriptorError extends Error {}
+
+/** Where mobile apps' descriptors are: `apps/<app>/faber.yaml`. */
+export const MOBILE_APPS_DIR = 'apps';
+
+/** The path of the App Link a mobile app signs in through, on its app's host. */
+export const APP_LINK_CALLBACK_PATH = '/app/oauth/callback';
+
+/**
+ * `apps/<app>/faber.yaml` for a mobile app (`kind: mobile-app`,
+ * `../docs/push.md`, Signing in): it deploys nothing, so all Faber needs is
+ * its Pistis client, a public native one. Its redirect URI is an Android
+ * App Link on the web app that serves its `assetlinks.json` (`appLinks`,
+ * Iris): `<that app's URL>/app/oauth/callback`; `redirectScheme` adds a
+ * custom scheme's (`<scheme>:/oauth/callback`), for builds without verified
+ * links. Strict, like a service's.
+ */
+export const zMobileAppDescriptor = z.strictObject({
+  service: name,
+  kind: z.literal('mobile-app'),
+  pistisClient: name,
+  /** The web app (a `next-app` with a route) whose host verifies its links. */
+  appLinks: name,
+  /** A reverse-domain custom scheme, `dev.aetheros.app`. */
+  redirectScheme: z
+    .string()
+    .regex(
+      /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/,
+      'a reverse-domain scheme such as dev.aetheros.app',
+    )
+    .optional(),
+});
+
+export type MobileAppDescriptor = z.infer<typeof zMobileAppDescriptor>;
+
+/**
+ * Every mobile app's descriptor under `apps/`, in name order; a directory
+ * without one is skipped, an invalid one is an error.
+ */
+export async function readMobileApps(
+  root: string,
+): Promise<MobileAppDescriptor[]> {
+  let entries: string[];
+  try {
+    entries = (
+      await readdir(join(root, MOBILE_APPS_DIR), { withFileTypes: true })
+    )
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const apps: MobileAppDescriptor[] = [];
+  for (const dir of entries) {
+    const file = join(root, MOBILE_APPS_DIR, dir, DESCRIPTOR_FILE);
+    let text: string;
+    try {
+      text = await readFile(file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw error;
+    }
+    const result = zMobileAppDescriptor.safeParse(parse(text));
+    if (!result.success) {
+      const problems = result.error.issues.map(
+        (issue) => `  ${issue.path.join('.') || '(file)'}: ${issue.message}`,
+      );
+      throw new DescriptorError(
+        `${join(MOBILE_APPS_DIR, dir, DESCRIPTOR_FILE)} isn't a valid mobile app descriptor:\n${problems.join('\n')}`,
+      );
+    }
+    if (result.data.service !== dir) {
+      throw new DescriptorError(
+        `${join(MOBILE_APPS_DIR, dir, DESCRIPTOR_FILE)}: service is ${result.data.service}, but its directory is ${dir}`,
+      );
+    }
+    apps.push(result.data);
+  }
+  return apps;
+}
 
 /** Reads and validates a service's descriptor; null when it has none. */
 export async function readDescriptor(dir: string): Promise<Descriptor | null> {

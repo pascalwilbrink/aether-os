@@ -13,3 +13,8 @@ resources:
   memory: 512Mi
 database: polis
 bus: true
+# Public for the Android app, which reads the person's organizations with their
+# own token (../docs/push.md, What the app does first).
+route:
+  host: polis
+  path: /

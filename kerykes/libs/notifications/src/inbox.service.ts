@@ -64,21 +64,23 @@ export class InboxService {
     return { unread };
   }
 
+  /** One of the caller's, for a phone pushed its ID (../docs/push.md). */
+  async get(
+    organizationId: string,
+    notificationId: string,
+  ): Promise<ApiTypes.NotificationResponse> {
+    return this.mapper.toResponse(
+      await this.find(organizationId, notificationId),
+    );
+  }
+
   @Transactional()
   async markRead(
     organizationId: string,
     notificationId: string,
     read: boolean,
   ): Promise<ApiTypes.NotificationResponse> {
-    const { scopeId, ...where } = this.mine(organizationId);
-    const entity = await this.notifications.findOneBy({
-      ...where,
-      ...(scopeId ? { scopeId: In(scopeId) } : {}),
-      id: notificationId,
-    });
-    if (!entity) {
-      throw new NotFoundException(`Notification ${notificationId} not found`);
-    }
+    const entity = await this.find(organizationId, notificationId);
     if (entity.read !== read) {
       entity.read = read;
       entity.readAt = read ? new Date() : null;
@@ -95,6 +97,22 @@ export class InboxService {
       { read: true, readAt: new Date() },
     );
     return { read: result.affected ?? 0 };
+  }
+
+  private async find(
+    organizationId: string,
+    notificationId: string,
+  ): Promise<NotificationEntity> {
+    const { scopeId, ...where } = this.mine(organizationId);
+    const entity = await this.notifications.findOneBy({
+      ...where,
+      ...(scopeId ? { scopeId: In(scopeId) } : {}),
+      id: notificationId,
+    });
+    if (!entity) {
+      throw new NotFoundException(`Notification ${notificationId} not found`);
+    }
+    return entity;
   }
 
   /**

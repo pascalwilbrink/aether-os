@@ -133,6 +133,9 @@ export class EmailDeliveryEntity {
   updatedAt: Date;
 }
 
+/** Whether a type's notifications are pushed, when the user chose (`default` is no entry). */
+export type PushDeliveryChoice = 'immediate' | 'off';
+
 /** How a type's notifications are emailed, when the user chose (`default` is no entry). */
 export type EmailDeliveryChoice = 'immediate' | 'digest' | 'off';
 
@@ -157,6 +160,10 @@ export class NotificationPreferenceEntity {
   /** The types the user chose for; the rest are `default`. */
   @Column('jsonb')
   email: Partial<Record<NotificationType, EmailDeliveryChoice>>;
+
+  /** Whether each type is pushed, when the user chose (../docs/push.md); the rest `default`. */
+  @Column('jsonb', { default: {} })
+  push: Partial<Record<NotificationType, PushDeliveryChoice>>;
 
   @Column('integer')
   digestHour: number;

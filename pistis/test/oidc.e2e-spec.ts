@@ -65,14 +65,18 @@ describe('Signing in and issuing tokens (e2e)', () => {
     scope?: string;
     /** A browser that may already have Pistis's session. */
     agent?: ReturnType<typeof request.agent>;
+    /** Another client than Iris, with its redirect URI. */
+    client?: { id: string; redirectUri: string };
   }) {
+    const clientId = options.client?.id ?? 'iris';
+    const redirectUri = options.client?.redirectUri ?? REDIRECT_URI;
     const agent = options.agent ?? request.agent(app.getHttpServer());
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const params = new URLSearchParams({
-      client_id: 'iris',
+      client_id: clientId,
       response_type: 'code',
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: redirectUri,
       scope: options.scope ?? 'openid profile email api offline_access',
       prompt: 'consent',
       state: 'state-1',
@@ -106,7 +110,7 @@ describe('Signing in and issuing tokens (e2e)', () => {
     // Back to oidc-provider, which asks for consent, which Pistis decides.
     for (let hops = 0; hops < 6; hops++) {
       const location: string = res.headers.location;
-      if (location.startsWith(REDIRECT_URI)) {
+      if (location.startsWith(redirectUri)) {
         return { res, verifier, callback: new URL(location), agent };
       }
       res = await agent.get(path(location)).expect(303);
@@ -403,6 +407,74 @@ describe('Signing in and issuing tokens (e2e)', () => {
     });
     // IDs only: never the login or the email address.
     expect(JSON.stringify(events)).not.toMatch(/ada@example\.com/i);
+  });
+
+  it('signs the Android app in as a native client, with a refresh token and no secret', async () => {
+    polis.addMember(userId, ORG, ['member']);
+    const client = {
+      id: 'aether-android',
+      redirectUri: 'dev.aetheros.app:/oauth/callback',
+    };
+    const { callback, verifier } = await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      client,
+    });
+    const code = callback!.searchParams.get('code')!;
+    const res = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: client.redirectUri,
+        client_id: client.id,
+        code_verifier: verifier,
+      })
+      .expect(200);
+    const tokens = res.body as { access_token: string; refresh_token: string };
+    expect(tokens.refresh_token).toBeTruthy();
+    expect(await verify(tokens.access_token)).toMatchObject({
+      sub: userId,
+      org_id: ORG,
+      client_id: 'aether-android',
+    });
+
+    // Refreshed with the client's id alone, rotated on use.
+    const refreshed = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+        client_id: client.id,
+        resource: `urn:aether-os:org:${ORG}`,
+      })
+      .expect(200);
+    const next = refreshed.body as { refresh_token: string };
+    expect(next.refresh_token).toBeTruthy();
+    expect(next.refresh_token).not.toBe(tokens.refresh_token);
+
+    // The App Link works too; a redirect it doesn't have is refused.
+    const link = await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      client: {
+        id: client.id,
+        redirectUri: 'https://app.example.org/app/oauth/callback',
+      },
+    });
+    expect(link.callback!.searchParams.get('code')).toBeTruthy();
+    await request(app.getHttpServer())
+      .get(
+        `/oidc/auth?${new URLSearchParams({
+          client_id: client.id,
+          response_type: 'code',
+          redirect_uri: 'com.evil.app:/oauth/callback',
+          scope: 'openid',
+          code_challenge: 'x'.repeat(43),
+          code_challenge_method: 'S256',
+        })}`,
+      )
+      .expect(400);
   });
 
   it('requires PKCE', async () => {

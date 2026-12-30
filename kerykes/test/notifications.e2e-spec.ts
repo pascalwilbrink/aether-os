@@ -6,11 +6,12 @@ import { v7 as uuidv7 } from 'uuid';
 import { inject } from 'vitest';
 
 import { EventInbox, type DomainEvent } from '@kerykes/core';
-import { EmailDispatcher } from '@kerykes/notifications';
+import { EmailDispatcher, PushDispatcher } from '@kerykes/notifications';
 
 import { asMember, asServiceAccount, createApp } from './app.js';
 import type { FakeDirectory } from './fake-directory.js';
 import type { FakeEmailSender } from './fake-email.js';
+import type { FakePushSender } from './fake-push.js';
 
 // The organization's people, as Polis and Pistis have them.
 const OWNER = '0193a1b2-c3d4-7e5f-8a9b-00000000000a';
@@ -22,12 +23,13 @@ describe('Notifications (e2e)', () => {
   let app: INestApplication<App>;
   let directory: FakeDirectory;
   let email: FakeEmailSender;
+  let push: FakePushSender;
   let organizationId: string;
   let projectId: string;
   let otherProjectId: string;
 
   beforeEach(async () => {
-    ({ app, directory, email } = await createApp());
+    ({ app, directory, email, push } = await createApp());
     organizationId = uuidv7();
     projectId = uuidv7();
     otherProjectId = uuidv7();
@@ -753,8 +755,15 @@ describe('Notifications (e2e)', () => {
       { unread: 0 },
     );
 
+    // One, as a phone pushed its ID reads it.
+    expect(
+      (await editor.get(`${base}/${newest.id}`).expect(200)).body,
+    ).toMatchObject({ id: newest.id, type: 'task_failed' });
+
     // Someone else's is a 404; service accounts have no inbox.
     await (await as(APPROVER)).post(`${base}/${newest.id}/read`).expect(404);
+    await (await as(APPROVER)).get(`${base}/${newest.id}`).expect(404);
+    await editor.get(`${base}/${uuidv7()}`).expect(404);
     await (await asServiceAccount(app, organizationId)).get(base).expect(403);
     // Another organization's token can't read this one's.
     await (
@@ -1023,5 +1032,234 @@ describe('Notifications (e2e)', () => {
       ),
     ).toEqual([]);
     expect(await inbox(OWNER)).toHaveLength(1);
+  });
+
+  describe('push', () => {
+    const subscribe = async (sub: string, token: string) => {
+      const installationId = uuidv7();
+      await (
+        await as(sub)
+      )
+        .put(`/v1/push-subscriptions/${installationId}`)
+        .send({ platform: 'android', token, appVersion: '1.0.0' })
+        .expect(201);
+      return installationId;
+    };
+
+    const deliveries = () =>
+      app
+        .get(DataSource)
+        .query(
+          'SELECT status, priority, attempts, remaining, reason FROM push_deliveries ORDER BY created_at',
+        ) as Promise<
+        {
+          status: string;
+          priority: string;
+          attempts: number;
+          remaining: string[] | null;
+          reason: string | null;
+        }[]
+      >;
+
+    const succeeded = (taskId: string) =>
+      event('task.succeeded', {
+        taskId,
+        topLevelTaskId: taskId,
+        requestedBy: EDITOR,
+      });
+
+    const dispatcher = () => app.get(PushDispatcher);
+
+    it('pushes what needs the person soon to every phone, IDs only, and nothing else unless they chose it', async () => {
+      // No phone yet: nothing recorded.
+      await deliver('hephaestus', failed(uuidv7()));
+      expect(await deliveries()).toEqual([]);
+
+      await subscribe(EDITOR, 'phone-1');
+      await subscribe(EDITOR, 'tablet-1');
+      await deliver('hephaestus', failed(uuidv7()));
+      await deliver('hephaestus', succeeded(uuidv7()));
+      expect(await deliveries()).toEqual([
+        expect.objectContaining({ status: 'pending', priority: 'high' }),
+      ]);
+
+      expect(await dispatcher().tick()).toBe(1);
+      const [notification] = await inbox(EDITOR).then((all) =>
+        all.filter((n) => n.type === 'task_failed'),
+      );
+      expect(push.sent.map((m) => m.token).sort()).toEqual([
+        'phone-1',
+        'tablet-1',
+      ]);
+      expect(push.sent[0]).toEqual({
+        token: expect.any(String),
+        data: {
+          v: '1',
+          notificationId: notification.id,
+          type: 'task_failed',
+          organizationId,
+          link: notification.link,
+        },
+        priority: 'high',
+        ttlSeconds: 3600,
+        collapseKey: notification.id,
+      });
+      expect(await deliveries()).toEqual([
+        expect.objectContaining({ status: 'sent', attempts: 1 }),
+      ]);
+      expect(await dispatcher().tick()).toBe(0);
+
+      // Chosen: a finished task pushed too, at normal priority.
+      await (
+        await as(EDITOR)
+      )
+        .put(`/v1/organizations/${organizationId}/notification-preferences`)
+        .send({
+          email: [],
+          push: [{ type: 'task_succeeded', delivery: 'immediate' }],
+        })
+        .expect(200);
+      await deliver('hephaestus', succeeded(uuidv7()));
+      expect((await deliveries())[1]).toMatchObject({
+        status: 'pending',
+        priority: 'normal',
+      });
+    });
+
+    it('drops dead tokens, retries only the phones that failed, and gives up or expires', async () => {
+      await subscribe(EDITOR, 'dead');
+      const flaky = await subscribe(EDITOR, 'flaky');
+      await subscribe(EDITOR, 'fine');
+      push.answers.set('dead', { kind: 'unregistered' });
+      push.answers.set('flaky', {
+        kind: 'retry',
+        reason: 'FCM 503',
+        retryAfterMs: 60_000,
+      });
+      await deliver('hephaestus', failed(uuidv7()));
+
+      const now = new Date();
+      await dispatcher().tick(now);
+      expect(push.sent.map((m) => m.token)).toEqual(['fine']);
+      expect(await deliveries()).toEqual([
+        expect.objectContaining({
+          status: 'pending',
+          attempts: 1,
+          remaining: [flaky],
+          reason: 'FCM 503',
+        }),
+      ]);
+      const left = await app
+        .get(DataSource)
+        .query('SELECT token FROM push_subscriptions ORDER BY token');
+      expect(left).toEqual([{ token: 'fine' }, { token: 'flaky' }]);
+
+      // Retry-After (60 s) beats the backoff (1 s): not due before it.
+      expect(await dispatcher().tick(new Date(now.getTime() + 30_000))).toBe(0);
+      push.answers.delete('flaky');
+      await dispatcher().tick(new Date(now.getTime() + 61_000));
+      expect(push.sent.map((m) => m.token)).toEqual(['fine', 'flaky']);
+      expect(await deliveries()).toEqual([
+        expect.objectContaining({ status: 'sent', remaining: null }),
+      ]);
+
+      // FCM keeps failing: failed after PUSH_MAX_ATTEMPTS (3).
+      push.answers.set('fine', { kind: 'retry', reason: 'FCM 500' });
+      push.answers.set('flaky', { kind: 'retry', reason: 'FCM 500' });
+      await deliver('hephaestus', failed(uuidv7()));
+      let at = now.getTime() + 120_000;
+      for (let i = 0; i < 3; i++) {
+        await dispatcher().tick(new Date(at));
+        at += 10_000;
+      }
+      expect((await deliveries())[1]).toMatchObject({
+        status: 'failed',
+        attempts: 3,
+      });
+
+      // Waited past its time to live: expired, not sent.
+      await deliver('hephaestus', failed(uuidv7()));
+      await dispatcher().tick(new Date(Date.now() + 3_601_000));
+      expect((await deliveries())[2]).toMatchObject({ status: 'expired' });
+    });
+
+    it('records nothing without a choice to push, skips who lost access, and forgets an erased user', async () => {
+      const membershipId = uuidv7();
+      directory.grants.set(`${organizationId}:${EDITOR}`, [
+        { membershipId, projectId, role: 'editor' },
+      ]);
+      await subscribe(EDITOR, 'phone-1');
+      const preferences = `/v1/organizations/${organizationId}/notification-preferences`;
+      const read = await (await as(EDITOR)).get(preferences).expect(200);
+      expect(read.body.push).toContainEqual({
+        type: 'task_failed',
+        delivery: 'default',
+        defaultDelivery: 'immediate',
+      });
+      expect(read.body.push).toContainEqual({
+        type: 'task_succeeded',
+        delivery: 'default',
+        defaultDelivery: 'off',
+      });
+      await (
+        await as(EDITOR)
+      )
+        .put(preferences)
+        .send({ email: [], push: [{ type: 'task_failed', delivery: 'off' }] })
+        .expect(200);
+      // Email alone keeps the push choices.
+      const kept = await (
+        await as(EDITOR)
+      )
+        .put(preferences)
+        .send({ email: [{ type: 'task_failed', delivery: 'off' }] })
+        .expect(200);
+      expect(kept.body.push).toContainEqual({
+        type: 'task_failed',
+        delivery: 'off',
+        defaultDelivery: 'immediate',
+      });
+      await deliver('hephaestus', failed(uuidv7()));
+      expect(await deliveries()).toEqual([]);
+
+      await (
+        await as(EDITOR)
+      )
+        .put(preferences)
+        .send({ email: [], push: [] })
+        .expect(200);
+      await deliver('hephaestus', failed(uuidv7()));
+      // Removed from the project before the push went out.
+      await deliver(
+        'polis',
+        event(
+          'project-membership.revoked',
+          {
+            membershipId,
+            principal: { sub: EDITOR, sub_type: 'user' },
+            scope: { type: 'project', organizationId, projectId },
+          },
+          { aggregateId: membershipId, aggregateVersion: 2 },
+        ),
+      );
+      await dispatcher().tick();
+      expect(push.sent).toEqual([]);
+      expect(await deliveries()).toEqual([
+        expect.objectContaining({
+          status: 'skipped',
+          reason: 'no longer has access',
+        }),
+      ]);
+
+      await deliver(
+        'pistis',
+        event(
+          'user.deleted',
+          { userId: EDITOR },
+          { organizationId: null, projectId: null, aggregateId: EDITOR },
+        ),
+      );
+      expect(await deliveries()).toEqual([]);
+    });
   });
 });

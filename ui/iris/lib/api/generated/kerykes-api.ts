@@ -59,6 +59,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/notifications/{notificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description One notification, for the phone that was pushed its ID
+         *     (`../docs/push.md`, The payload). Another user's, or one about a
+         *     project the caller can no longer read, is a 404.
+         */
+        get: operations["getNotification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/notifications/{notificationId}/read": {
         parameters: {
             query?: never;
@@ -109,7 +133,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description How the caller is emailed about each type of notification in the
+         * @description How the caller is emailed and pushed about each type of notification in the
          *     organization (`../docs/notifications.md`, Preferences). Never set:
          *     every type `default`, the digest at 8 in UTC.
          */
@@ -121,6 +145,54 @@ export interface paths {
         put: operations["setNotificationPreferences"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's installations, newest first (for the app's Remove). */
+        get: operations["listPushSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-subscriptions/{installationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID the app generates once per installation. */
+                installationId: components["parameters"]["InstallationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Creates or replaces the installation's subscription, and sets its
+         *     `lastSeenAt`. An installation registered to another user moves to
+         *     the caller (the phone signed in to another account); any other
+         *     installation with the same token is removed, so a phone never gets
+         *     a push twice. Rate limited (`push-subscriptions.write`, 30 an hour
+         *     per caller, shared with `DELETE`).
+         */
+        put: operations["setPushSubscription"];
+        post?: never;
+        /**
+         * @description Removes it (again is fine); another user's installation is a 404.
+         *     Rate limited (`push-subscriptions.write`).
+         */
+        delete: operations["deletePushSubscription"];
         options?: never;
         head?: never;
         patch?: never;
@@ -232,6 +304,36 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /**
+         * @description Where the token is from (`ios` later).
+         * @enum {string}
+         */
+        PushPlatform: "android";
+        SetPushSubscriptionRequest: {
+            platform: components["schemas"]["PushPlatform"];
+            /** @description The FCM registration token. Never returned, never on an event. */
+            token: string;
+            /** @description The app's version name. */
+            appVersion: string;
+        };
+        /** @description An installation, without its token. */
+        PushSubscriptionResponse: {
+            /** Format: uuid */
+            installationId: string;
+            platform: components["schemas"]["PushPlatform"];
+            appVersion: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When Kerykes last heard from it; subscriptions unseen for 90 days are removed.
+             */
+            lastSeenAt: string;
+        };
+        PushSubscriptionPage: {
+            items: components["schemas"]["PushSubscriptionResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
         NotificationPage: {
             items: components["schemas"]["NotificationResponse"][];
             nextCursor: components["schemas"]["NextCursor"];
@@ -262,9 +364,37 @@ export interface components {
              */
             defaultDelivery: "immediate" | "off";
         };
+        /**
+         * @description Whether a type's notifications are pushed to the person's phones
+         *     (`../docs/push.md`, Push as a channel): `default` (as Aether-os
+         *     decides, `defaultDelivery`), `immediate` or `off`. No digest.
+         * @enum {string}
+         */
+        PushDelivery: "default" | "immediate" | "off";
+        PushPreference: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["PushDelivery"];
+        };
+        PushPreferenceResponse: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["PushDelivery"];
+            /**
+             * @description What `default` means for the type: `immediate` for what needs
+             *     the person soon (reviews, approvals, a council's plan, a failed
+             *     task, work assigned or waiting for their review), else `off`.
+             * @enum {string}
+             */
+            defaultDelivery: "immediate" | "off";
+        };
         SetNotificationPreferencesRequest: {
             /** @description Each type at most once. */
             email: components["schemas"]["EmailPreference"][];
+            /**
+             * @description Each type at most once; a type left out is `default`. Left out
+             *     altogether, the push choices already set are kept (clients that
+             *     set only email change nothing else).
+             */
+            push?: components["schemas"]["PushPreference"][];
             /**
              * @description The hour of the day, in `timeZone`, the digest goes out.
              * @default 8
@@ -278,6 +408,8 @@ export interface components {
         };
         NotificationPreferences: {
             email: components["schemas"]["EmailPreferenceResponse"][];
+            /** @description Every type, in the enum's order. Sent to every phone the person has subscribed. */
+            push: components["schemas"]["PushPreferenceResponse"][];
             digestHour: number;
             timeZone: string;
             /**
@@ -345,6 +477,19 @@ export interface components {
             };
         };
         /**
+         * @description `RATE_LIMITED`: past one of the operation's rate limits
+         *     (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+         */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
          * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
          *     `INVALID_CURSOR`.
          */
@@ -360,6 +505,8 @@ export interface components {
     parameters: {
         OrganizationId: string;
         NotificationId: string;
+        /** @description A UUID the app generates once per installation. */
+        InstallationId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -370,7 +517,13 @@ export interface components {
         Cursor: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -457,6 +610,33 @@ export interface operations {
                     "application/json": components["schemas"]["ReadAllResponse"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -569,6 +749,104 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listPushSubscriptions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID the app generates once per installation. */
+                installationId: components["parameters"]["InstallationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Replaced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deletePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID the app generates once per installation. */
+                installationId: components["parameters"]["InstallationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }
