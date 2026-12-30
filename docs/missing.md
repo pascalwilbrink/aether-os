@@ -63,7 +63,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
 - ~~A tool call's start in the activity log, streaming instead of polling, retention~~ (built 2026-12-30, `tasks.md` Activity).
 - ~~A migration dropping the model tables Pylon took over~~: done (2026-12-04, `DropModelTables`).
-- Councils: asking for another round or stopping the discussion from Iris, members answering in parallel (`councils.md`).
+- ~~Councils: asking for another round or stopping the discussion from Iris, members answering in parallel (`councils.md`).~~ Built (2026-12-30).
 
 **Pylon**
 - Fallback models; `maxCostUsd` on templates and automations; project maximum and default budgets; `pausedTimeoutDays` (`models.md`).

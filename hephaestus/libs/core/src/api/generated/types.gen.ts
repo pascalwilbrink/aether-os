@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
+export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_DISCUSSION_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -2342,10 +2342,21 @@ export type RunAgentInput = {
      */
     state?: unknown;
     /**
-     * In a council session, `memberAgentId` addresses that member directly; anything else is ignored.
+     * In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored.
      */
     forwardedProps?: {
         memberAgentId?: string;
+        /**
+         * What the person asks of the council's discussion in this run
+         * (docs/councils.md, Deliberation rounds): `another_round`, the
+         * facilitator holds one now; `stop`, it starts no round in the
+         * turn, concludes an open one and sums up. Only in a council
+         * session that holds rounds, not with `memberAgentId`, and
+         * another round only while rounds are left; else
+         * `SESSION_DISCUSSION_INVALID`.
+         *
+         */
+        discussion?: 'another_round' | 'stop';
     };
 };
 

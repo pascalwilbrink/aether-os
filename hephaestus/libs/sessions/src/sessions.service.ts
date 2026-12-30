@@ -212,6 +212,11 @@ export class SessionsService {
     return this.messages.roundsPage(sessionId, page);
   }
 
+  /** How many deliberation rounds the session has held. */
+  async roundsHeld(sessionId: string): Promise<number> {
+    return (await this.messages.roundsOf(sessionId)).length;
+  }
+
   async synthesesOf(
     organizationId: string,
     projectId: string,

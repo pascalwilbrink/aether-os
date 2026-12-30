@@ -15,10 +15,13 @@ import {
   type SessionTurn,
 } from './session-agent.js';
 import type { CouncilPlanEntity } from './council-plan.entity.js';
-import { Deliberation } from './deliberation.js';
+import { Deliberation, type DiscussionRequest } from './deliberation.js';
 import type { PlanForFacilitator } from './plans.js';
 import { allowedModes } from './modes.js';
-import { SessionMemberInvalidError } from './session.errors.js';
+import {
+  SessionDiscussionInvalidError,
+  SessionMemberInvalidError,
+} from './session.errors.js';
 import { SessionTokens } from './session-tokens.js';
 import { SESSION_OPTIONS, type SessionOptions } from './session.options.js';
 import { SessionsService } from './sessions.service.js';
@@ -64,6 +67,13 @@ export class SessionRunsService {
       projectId,
       sessionId,
       input.forwardedProps?.memberAgentId,
+    );
+    const discussion = await this.discussionRequest(
+      organizationId,
+      projectId,
+      sessionId,
+      input.forwardedProps?.discussion,
+      addressed,
     );
     const { session, history, rounds, plans, syntheses } =
       await this.sessions.startRun(organizationId, projectId, sessionId, input);
@@ -122,6 +132,7 @@ export class SessionRunsService {
                 councilVersion.discussion.requireFacilitatorConclusion,
             },
             rounds,
+            discussion,
           ),
           modes: {
             current: session.mode ?? 'facilitated',
@@ -268,6 +279,58 @@ export class SessionRunsService {
       });
     }
     return seen;
+  }
+
+  /**
+   * What the person asks of the discussion (`forwardedProps.discussion`,
+   * Iris's "Another round" and "Stop the discussion"): only in a council
+   * session that holds rounds, for its facilitator (not with a member
+   * addressed), and another round only while rounds are left. Checked
+   * before the run takes the session.
+   */
+  private async discussionRequest(
+    organizationId: string,
+    projectId: string,
+    sessionId: string,
+    request: DiscussionRequest | undefined,
+    addressed: string | null,
+  ): Promise<DiscussionRequest | null> {
+    if (!request) {
+      return null;
+    }
+    if (addressed) {
+      throw new SessionDiscussionInvalidError(
+        'Only the facilitator holds rounds: leave the member out of a request about the discussion.',
+      );
+    }
+    const session = await this.sessions.findById(
+      organizationId,
+      projectId,
+      sessionId,
+    );
+    if (!session.councilVersionId) {
+      throw new SessionDiscussionInvalidError(
+        'Only a council session has a discussion.',
+      );
+    }
+    const version = await this.councils.version(
+      organizationId,
+      session.councilVersionId,
+    );
+    const problem = Deliberation.requestProblem(
+      {
+        allowed: version.settings.allowDiscussion,
+        maxRounds: version.discussion.maxRounds,
+        allowAgentResponses: version.discussion.allowAgentResponses,
+        requireConclusion: version.discussion.requireFacilitatorConclusion,
+      },
+      await this.sessions.roundsHeld(sessionId),
+      request,
+    );
+    if (problem) {
+      throw new SessionDiscussionInvalidError(problem);
+    }
+    return request;
   }
 
   /**

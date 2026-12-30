@@ -46,6 +46,7 @@ import {
   isRefusal as isDeliberationRefusal,
   type Deliberation,
   type Round,
+  type RoundMember,
 } from './deliberation.js';
 import type {
   SessionAuthor,
@@ -802,30 +803,68 @@ export class SessionAgent {
             | { member: string; answer: string }
             | { member: string; failed: string }
           )[] = [];
-          for (const participant of participants) {
-            const member = members.find(
+          const memberOf = (participant: RoundMember) =>
+            members.find(
               (candidate) => candidate.agentId === participant.agentId,
             ) as CouncilMemberForRun;
-            const independent = !deliberation.settings.allowAgentResponses;
-            try {
-              const answer = await this.answerAsMember(
-                context,
+          const settle = (member: CouncilMemberForRun, error: unknown) => {
+            const failure = failureOf(error, context.signal);
+            if (FATAL.has(failure.code)) {
+              context.stop(failure);
+              throw failure;
+            }
+            answers.push({ member: member.name, failed: failure.message });
+          };
+          if (!deliberation.settings.allowAgentResponses) {
+            // Independent answers: all at once, each written to the stream
+            // once it's complete, in the round's order, so the stream and
+            // the session's messages read one member at a time.
+            const runs = participants.map((participant) => {
+              const member = memberOf(participant);
+              const events: AguiEvent[] = [];
+              const produced: SessionHistoryMessage[] = [];
+              const answered = this.answerAsMember(
+                { ...context, emit: (event) => events.push(event), produced },
                 member,
-                independent
-                  ? before
-                  : [...context.turn.history, ...context.produced],
+                before,
                 input.question,
                 false,
-                { round, independent },
+                { round, independent: true },
+              ).then(
+                (answer) => ({ answer }),
+                (error: unknown) => ({ error }),
               );
-              answers.push({ member: member.name, answer });
-            } catch (error) {
-              const failure = failureOf(error, context.signal);
-              if (FATAL.has(failure.code)) {
-                context.stop(failure);
-                throw failure;
+              return { member, events, produced, answered };
+            });
+            for (const run of runs) {
+              const result = await run.answered;
+              for (const event of run.events) context.emit(event);
+              context.produced.push(...run.produced);
+              if ('error' in result) {
+                settle(run.member, result.error);
+              } else {
+                answers.push({
+                  member: run.member.name,
+                  answer: result.answer,
+                });
               }
-              answers.push({ member: member.name, failed: failure.message });
+            }
+          } else {
+            for (const participant of participants) {
+              const member = memberOf(participant);
+              try {
+                const answer = await this.answerAsMember(
+                  context,
+                  member,
+                  [...context.turn.history, ...context.produced],
+                  input.question,
+                  false,
+                  { round, independent: false },
+                );
+                answers.push({ member: member.name, answer });
+              } catch (error) {
+                settle(member, error);
+              }
             }
           }
           return {

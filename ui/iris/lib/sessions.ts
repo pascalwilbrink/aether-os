@@ -32,8 +32,8 @@ export const AGENT_HEADER = "x-iris-agent";
 /**
  * The run as Hephaestus takes it (docs/interaction.md): the session as
  * `threadId`, and only what Hephaestus reads: `messages`, `tools`,
- * `context`, `state`, and `memberAgentId` of `forwardedProps`
- * (CopilotKit's own properties stay in Iris).
+ * `context`, `state`, and `memberAgentId` and `discussion` of
+ * `forwardedProps` (CopilotKit's own properties stay in Iris).
  */
 export function sessionRunBody(
   input: {
@@ -46,9 +46,20 @@ export function sessionRunBody(
   },
   sessionId: string,
 ): Record<string, unknown> {
-  const memberAgentId = (
-    input.forwardedProps as { memberAgentId?: unknown } | null | undefined
-  )?.memberAgentId;
+  const forwarded = input.forwardedProps as
+    | { memberAgentId?: unknown; discussion?: unknown }
+    | null
+    | undefined;
+  const memberAgentId = forwarded?.memberAgentId;
+  const discussion = isDiscussionRequest(forwarded?.discussion)
+    ? forwarded.discussion
+    : undefined;
+  const props = {
+    ...(typeof memberAgentId === "string" && memberAgentId
+      ? { memberAgentId }
+      : {}),
+    ...(discussion ? { discussion } : {}),
+  };
   return {
     threadId: sessionId,
     runId:
@@ -61,10 +72,38 @@ export function sessionRunBody(
     ...(input.state !== undefined && input.state !== null
       ? { state: input.state }
       : {}),
-    ...(typeof memberAgentId === "string" && memberAgentId
-      ? { forwardedProps: { memberAgentId } }
-      : {}),
+    ...(Object.keys(props).length > 0 ? { forwardedProps: props } : {}),
   };
+}
+
+/**
+ * What the person can ask of a council's discussion (docs/councils.md,
+ * Deliberation rounds): Hephaestus's `forwardedProps.discussion`, with the
+ * message Iris sends for it.
+ */
+export type DiscussionRequest = "another_round" | "stop";
+
+export const DISCUSSION_REQUESTS: {
+  request: DiscussionRequest;
+  label: string;
+  message: string;
+}[] = [
+  {
+    request: "another_round",
+    label: "Another round",
+    message: "Please hold another round on what's still open.",
+  },
+  {
+    request: "stop",
+    label: "Stop the discussion",
+    message: "Please stop the discussion and sum up where the council stands.",
+  },
+];
+
+export function isDiscussionRequest(
+  value: unknown,
+): value is DiscussionRequest {
+  return value === "another_round" || value === "stop";
 }
 
 /** The custom event Iris's runtime sends when the copilot's session starts (or is gone: null). */
@@ -180,10 +219,7 @@ export function authorsOf(
  * of a run with one): the message and who wrote it, or null for any other
  * custom event.
  */
-export function authorEvent(event: {
-  name?: string;
-  value?: unknown;
-}): {
+export function authorEvent(event: { name?: string; value?: unknown }): {
   messageId: string;
   author: SessionAuthor;
   roundId: string | null;
@@ -317,6 +353,7 @@ export function refusalMessage(
     case "SESSION_ENDED":
       return "This session has ended: start a new one to carry on.";
     case "SESSION_MEMBER_INVALID":
+    case "SESSION_DISCUSSION_INVALID":
       return detail;
     default:
       return detail || "The message couldn't be sent.";

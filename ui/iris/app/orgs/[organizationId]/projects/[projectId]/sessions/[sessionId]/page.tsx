@@ -335,6 +335,16 @@ async function Session({ params }: Props) {
         sessionId={sessionId}
         initial={messages}
         rounds={rounds}
+        discussion={
+          councilVersion?.settings.allowDiscussion
+            ? {
+                roundsLeft: Math.max(
+                  0,
+                  councilVersion.discussion.maxRounds - rounds.length,
+                ),
+              }
+            : null
+        }
         agentName={agentName}
         members={session.members}
         ended={ended}

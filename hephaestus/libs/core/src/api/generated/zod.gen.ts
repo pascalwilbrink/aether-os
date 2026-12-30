@@ -31,6 +31,7 @@ export const zDomainErrorCode = z.enum([
     'SESSION_BUSY',
     'SESSION_ENDED',
     'SESSION_MEMBER_INVALID',
+    'SESSION_DISCUSSION_INVALID',
     'SESSION_MODE_INVALID',
     'PLAN_NOT_PROPOSED',
     'PLAN_ASSIGNMENT_INVALID',
@@ -1536,7 +1537,8 @@ export const zRunAgentInput = z.object({
     })).max(50).optional(),
     state: z.unknown().optional(),
     forwardedProps: z.object({
-        memberAgentId: z.uuid().optional()
+        memberAgentId: z.uuid().optional(),
+        discussion: z.enum(['another_round', 'stop']).optional()
     }).optional()
 });
 

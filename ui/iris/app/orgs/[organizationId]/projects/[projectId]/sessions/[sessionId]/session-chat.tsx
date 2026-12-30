@@ -8,11 +8,15 @@ import {
   CopilotChatUserMessage,
   CopilotKitProvider,
   defineToolCallRenderer,
+  useAgent,
+  useCopilotKit,
   type CopilotChatAssistantMessageProps,
   type CopilotChatUserMessageProps,
 } from "@copilotkit/react-core/v2";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
+
+import type { DiscussionRequest } from "@/lib/sessions";
 
 import { useSessionRunEvents } from "@/app/components/session-run-events";
 import type {
@@ -25,6 +29,7 @@ import {
   authorLabel,
   authorsOf,
   copilotKitPath,
+  DISCUSSION_REQUESTS,
   roundsOfMessages,
   SESSION_HEADER,
 } from "@/lib/sessions";
@@ -51,13 +56,15 @@ const Authors = createContext<{
  * message shows who wrote it: Hephaestus announces them with
  * `message-author` events. In a council session the person can address a
  * member directly (`forwardedProps.memberAgentId`, through the provider's
- * `properties`).
+ * `properties`), and, where the council holds rounds, ask the facilitator
+ * for another round or to stop the discussion (`forwardedProps.discussion`).
  */
 export function SessionChat({
   project,
   sessionId,
   initial,
   rounds = [],
+  discussion = null,
   agentName,
   members,
   ended,
@@ -69,6 +76,8 @@ export function SessionChat({
   initial: AgentSessionMessage[];
   /** A council session's rounds so far. */
   rounds?: DeliberationRound[];
+  /** Where the council holds rounds: how many are left. */
+  discussion?: { roundsLeft: number } | null;
   agentName: string;
   members: SessionMember[];
   ended: boolean;
@@ -102,6 +111,12 @@ export function SessionChat({
           me={me}
           onFailure={setFailure}
         />
+        {discussion && !ended && (
+          <DiscussionControls
+            roundsLeft={discussion.roundsLeft}
+            onFailure={setFailure}
+          />
+        )}
       </CopilotKitProvider>
       {failure && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">
@@ -126,6 +141,69 @@ export function SessionChat({
         </label>
       )}
     </section>
+  );
+}
+
+/**
+ * Asking the facilitator for another round, or to stop the discussion: a
+ * short message from the person, sent with the request
+ * (`forwardedProps.discussion`), which Hephaestus checks and puts in the
+ * facilitator's instructions.
+ */
+function DiscussionControls({
+  roundsLeft,
+  onFailure,
+}: {
+  roundsLeft: number;
+  onFailure: (message: string | null) => void;
+}) {
+  const { agent } = useAgent({ agentId: AGENT_ID });
+  const { copilotkit } = useCopilotKit();
+  const [sending, setSending] = useState<DiscussionRequest | null>(null);
+  const busy = sending !== null || agent.isRunning;
+  const ask = async (request: DiscussionRequest, message: string) => {
+    setSending(request);
+    onFailure(null);
+    try {
+      agent.addMessage({
+        id: crypto.randomUUID(),
+        role: "user",
+        content: message,
+      });
+      await copilotkit.runAgent({
+        agent,
+        forwardedProps: { discussion: request },
+      });
+    } catch {
+      // The run's own error events say what went wrong.
+    } finally {
+      setSending(null);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 p-2 text-sm dark:border-zinc-800">
+      <span className="text-zinc-500">The discussion:</span>
+      {DISCUSSION_REQUESTS.map(({ request, label, message }) => {
+        const unavailable = request === "another_round" && roundsLeft === 0;
+        return (
+          <button
+            key={request}
+            type="button"
+            disabled={busy || unavailable}
+            title={
+              unavailable ? "This session has had all its rounds." : undefined
+            }
+            onClick={() => void ask(request, message)}
+            className="rounded-md border border-zinc-300 px-2 py-1 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            {sending === request ? `${label}…` : label}
+          </button>
+        );
+      })}
+      <span className="text-xs text-zinc-500">
+        {roundsLeft === 1 ? "1 round left" : `${roundsLeft} rounds left`}
+      </span>
+    </div>
   );
 }
 

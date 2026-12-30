@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.51.0
+  version: 0.52.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1902,7 +1902,14 @@ paths:
         (`{ messageId, author }`), as every message of the run does. With
         `forwardedProps.memberAgentId`, the person addresses that member
         directly instead (`allowDirectInteraction`; else, or for an agent
-        that isn't a member, `SESSION_MEMBER_INVALID`).
+        that isn't a member, `SESSION_MEMBER_INVALID`). With
+        `forwardedProps.discussion` the person asks the facilitator for
+        another round (`another_round`) or to stop the discussion (`stop`:
+        no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+        the council holds no rounds or none are left. In a round whose
+        members answer independently (`allowAgentResponses` off), they
+        answer at the same time; each answer is streamed once it's
+        complete, in the round's order.
 
         The agent runs with a session token Hephaestus obtains from Pistis
         for the caller (read-only: the agent sees what the caller can see,
@@ -2057,6 +2064,7 @@ components:
         - SESSION_BUSY
         - SESSION_ENDED
         - SESSION_MEMBER_INVALID
+        - SESSION_DISCUSSION_INVALID
         - SESSION_MODE_INVALID
         - PLAN_NOT_PROPOSED
         - PLAN_ASSIGNMENT_INVALID
@@ -5207,9 +5215,20 @@ components:
           }
         forwardedProps:
           type: object
-          description: "In a council session, `memberAgentId` addresses that member directly; anything else is ignored."
+          description: "In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored."
           properties:
             memberAgentId: { type: string, format: uuid }
+            discussion:
+              type: string
+              enum: [another_round, stop]
+              description: |
+                What the person asks of the council's discussion in this run
+                (docs/councils.md, Deliberation rounds): `another_round`, the
+                facilitator holds one now; `stop`, it starts no round in the
+                turn, concludes an open one and sums up. Only in a council
+                session that holds rounds, not with `memberAgentId`, and
+                another round only while rounds are left; else
+                `SESSION_DISCUSSION_INVALID`.
     AguiMessage:
       type: object
       required: [id, role]
