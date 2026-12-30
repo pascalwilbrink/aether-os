@@ -623,6 +623,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The execution's activity as server-sent events (docs/tasks.md,
+         *     Activity), instead of asking again: each event as `event: activity`
+         *     with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+         *     data, oldest first, from after `after` (or the `Last-Event-ID` a
+         *     reconnecting client sends); once the execution is no longer
+         *     `provisioning` or `running` and everything is sent, `event: end`
+         *     with `{ "executionStatus": … }`, and the stream closes. Comments keep
+         *     it alive. Refusals before the stream are problem details.
+         */
+        get: operations["streamExecutionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used": {
         parameters: {
             query?: never;
@@ -2626,10 +2657,12 @@ export interface components {
          * @description `log`: a step of the runner (the sandbox, the repository, input
          *     files, verification, pushing commits, how it ended);
          *     `model_call`: one call to the model (its tokens, what it said);
-         *     `tool_call`: one tool the agent called (its input and output).
+         *     `tool_call_started`: a tool call starting (its input), before it
+         *     returns; `tool_call`: one tool the agent called, once it's done (its
+         *     input and output).
          * @enum {string}
          */
-        ExecutionEventType: "log" | "model_call" | "tool_call";
+        ExecutionEventType: "log" | "model_call" | "tool_call_started" | "tool_call";
         ExecutionEvent: {
             /** @description Its place within the execution. */
             sequence: number;
@@ -4516,6 +4549,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    streamExecutionEvents: {
+        parameters: {
+            query?: {
+                /** @description Only events after this sequence number (0, the default, for all). */
+                after?: number;
+            };
+            header?: {
+                /** @description The last sequence seen, when reconnecting (wins over `after`). */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             400: components["responses"]["BadRequest"];

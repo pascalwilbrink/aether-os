@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Agent } from '@mastra/core/agent';
+import type {
+  InputProcessorOrWorkflow,
+  OutputProcessorOrWorkflow,
+} from '@mastra/core/processors';
 import type { Mastra } from '@mastra/core/mastra';
 import { createTool } from '@mastra/core/tools';
 import { Workspace } from '@mastra/core/workspace';
@@ -26,6 +30,7 @@ import {
   NoPolicyChecks,
   PolicyChecks,
   policyFailureOf,
+  type ApsPolicyProcessor,
   type PolicyDecisionRecord,
 } from '@hephaestus/policies';
 import {
@@ -46,7 +51,7 @@ import {
   type AgentReviewRequest,
   type ArtifactSink,
 } from './agent-runtime.js';
-import type { KnowledgeUse } from './execution-activity.js';
+import type { ExecutionActivity, KnowledgeUse } from './execution-activity.js';
 import { KnowledgeBase, NoKnowledgeBase } from './knowledge-base.js';
 import {
   reviewPrompt,
@@ -78,6 +83,7 @@ import { RunnerFailure } from './runner.errors.js';
 import type { SandboxFiles } from './sandbox-files.js';
 import type { Sandbox } from './sandbox-provisioner.js';
 import { recordStep, type ReportedStep } from './step-activity.js';
+import { ToolCallStarts } from './tool-call-starts.js';
 import {
   InMemorySkillSource,
   SANDBOX_SKILLS_ROOT,
@@ -414,9 +420,9 @@ export class MastraAgentRuntime extends AgentRuntime {
       const result = await agent.generate(prompt, {
         abortSignal: signal,
         maxSteps: agentVersion.runtime.maxSteps ?? DEFAULT_MAX_STEPS,
-        ...(policy
-          ? { inputProcessors: [policy], outputProcessors: [policy] }
-          : {}),
+        // Tool calls' starts in the activity log, inside the policies'
+        // wrappers (a start only for a call they let run).
+        ...processorsFor(activity, policy),
         // The task, and the work it's for, for the tools.
         requestContext: requestContextFor(task),
         tracingOptions: {
@@ -1549,4 +1555,25 @@ export function policyActivity(record: PolicyDecisionRecord): string {
   return `${what} ${where}${record.reason ? `: ${record.reason}` : ''}${
     record.policyId ? ` (${record.policyId})` : ''
   }`;
+}
+
+/**
+ * A run's processors: tool calls' starts recorded (when there's a log) and
+ * the policies; the policies' as the outer wrapper of each tool.
+ */
+function processorsFor(
+  activity: ExecutionActivity | undefined,
+  policy: ApsPolicyProcessor | null | undefined,
+): {
+  inputProcessors?: InputProcessorOrWorkflow[];
+  outputProcessors?: OutputProcessorOrWorkflow[];
+} {
+  const input: InputProcessorOrWorkflow[] = [
+    ...(activity ? [new ToolCallStarts(activity)] : []),
+    ...(policy ? [policy] : []),
+  ];
+  return {
+    ...(input.length > 0 ? { inputProcessors: input } : {}),
+    ...(policy ? { outputProcessors: [policy] } : {}),
+  };
 }

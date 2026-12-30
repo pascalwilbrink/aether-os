@@ -1,8 +1,5 @@
 import type { ExecutionEvent, ExecutionEventPage } from "@/lib/api";
 
-/** How often a running execution's activity is asked for again. */
-export const ACTIVITY_POLL_MS = 2000;
-
 /** Whether an execution can still do something (its activity can grow). */
 export function isActive(
   status: ExecutionEventPage["executionStatus"],
@@ -27,6 +24,7 @@ export function eventKind(event: ExecutionEvent): string {
   switch (event.type) {
     case "model_call":
       return "Model";
+    case "tool_call_started":
     case "tool_call":
       return "Tool";
     default:
@@ -64,4 +62,18 @@ export function messageParts(
   }
   if (last < message.length) parts.push({ text: message.slice(last) });
   return parts;
+}
+
+/** What a stream's `event: end` carries: how the execution ended. */
+export function endedStatus(
+  data: string,
+): ExecutionEventPage["executionStatus"] | null {
+  try {
+    const parsed = JSON.parse(data) as { executionStatus?: unknown };
+    return typeof parsed.executionStatus === "string"
+      ? (parsed.executionStatus as ExecutionEventPage["executionStatus"])
+      : null;
+  } catch {
+    return null;
+  }
 }

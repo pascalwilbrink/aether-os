@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.50.0
+  version: 0.51.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -909,6 +909,49 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ExecutionEventPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - name: executionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [tasks]
+      operationId: streamExecutionEvents
+      x-permission: "`task:read` in the project"
+      description: |
+        The execution's activity as server-sent events (docs/tasks.md,
+        Activity), instead of asking again: each event as `event: activity`
+        with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+        data, oldest first, from after `after` (or the `Last-Event-ID` a
+        reconnecting client sends); once the execution is no longer
+        `provisioning` or `running` and everything is sent, `event: end`
+        with `{ "executionStatus": … }`, and the stream closes. Comments keep
+        it alive. Refusals before the stream are problem details.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Only events after this sequence number (0, the default, for all).
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The last sequence seen, when reconnecting (wins over `after`).
+          schema: { type: string }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The stream
+          content:
+            text/event-stream:
+              schema: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -4071,8 +4114,10 @@ components:
         `log`: a step of the runner (the sandbox, the repository, input
         files, verification, pushing commits, how it ended);
         `model_call`: one call to the model (its tokens, what it said);
-        `tool_call`: one tool the agent called (its input and output).
-      enum: [log, model_call, tool_call]
+        `tool_call_started`: a tool call starting (its input), before it
+        returns; `tool_call`: one tool the agent called, once it's done (its
+        input and output).
+      enum: [log, model_call, tool_call_started, tool_call]
     ExecutionEvent:
       type: object
       additionalProperties: false

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import {
-  ACTIVITY_POLL_MS,
+  endedStatus,
   eventKind,
   eventTime,
   hasDetails,
@@ -12,7 +12,7 @@ import {
   mergeEvents,
   messageParts,
 } from "@/lib/activity";
-import type { ExecutionEventPage } from "@/lib/api";
+import type { ExecutionEvent, ExecutionEventPage } from "@/lib/api";
 
 const LEVEL_CLASS = {
   info: "text-zinc-800 dark:text-zinc-200",
@@ -23,7 +23,7 @@ const LEVEL_CLASS = {
 /**
  * An execution's activity (docs/tasks.md, Activity): the runner's steps,
  * model calls and tool calls, oldest first. While the execution runs it
- * asks Iris's route for what's new every couple of seconds; when it ends,
+ * follows Iris's stream of it (server-sent events); when it ends,
  * the page is refreshed (its status, artifacts and executions).
  */
 export function ActivityTimeline({
@@ -44,36 +44,29 @@ export function ActivityTimeline({
     if (!following) {
       return;
     }
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
+    // Hephaestus's stream through Iris's route; EventSource reconnects by
+    // itself, resuming after the last ID it saw (Last-Event-ID).
+    const source = new EventSource(`${url}/stream?after=${after.current}`);
+    source.onopen = () => setStale(false);
+    source.onerror = () => setStale(true);
+    source.addEventListener("activity", (message) => {
       try {
-        const response = await fetch(`${url}?after=${after.current}`, {
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          throw new Error(String(response.status));
-        }
-        const page = (await response.json()) as ExecutionEventPage;
-        if (stopped) return;
-        after.current = page.nextAfter;
-        setEvents((seen) => mergeEvents(seen, page.items));
-        setStale(false);
-        if (!isActive(page.executionStatus)) {
-          setStatus(page.executionStatus);
-          router.refresh();
-          return;
-        }
+        const event = JSON.parse(
+          (message as MessageEvent).data as string,
+        ) as ExecutionEvent;
+        after.current = Math.max(after.current, event.sequence);
+        setEvents((seen) => mergeEvents(seen, [event]));
       } catch {
-        if (!stopped) setStale(true);
+        // Not ours to read.
       }
-      if (!stopped) timer = setTimeout(poll, ACTIVITY_POLL_MS);
-    };
-    timer = setTimeout(poll, ACTIVITY_POLL_MS);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
+    });
+    source.addEventListener("end", (message) => {
+      source.close();
+      const ended = endedStatus((message as MessageEvent).data as string);
+      if (ended) setStatus(ended);
+      router.refresh();
+    });
+    return () => source.close();
   }, [following, url, router]);
 
   return (
@@ -82,8 +75,8 @@ export function ActivityTimeline({
         {following ? (
           <>
             <span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-            Live: updates every few seconds
-            {stale ? " (the last update failed; trying again)" : ""}.
+            Live
+            {stale ? " (the connection dropped; reconnecting)" : ""}.
           </>
         ) : (
           `This execution is ${status}.`

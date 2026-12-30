@@ -840,12 +840,15 @@ export const zTaskFeedback = z.object({
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
  * `model_call`: one call to the model (its tokens, what it said);
- * `tool_call`: one tool the agent called (its input and output).
+ * `tool_call_started`: a tool call starting (its input), before it
+ * returns; `tool_call`: one tool the agent called, once it's done (its
+ * input and output).
  *
  */
 export const zExecutionEventType = z.enum([
     'log',
     'model_call',
+    'tool_call_started',
     'tool_call'
 ]);
 
@@ -2110,6 +2113,26 @@ export const zListExecutionEventsQuery = z.object({
  * Oldest first
  */
 export const zListExecutionEventsResponse = zExecutionEventPage;
+
+export const zStreamExecutionEventsHeaders = z.object({
+    'Last-Event-ID': z.string().optional()
+});
+
+export const zStreamExecutionEventsPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid(),
+    executionId: z.uuid()
+});
+
+export const zStreamExecutionEventsQuery = z.object({
+    after: z.int().gte(0).optional().default(0)
+});
+
+/**
+ * The stream
+ */
+export const zStreamExecutionEventsResponse = z.string();
 
 export const zListTaskKnowledgeUsedPath = z.object({
     organizationId: z.uuid(),

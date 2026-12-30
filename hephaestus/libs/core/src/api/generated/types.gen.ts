@@ -1524,10 +1524,12 @@ export type KnowledgeUsePage = PageMeta & {
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
  * `model_call`: one call to the model (its tokens, what it said);
- * `tool_call`: one tool the agent called (its input and output).
+ * `tool_call_started`: a tool call starting (its input), before it
+ * returns; `tool_call`: one tool the agent called, once it's done (its
+ * input and output).
  *
  */
-export type ExecutionEventType = 'log' | 'model_call' | 'tool_call';
+export type ExecutionEventType = 'log' | 'model_call' | 'tool_call_started' | 'tool_call';
 
 export type ExecutionEvent = {
     /**
@@ -4370,6 +4372,68 @@ export type ListExecutionEventsResponses = {
 };
 
 export type ListExecutionEventsResponse = ListExecutionEventsResponses[keyof ListExecutionEventsResponses];
+
+export type StreamExecutionEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * The last sequence seen, when reconnecting (wins over `after`).
+         */
+        'Last-Event-ID'?: string;
+    };
+    path: {
+        organizationId: string;
+        projectId: string;
+        taskId: string;
+        executionId: string;
+    };
+    query?: {
+        /**
+         * Only events after this sequence number (0, the default, for all).
+         */
+        after?: number;
+    };
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream';
+};
+
+export type StreamExecutionEventsErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type StreamExecutionEventsError = StreamExecutionEventsErrors[keyof StreamExecutionEventsErrors];
+
+export type StreamExecutionEventsResponses = {
+    /**
+     * The stream
+     */
+    200: string;
+};
+
+export type StreamExecutionEventsResponse = StreamExecutionEventsResponses[keyof StreamExecutionEventsResponses];
 
 export type ListTaskKnowledgeUsedData = {
     body?: never;

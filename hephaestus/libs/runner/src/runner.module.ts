@@ -34,6 +34,7 @@ import {
 import { ExecutionEntity } from './execution.entity.js';
 import { ExecutionEventEntity } from './execution-event.entity.js';
 import { ExecutionEventsService } from './execution-events.service.js';
+import { ExecutionEventsPruner } from './execution-events-pruner.js';
 import { ExecutionKnowledgeEntity } from './execution-knowledge.entity.js';
 import { ExecutionKnowledgeService } from './execution-knowledge.service.js';
 import { KnowledgeUsedController } from './knowledge-used.controller.js';
@@ -360,6 +361,7 @@ import {
     ExecutionsService,
     ExecutionHistory,
     ExecutionEventsService,
+    ExecutionEventsPruner,
     ExecutionKnowledgeService,
     ExecutionReaper,
     ExecutionPreparer,
