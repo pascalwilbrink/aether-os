@@ -21,6 +21,8 @@ calls:
   - polis
 config:
   EMAIL_DRIVER: smtp
+  PUSH_DRIVER: fcm
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/kerykes
   SMTP_URL: platform/services/kerykes/smtp-url
+  FCM_SERVICE_ACCOUNT: platform/services/kerykes/fcm-service-account

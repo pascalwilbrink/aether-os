@@ -34,6 +34,14 @@ import { NotificationsService } from './notifications.service.js';
 import { PreferencesController } from './preferences.controller.js';
 import { PreferencesMapper } from './preferences.mapper.js';
 import { PreferencesService } from './preferences.service.js';
+import { PushDeliveryEntity } from './push-delivery.entity.js';
+import { PushDispatcher } from './push-dispatcher.js';
+import {
+  FcmPushSender,
+  LogPushSender,
+  NoPushSender,
+  PushSender,
+} from './push-sender.js';
 import { PushSubscriptionSweep } from './push-subscription-sweep.js';
 import { PushSubscriptionEntity } from './push-subscription.entity.js';
 import { PushSubscriptionsController } from './push-subscriptions.controller.js';
@@ -48,6 +56,7 @@ import { PushSubscriptionsService } from './push-subscriptions.service.js';
       InvitationEmailEntity,
       NotificationPreferenceEntity,
       PushSubscriptionEntity,
+      PushDeliveryEntity,
     ]),
     DirectoryModule,
     MembershipsModule,
@@ -70,6 +79,7 @@ import { PushSubscriptionsService } from './push-subscriptions.service.js';
     PreferencesMapper,
     PushSubscriptionsService,
     PushSubscriptionSweep,
+    PushDispatcher,
     {
       provide: NOTIFICATIONS_OPTIONS,
       inject: [ConfigService],
@@ -87,6 +97,12 @@ import { PushSubscriptionsService } from './push-subscriptions.service.js';
         pushSweepIntervalMs: config.get('PUSH_SWEEP_INTERVAL_MS', {
           infer: true,
         }),
+        pushEnabled: config.get('PUSH_DRIVER', { infer: true }) !== 'none',
+        pushPollIntervalMs: config.get('PUSH_POLL_INTERVAL_MS', {
+          infer: true,
+        }),
+        pushMaxAttempts: config.get('PUSH_MAX_ATTEMPTS', { infer: true }),
+        pushBackoffMs: config.get('PUSH_RETRY_BACKOFF_MS', { infer: true }),
       }),
     },
     {
@@ -110,11 +126,54 @@ import { PushSubscriptionsService } from './push-subscriptions.service.js';
         }
       },
     },
+    {
+      provide: PushSender,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): PushSender => {
+        switch (config.get('PUSH_DRIVER', { infer: true })) {
+          case 'fcm':
+            return new FcmPushSender({
+              // Required with fcm (env.ts).
+              serviceAccount: config.get('FCM_SERVICE_ACCOUNT', {
+                infer: true,
+              })!,
+              projectId: config.get('FCM_PROJECT_ID', { infer: true }),
+            });
+          case 'log':
+            if (config.get('NODE_ENV', { infer: true }) === 'production') {
+              new Logger('Push').warn(
+                'PUSH_DRIVER=log: pushes are written to the log, not sent',
+              );
+            }
+            return new LogPushSender();
+          default:
+            return new NoPushSender();
+        }
+      },
+    },
   ],
-  exports: [NotificationsService, EmailDispatcher, PushSubscriptionSweep],
+  exports: [
+    NotificationsService,
+    EmailDispatcher,
+    PushDispatcher,
+    PushSubscriptionSweep,
+  ],
 })
 export class NotificationsModule {
-  constructor(sender: EmailSender, @Optional() health?: HealthRegistry) {
+  constructor(
+    sender: EmailSender,
+    pushSender: PushSender,
+    @Optional() health?: HealthRegistry,
+  ) {
+    // FCM: whether the service account gets a token. Not required: pushes
+    // wait and are retried.
+    if (pushSender instanceof FcmPushSender) {
+      health?.register({
+        name: 'fcm',
+        required: false,
+        check: () => pushSender.verify(),
+      });
+    }
     // The SMTP server, on /health (Krepis's HealthModule) when email is on.
     // Not required: emails wait and are retried, the inbox still works.
     if (sender instanceof SmtpEmailSender) {

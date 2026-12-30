@@ -131,14 +131,35 @@ export const zEmailPreferenceResponse = z.object({
   defaultDelivery: z.enum(['immediate', 'off']),
 });
 
+/**
+ * Whether a type's notifications are pushed to the person's phones
+ * (`../docs/push.md`, Push as a channel): `default` (as Aether-os
+ * decides, `defaultDelivery`), `immediate` or `off`. No digest.
+ *
+ */
+export const zPushDelivery = z.enum(['default', 'immediate', 'off']);
+
+export const zPushPreference = z.object({
+  type: zNotificationType,
+  delivery: zPushDelivery,
+});
+
+export const zPushPreferenceResponse = z.object({
+  type: zNotificationType,
+  delivery: zPushDelivery,
+  defaultDelivery: z.enum(['immediate', 'off']),
+});
+
 export const zSetNotificationPreferencesRequest = z.object({
   email: z.array(zEmailPreference).max(50),
+  push: z.array(zPushPreference).max(50).optional(),
   digestHour: z.int().gte(0).lte(23).optional().default(8),
   timeZone: z.string().min(1).max(64).optional().default('UTC'),
 });
 
 export const zNotificationPreferences = z.object({
   email: z.array(zEmailPreferenceResponse),
+  push: z.array(zPushPreferenceResponse),
   digestHour: z.int().gte(0).lte(23),
   timeZone: z.string(),
   updatedAt: z.iso.datetime().nullable(),

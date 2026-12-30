@@ -16,6 +16,7 @@ import {
   NotificationEntity,
   NotificationPreferenceEntity,
 } from '../../libs/notifications/src/notification.entities.js';
+import { PushDeliveryEntity } from '../../libs/notifications/src/push-delivery.entity.js';
 import { PushSubscriptionEntity } from '../../libs/notifications/src/push-subscription.entity.js';
 
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
@@ -28,6 +29,7 @@ export const entities = [
   InvitationEmailEntity,
   NotificationPreferenceEntity,
   PushSubscriptionEntity,
+  PushDeliveryEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,

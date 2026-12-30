@@ -6,12 +6,13 @@ import type { App } from 'supertest/types.js';
 import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
 import { configureHttpApp, EventConsumer } from '@kerykes/core';
 import { Directory } from '@kerykes/directory';
-import { EmailSender } from '@kerykes/notifications';
+import { EmailSender, PushSender } from '@kerykes/notifications';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeDirectory } from './fake-directory.js';
 import { FakeEmailSender } from './fake-email.js';
+import { FakePushSender } from './fake-push.js';
 import { tokens } from './tokens.js';
 
 /** The whole Kerykes app, configured as in main.ts, on an empty database. */
@@ -19,14 +20,18 @@ export async function createApp(): Promise<{
   app: INestApplication<App>;
   directory: FakeDirectory;
   email: FakeEmailSender;
+  push: FakePushSender;
 }> {
   const directory = new FakeDirectory();
   const email = new FakeEmailSender();
+  const push = new FakePushSender();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Directory)
     .useValue(directory)
     .overrideProvider(EmailSender)
     .useValue(email)
+    .overrideProvider(PushSender)
+    .useValue(push)
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -36,7 +41,7 @@ export async function createApp(): Promise<{
   // channel that is still being set up (an unhandled rejection).
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
-  return { app: app as INestApplication<App>, directory, email };
+  return { app: app as INestApplication<App>, directory, email, push };
 }
 
 export type Client = ReturnType<typeof request.agent>;

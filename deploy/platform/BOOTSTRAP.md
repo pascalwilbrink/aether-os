@@ -46,7 +46,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    docker exec -i aether-openbao bao token create -policy=hephaestus -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/hephaestus/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/kairos" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write kairos -
    docker exec -i aether-openbao bao token create -policy=kairos -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/kairos/openbao-token value=-
-   printf 'path "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/services/kerykes/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write kerykes -
+   printf 'path "secret/data/platform/pistis-clients/kerykes" { capabilities = ["read"] }\npath "secret/data/platform/services/kerykes/fcm-service-account" { capabilities = ["read"] }\npath "secret/data/platform/services/kerykes/smtp-url" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write kerykes -
    docker exec -i aether-openbao bao token create -policy=kerykes -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/kerykes/openbao-token value=-
    printf 'path "secret/data/platform/pistis-clients/kriterion" { capabilities = ["read"] }' | docker exec -i aether-openbao bao policy write kriterion -
    docker exec -i aether-openbao bao token create -policy=kriterion -period=768h -field=token | docker exec -i aether-openbao bao kv put secret/platform/services/kriterion/openbao-token value=-
@@ -108,6 +108,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    | `platform/services/atlas/atlas-session-secret` | atlas | `ATLAS_SESSION_SECRET` |
    | `platform/services/echo/stt-api-key` | echo | `STT_API_KEY` |
    | `platform/services/iris/iris-session-secret` | iris | `IRIS_SESSION_SECRET` |
+   | `platform/services/kerykes/fcm-service-account` | kerykes | `FCM_SERVICE_ACCOUNT` |
    | `platform/services/kerykes/smtp-url` | kerykes | `SMTP_URL` |
    | `platform/services/loculus/s3-secret-access-key` | loculus | `S3_SECRET_ACCESS_KEY` |
    | `platform/services/loculus/s3-secret-access-key` | platform (RustFS) | `its secret key` |

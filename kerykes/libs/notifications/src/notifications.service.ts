@@ -20,7 +20,9 @@ import {
   NOTIFICATIONS_OPTIONS,
   type NotificationsOptions,
 } from './notifications.options.js';
+import { PUSHED_BY_DEFAULT } from './preferences.mapper.js';
 import { PreferencesService } from './preferences.service.js';
+import { PushDeliveryEntity } from './push-delivery.entity.js';
 import { planFor, type Audience, type NotificationPlan } from './rules.js';
 
 /** What a recipient must still hold in the project before an email goes. */
@@ -74,6 +76,8 @@ export class NotificationsService {
     private readonly notifications: Repository<NotificationEntity>,
     @InjectRepository(EmailDeliveryEntity)
     private readonly deliveries: Repository<EmailDeliveryEntity>,
+    @InjectRepository(PushDeliveryEntity)
+    private readonly pushDeliveries: Repository<PushDeliveryEntity>,
     private readonly memberships: MembershipsService,
     private readonly directory: Directory,
     @Inject(NOTIFICATIONS_OPTIONS)
@@ -105,6 +109,17 @@ export class NotificationsService {
       plan.type,
       plan.email,
       now,
+    );
+    // Pushed by default: what needs the person soon (../docs/push.md);
+    // work only to whoever the rule emails (responsible, reviewer).
+    const rulePushes =
+      PUSHED_BY_DEFAULT.has(plan.type) &&
+      (plan.type !== 'work_assigned' || plan.email);
+    const pushes = await this.preferences.pushRecipients(
+      plan.organizationId,
+      recipients,
+      plan.type,
+      rulePushes,
     );
     let created = 0;
     for (const recipient of recipients) {
@@ -145,6 +160,20 @@ export class NotificationsService {
           attempts: 0,
           nextAttemptAt: email.kind === 'digest' ? email.at : now,
           reason: this.options.emailEnabled ? null : 'email is turned off',
+          sentAt: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      if (pushes.has(recipient)) {
+        await this.pushDeliveries.insert({
+          notificationId: id,
+          status: this.options.pushEnabled ? 'pending' : 'skipped',
+          priority: PUSHED_BY_DEFAULT.has(plan.type) ? 'high' : 'normal',
+          attempts: 0,
+          nextAttemptAt: now,
+          remaining: null,
+          reason: this.options.pushEnabled ? null : 'push is turned off',
           sentAt: null,
           createdAt: now,
           updatedAt: now,

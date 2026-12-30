@@ -170,11 +170,43 @@ export type EmailPreferenceResponse = {
   defaultDelivery: 'immediate' | 'off';
 };
 
+/**
+ * Whether a type's notifications are pushed to the person's phones
+ * (`../docs/push.md`, Push as a channel): `default` (as Aether-os
+ * decides, `defaultDelivery`), `immediate` or `off`. No digest.
+ *
+ */
+export type PushDelivery = 'default' | 'immediate' | 'off';
+
+export type PushPreference = {
+  type: NotificationType;
+  delivery: PushDelivery;
+};
+
+export type PushPreferenceResponse = {
+  type: NotificationType;
+  delivery: PushDelivery;
+  /**
+   * What `default` means for the type: `immediate` for what needs
+   * the person soon (reviews, approvals, a council's plan, a failed
+   * task, work assigned or waiting for their review), else `off`.
+   *
+   */
+  defaultDelivery: 'immediate' | 'off';
+};
+
 export type SetNotificationPreferencesRequest = {
   /**
    * Each type at most once.
    */
   email: Array<EmailPreference>;
+  /**
+   * Each type at most once; a type left out is `default`. Left out
+   * altogether, the push choices already set are kept (clients that
+   * set only email change nothing else).
+   *
+   */
+  push?: Array<PushPreference>;
   /**
    * The hour of the day, in `timeZone`, the digest goes out.
    */
@@ -187,6 +219,10 @@ export type SetNotificationPreferencesRequest = {
 
 export type NotificationPreferences = {
   email: Array<EmailPreferenceResponse>;
+  /**
+   * Every type, in the enum's order. Sent to every phone the person has subscribed.
+   */
+  push: Array<PushPreferenceResponse>;
   digestHour: number;
   timeZone: string;
   /**

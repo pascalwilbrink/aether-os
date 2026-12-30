@@ -133,7 +133,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description How the caller is emailed about each type of notification in the
+         * @description How the caller is emailed and pushed about each type of notification in the
          *     organization (`../docs/notifications.md`, Preferences). Never set:
          *     every type `default`, the digest at 8 in UTC.
          */
@@ -364,9 +364,37 @@ export interface components {
              */
             defaultDelivery: "immediate" | "off";
         };
+        /**
+         * @description Whether a type's notifications are pushed to the person's phones
+         *     (`../docs/push.md`, Push as a channel): `default` (as Aether-os
+         *     decides, `defaultDelivery`), `immediate` or `off`. No digest.
+         * @enum {string}
+         */
+        PushDelivery: "default" | "immediate" | "off";
+        PushPreference: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["PushDelivery"];
+        };
+        PushPreferenceResponse: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["PushDelivery"];
+            /**
+             * @description What `default` means for the type: `immediate` for what needs
+             *     the person soon (reviews, approvals, a council's plan, a failed
+             *     task, work assigned or waiting for their review), else `off`.
+             * @enum {string}
+             */
+            defaultDelivery: "immediate" | "off";
+        };
         SetNotificationPreferencesRequest: {
             /** @description Each type at most once. */
             email: components["schemas"]["EmailPreference"][];
+            /**
+             * @description Each type at most once; a type left out is `default`. Left out
+             *     altogether, the push choices already set are kept (clients that
+             *     set only email change nothing else).
+             */
+            push?: components["schemas"]["PushPreference"][];
             /**
              * @description The hour of the day, in `timeZone`, the digest goes out.
              * @default 8
@@ -380,6 +408,8 @@ export interface components {
         };
         NotificationPreferences: {
             email: components["schemas"]["EmailPreferenceResponse"][];
+            /** @description Every type, in the enum's order. Sent to every phone the person has subscribed. */
+            push: components["schemas"]["PushPreferenceResponse"][];
             digestHour: number;
             timeZone: string;
             /**

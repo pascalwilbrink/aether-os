@@ -118,6 +118,30 @@ export class PushSubscriptionsService {
     return mapPage(page, (entity) => this.toResponse(entity));
   }
 
+  /** Of these users, those with a phone subscribed. */
+  async subscribed(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const rows = await this.subscriptions
+      .createQueryBuilder('s')
+      .select('DISTINCT s.user_id', 'userId')
+      .where('s.user_id IN (:...userIds)', { userIds })
+      .getRawMany<{ userId: string }>();
+    return new Set(rows.map((row) => row.userId));
+  }
+
+  /** A user's subscriptions as they are now, for sending (never over HTTP). */
+  ofUser(userId: string): Promise<PushSubscriptionEntity[]> {
+    return this.subscriptions.findBy({ userId });
+  }
+
+  /**
+   * FCM said the token is dead: its subscription goes, unless the app
+   * registered a new token for the installation meanwhile.
+   */
+  async removeDead(installationId: string, token: string): Promise<void> {
+    await this.subscriptions.delete({ installationId, token });
+  }
+
   /** The person's own token: a user's, not on anyone's behalf. */
   private caller(): string {
     const principal = this.access.principal();

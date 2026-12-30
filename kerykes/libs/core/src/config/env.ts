@@ -59,10 +59,33 @@ export const zEnv = z
     PUSH_SUBSCRIPTION_MAX_IDLE_DAYS: z.coerce.number().int().min(1).default(90),
     /** How often the push subscriptions' sweep runs; 0 turns it off. */
     PUSH_SWEEP_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
+    /**
+     * How pushes are sent (../docs/push.md, Sending): `log` writes them to
+     * the log, `fcm` sends them through Firebase Cloud Messaging, `none`
+     * records them skipped.
+     */
+    PUSH_DRIVER: z.enum(['log', 'fcm', 'none']).default('log'),
+    /** The Firebase project; by default the service account's `project_id`. */
+    FCM_PROJECT_ID: z.string().min(1).optional(),
+    /**
+     * The Google service account's JSON key, allowed to send with FCM
+     * (`firebase.messaging`). A secret: loaded from OpenBao.
+     */
+    FCM_SERVICE_ACCOUNT: z.string().min(2).optional(),
+    /** How often waiting pushes are sent; 0 turns sending off. */
+    PUSH_POLL_INTERVAL_MS: z.coerce.number().int().min(0).default(2000),
+    /** Tries per push before it's given up as failed. */
+    PUSH_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+    /** The wait after a failed try, doubled each time (FCM's Retry-After when it sends one). */
+    PUSH_RETRY_BACKOFF_MS: z.coerce.number().int().min(0).default(10_000),
   })
   .refine((env) => env.EMAIL_DRIVER !== 'smtp' || env.SMTP_URL, {
     message: 'SMTP_URL is required with EMAIL_DRIVER=smtp',
     path: ['SMTP_URL'],
+  })
+  .refine((env) => env.PUSH_DRIVER !== 'fcm' || env.FCM_SERVICE_ACCOUNT, {
+    message: 'FCM_SERVICE_ACCOUNT is required with PUSH_DRIVER=fcm',
+    path: ['FCM_SERVICE_ACCOUNT'],
   });
 
 export type Env = z.infer<typeof zEnv>;

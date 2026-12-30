@@ -13,6 +13,7 @@ import {
   NotificationPreferenceEntity,
   type NotificationType,
 } from './notification.entities.js';
+import { PushSubscriptionsService } from './push-subscriptions.service.js';
 import {
   DEFAULT_DIGEST_HOUR,
   DEFAULT_TIME_ZONE,
@@ -34,6 +35,7 @@ export class PreferencesService {
     private readonly preferences: Repository<NotificationPreferenceEntity>,
     private readonly mapper: PreferencesMapper,
     private readonly access: AccessControl,
+    private readonly subscriptions: PushSubscriptionsService,
   ) {}
 
   async get(organizationId: string): Promise<ApiTypes.NotificationPreferences> {
@@ -49,18 +51,27 @@ export class PreferencesService {
     request: ApiTypes.SetNotificationPreferencesRequest,
   ): Promise<ApiTypes.NotificationPreferences> {
     const userId = this.caller();
-    const types = request.email.map((choice) => choice.type);
-    if (new Set(types).size !== types.length) {
-      throw new BadRequestException('Each type may be given only once');
+    for (const choices of [request.email, request.push ?? []]) {
+      const types = choices.map((choice) => choice.type);
+      if (new Set(types).size !== types.length) {
+        throw new BadRequestException('Each type may be given only once');
+      }
     }
     const timeZone = request.timeZone ?? DEFAULT_TIME_ZONE;
     if (!isTimeZone(timeZone)) {
       throw new BadRequestException(`Unknown time zone ${timeZone}`);
     }
+    // Push choices left out keep what was set: clients that set only email
+    // change nothing else.
+    const push =
+      this.mapper.pushChoicesOf(request) ??
+      (await this.preferences.findOneBy({ organizationId, userId }))?.push ??
+      {};
     const entity = this.preferences.create({
       organizationId,
       userId,
       email: this.mapper.choicesOf(request),
+      push,
       digestHour: request.digestHour ?? DEFAULT_DIGEST_HOUR,
       timeZone,
       updatedAt: new Date(),
@@ -107,6 +118,36 @@ export class PreferencesService {
       );
     }
     return plans;
+  }
+
+  /**
+   * The recipients to push a notification of this type to: those with a
+   * phone subscribed (nothing is recorded for the rest), by their choice,
+   * else Aether-os's (`rulePushes`: the type's default, narrowed by the
+   * rule, as work is only pushed to whoever is responsible or reviews).
+   */
+  async pushRecipients(
+    organizationId: string,
+    recipients: string[],
+    type: NotificationType,
+    rulePushes: boolean,
+  ): Promise<Set<string>> {
+    const subscribed = await this.subscriptions.subscribed(recipients);
+    recipients = recipients.filter((recipient) => subscribed.has(recipient));
+    const found = recipients.length
+      ? await this.preferences.findBy({
+          organizationId,
+          userId: In(recipients),
+        })
+      : [];
+    const byUser = new Map(found.map((row) => [row.userId, row]));
+    return new Set(
+      recipients.filter(
+        (recipient) =>
+          (byUser.get(recipient)?.push?.[type] ??
+            (rulePushes ? 'immediate' : 'off')) === 'immediate',
+      ),
+    );
   }
 
   private caller(): string {
