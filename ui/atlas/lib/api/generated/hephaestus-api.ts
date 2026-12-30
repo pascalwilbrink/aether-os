@@ -623,6 +623,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The execution's activity as server-sent events (docs/tasks.md,
+         *     Activity), instead of asking again: each event as `event: activity`
+         *     with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+         *     data, oldest first, from after `after` (or the `Last-Event-ID` a
+         *     reconnecting client sends); once the execution is no longer
+         *     `provisioning` or `running` and everything is sent, `event: end`
+         *     with `{ "executionStatus": … }`, and the stream closes. Comments keep
+         *     it alive. Refusals before the stream are problem details.
+         */
+        get: operations["streamExecutionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used": {
         parameters: {
             query?: never;
@@ -1272,7 +1303,14 @@ export interface paths {
          *     (`{ messageId, author }`), as every message of the run does. With
          *     `forwardedProps.memberAgentId`, the person addresses that member
          *     directly instead (`allowDirectInteraction`; else, or for an agent
-         *     that isn't a member, `SESSION_MEMBER_INVALID`).
+         *     that isn't a member, `SESSION_MEMBER_INVALID`). With
+         *     `forwardedProps.discussion` the person asks the facilitator for
+         *     another round (`another_round`) or to stop the discussion (`stop`:
+         *     no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+         *     the council holds no rounds or none are left. In a round whose
+         *     members answer independently (`allowAgentResponses` off), they
+         *     answer at the same time; each answer is streamed once it's
+         *     complete, in the round's order.
          *
          *     The agent runs with a session token Hephaestus obtains from Pistis
          *     for the caller (read-only: the agent sees what the caller can see,
@@ -1331,7 +1369,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -2449,7 +2487,8 @@ export interface components {
             /** @description The approach */
             summary: string;
             entries: components["schemas"]["TaskPlanEntry"][];
-            /** @description The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. */
+            milestones?: components["schemas"]["TaskPlanMilestone"][];
+            /** @description The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. Only an entry that is part of no other. */
             outcomeEntryKey: string | null;
         } & {
             /**
@@ -2475,6 +2514,47 @@ export interface components {
              */
             agentId?: string | null;
             /** @description Keys of entries that must succeed first. */
+            dependsOn?: string[];
+            /**
+             * @description Another entry this one is part of. An entry with parts is a group:
+             *     its task doesn't run (no agent, deliverables or criteria of its
+             *     own), waits for its parts and succeeds when they all have. Its
+             *     parts start once the group's own dependencies have succeeded.
+             *     Groups nest at most two levels below the plan.
+             */
+            parentKey?: string | null;
+            /** @description The plan's milestone the entry belongs to; its entries wait for the milestones it depends on. */
+            milestoneKey?: string | null;
+            /** @description Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox. */
+            inputFiles?: components["schemas"]["TaskInputFile"][];
+            /**
+             * @description A task template of the project or organization the subtask is
+             *     made from: its brief, agent and criteria, with the entry's
+             *     requirements, constraints, deliverables and criteria added. The
+             *     entry's title and description name it in the plan.
+             */
+            template?: components["schemas"]["TaskPlanEntryTemplate"] | null;
+        };
+        TaskPlanEntryTemplate: {
+            /** Format: uuid */
+            templateId: string;
+            /** @description The latest if left out. */
+            version?: number;
+            /** @description Values for the template's inputs, by name. */
+            inputs?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description A point the plan reaches when every entry in it has succeeded
+         *     (docs/tasks.md, Task plans). It makes no task; the entries of a
+         *     milestone wait for those of the milestones it depends on.
+         */
+        TaskPlanMilestone: {
+            key: string;
+            title: string;
+            description?: string;
+            /** @description Keys of milestones that must be reached first. */
             dependsOn?: string[];
         };
         CriterionResult: {
@@ -2584,10 +2664,12 @@ export interface components {
          * @description `log`: a step of the runner (the sandbox, the repository, input
          *     files, verification, pushing commits, how it ended);
          *     `model_call`: one call to the model (its tokens, what it said);
-         *     `tool_call`: one tool the agent called (its input and output).
+         *     `tool_call_started`: a tool call starting (its input), before it
+         *     returns; `tool_call`: one tool the agent called, once it's done (its
+         *     input and output).
          * @enum {string}
          */
-        ExecutionEventType: "log" | "model_call" | "tool_call";
+        ExecutionEventType: "log" | "model_call" | "tool_call_started" | "tool_call";
         ExecutionEvent: {
             /** @description Its place within the execution. */
             sequence: number;
@@ -3243,10 +3325,21 @@ export interface components {
             }[];
             /** @description The frontend's shared state (AG-UI): given to the agent as context for this run. */
             state?: unknown;
-            /** @description In a council session, `memberAgentId` addresses that member directly; anything else is ignored. */
+            /** @description In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored. */
             forwardedProps?: {
                 /** Format: uuid */
                 memberAgentId?: string;
+                /**
+                 * @description What the person asks of the council's discussion in this run
+                 *     (docs/councils.md, Deliberation rounds): `another_round`, the
+                 *     facilitator holds one now; `stop`, it starts no round in the
+                 *     turn, concludes an open one and sums up. Only in a council
+                 *     session that holds rounds, not with `memberAgentId`, and
+                 *     another round only while rounds are left; else
+                 *     `SESSION_DISCUSSION_INVALID`.
+                 * @enum {string}
+                 */
+                discussion?: "another_round" | "stop";
             };
         };
         AguiMessage: {
@@ -4474,6 +4567,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    streamExecutionEvents: {
+        parameters: {
+            query?: {
+                /** @description Only events after this sequence number (0, the default, for all). */
+                after?: number;
+            };
+            header?: {
+                /** @description The last sequence seen, when reconnecting (wins over `after`). */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             400: components["responses"]["BadRequest"];

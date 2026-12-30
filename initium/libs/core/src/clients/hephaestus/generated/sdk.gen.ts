@@ -206,6 +206,10 @@ import type {
   SetToolServerCredentialData,
   SetToolServerCredentialErrors,
   SetToolServerCredentialResponses,
+  StreamExecutionEventsData,
+  StreamExecutionEventsErrors,
+  StreamExecutionEventsResponse,
+  StreamExecutionEventsResponses,
   SuspendWorkspaceData,
   SuspendWorkspaceErrors,
   SuspendWorkspaceResponses,
@@ -869,6 +873,34 @@ export const listExecutionEvents = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events',
+    ...options,
+  });
+
+/**
+ * The execution's activity as server-sent events (docs/tasks.md,
+ * Activity), instead of asking again: each event as `event: activity`
+ * with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+ * data, oldest first, from after `after` (or the `Last-Event-ID` a
+ * reconnecting client sends); once the execution is no longer
+ * `provisioning` or `running` and everything is sent, `event: end`
+ * with `{ "executionStatus": … }`, and the stream closes. Comments keep
+ * it alive. Refusals before the stream are problem details.
+ *
+ */
+export const streamExecutionEvents = <ThrowOnError extends boolean = false>(
+  options: Options<
+    StreamExecutionEventsData,
+    ThrowOnError,
+    StreamExecutionEventsResponse
+  >,
+): Promise<ServerSentEventsResult<StreamExecutionEventsResponses>> =>
+  (options.client ?? client).sse.get<
+    StreamExecutionEventsResponses,
+    StreamExecutionEventsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream',
     ...options,
   });
 
@@ -1694,7 +1726,14 @@ export const endSession = <ThrowOnError extends boolean = false>(
  * (`{ messageId, author }`), as every message of the run does. With
  * `forwardedProps.memberAgentId`, the person addresses that member
  * directly instead (`allowDirectInteraction`; else, or for an agent
- * that isn't a member, `SESSION_MEMBER_INVALID`).
+ * that isn't a member, `SESSION_MEMBER_INVALID`). With
+ * `forwardedProps.discussion` the person asks the facilitator for
+ * another round (`another_round`) or to stop the discussion (`stop`:
+ * no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+ * the council holds no rounds or none are left. In a round whose
+ * members answer independently (`allowAgentResponses` off), they
+ * answer at the same time; each answer is streamed once it's
+ * complete, in the round's order.
  *
  * The agent runs with a session token Hephaestus obtains from Pistis
  * for the caller (read-only: the agent sees what the caller can see,
