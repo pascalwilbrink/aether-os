@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.53.0
+  version: 0.54.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1967,7 +1967,45 @@ paths:
         account (read-only, like a person's; its model calls rest on
         `agent:invoke`), metered and budgeted in the project like any
         session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
-        a new `threadId` starts afresh. Councils aren't called this way yet.
+        a new `threadId` starts afresh. A council is called the same way at
+        `…/councils/{councilId}/agui`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunAgentInput" }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The run's AG-UI events, as server-sent events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/organizations/{organizationId}/projects/{projectId}/councils/{councilId}/agui:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/CouncilId"
+    post:
+      tags: [sessions]
+      operationId: invokeCouncil
+      x-permission: "`agent:invoke` in the project; not with a token limited to agents (`agent_ids`); only the caller's own sessions"
+      description: |
+        Calling a council from an organization's own systems over AG-UI
+        (`../docs/agent-calls.md`), as `…/agents/{agentId}/agui` calls an
+        agent: `threadId` is the session, opened on first use with the
+        council's published version, its facilitator's and its members'
+        pinned (`../docs/councils.md`), and continued only by the caller
+        who opened it with the same council (anything else is a 404). The
+        facilitator answers; members speak through it, each with its own
+        session token. A token whose API key names agents (`agent_ids`)
+        calls no council (404): its members are other agents.
       requestBody:
         required: true
         content:
@@ -2011,6 +2049,11 @@ components:
       schema: { type: string, format: uuid }
     ProjectId:
       name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CouncilId:
+      name: councilId
       in: path
       required: true
       schema: { type: string, format: uuid }

@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 5. the agent's model: the first active chat model of Pylon's catalogue, or `E2E_MODEL_PROVIDER` / `E2E_MODEL`; with `E2E_PROVIDER_KEY`, the organization's key for that provider (Pylon);
 6. an agent and its first version, published (Agora, which checks the model with Pylon and its policy with OPA);
 7. a service account, an organization `member` and a project `editor` (Pistis, Polis);
-8. a task for the agent (Hephaestus, tried again until its copy of the agent is in), followed until it succeeds, fails, waits for a review or pauses; then its executions and artifacts are printed;
+8. a task for the agent (Hephaestus, tried again until its copy of the agent is in), followed until it succeeds, fails, waits for a review or pauses; then its executions and artifacts are printed; then the agent called from outside (`../docs/agent-calls.md`): an API key of the service account limited to the project and the agent, exchanged at Pistis, one AG-UI run on the per-agent endpoint (it must finish with `E2E_PROVIDER_KEY`; without one the model call is refused and `RUN_ERROR` is accepted);
 9. an automation starting the agent on work it's made responsible for (Kairos, `ergon.work-assigned`, its tasks running as the service account);
 10. a work item in the project (Ergon, `todo`, no review of its own);
 11. the agent made responsible for it (Ergon, tried again until its copy of the agent is in);

@@ -72,6 +72,8 @@ export function modelCallContext(
     agentId: principal.agentId,
     agentVersionId: principal.agentVersionId,
     sessionId: session ? principal.sessionId : null,
+    // A key's budget counts its tokens' calls (docs/agent-calls.md).
+    apiKeyId: principal.apiKeyId ?? null,
     executionId: executionOf(headers),
     caller: principal.sub,
     purpose: purposeOf(headers, 'agent'),
@@ -102,6 +104,7 @@ export function projectCallContext(
     agentId: principal.agentId,
     agentVersionId: principal.agentVersionId,
     sessionId: principal.sessionId,
+    apiKeyId: principal.apiKeyId ?? null,
     executionId: executionOf(headers),
     caller: principal.sub,
     purpose: purposeOf(headers, 'knowledge'),

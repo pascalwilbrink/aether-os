@@ -6,7 +6,7 @@
  */
 export interface BudgetChanged {
   budgetId: string;
-  scope: 'organization' | 'project' | 'agent' | 'task_tree';
+  scope: 'organization' | 'project' | 'agent' | 'task_tree' | 'api_key';
   scopeId: string;
   /**
    * US dollars, 6 decimals; null for no limit.
@@ -19,7 +19,7 @@ export interface BudgetChanged {
  */
 export interface BudgetExhausted {
   budgetId: string;
-  scope: 'organization' | 'project' | 'agent' | 'task_tree';
+  scope: 'organization' | 'project' | 'agent' | 'task_tree' | 'api_key';
   scopeId: string;
   /**
    * US dollars
@@ -40,7 +40,7 @@ export interface BudgetExhausted {
  */
 export interface BudgetThresholdReached {
   budgetId: string;
-  scope: 'organization' | 'project' | 'agent' | 'task_tree';
+  scope: 'organization' | 'project' | 'agent' | 'task_tree' | 'api_key';
   scopeId: string;
   /**
    * US dollars

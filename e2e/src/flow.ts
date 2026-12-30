@@ -5,6 +5,8 @@
  *   project in it (Polis) → an agent with a published version (Agora, its
  *   model from Pylon's catalogue) → a service account with a role in the
  *   project (Pistis, Polis) → a task (Hephaestus) the agent completes →
+ *   the agent called over AG-UI with the account's API key (Pistis,
+ *   Hephaestus) →
  *   an automation starting the agent on work assigned to it (Kairos) → a
  *   work item (Ergon) the agent is made responsible for → the task Kairos
  *   starts for it, finished (Hephaestus) → the work waiting for review,
@@ -423,6 +425,17 @@ export async function runFlow(config: FlowConfig): Promise<void> {
   );
   console.log(
     `  agent ${agentId}, service account ${serviceAccountId}, task ${created.id}`,
+  );
+
+  await step(
+    'Call the agent from outside with an API key limited to it (Pistis, Hephaestus)',
+    () =>
+      calledWithApiKey(config, token, {
+        organizationId,
+        projectId,
+        agentId,
+        serviceAccountId,
+      }),
   );
 
   // The core promise: work assigned to an agent gets done by it.
@@ -886,6 +899,104 @@ export async function runFlow(config: FlowConfig): Promise<void> {
   console.log(
     '\nThe agent completed the task, the work assigned to it, a reviewed task and a workflow run; a project was made from a starter kit.',
   );
+}
+
+/**
+ * An organization's own system calling an agent (../docs/agent-calls.md):
+ * an API key limited to the project and the agent, exchanged at Pistis for
+ * the service account's token, then one AG-UI run whose `threadId` opens
+ * the session. Without a provider key the model call is refused, so the run
+ * may end in `RUN_ERROR`; with one it must finish.
+ */
+async function calledWithApiKey(
+  config: FlowConfig,
+  token: string,
+  ids: {
+    organizationId: string;
+    projectId: string;
+    agentId: string;
+    serviceAccountId: string;
+  },
+): Promise<void> {
+  const key = await call<{ key: string }>(
+    'POST',
+    `${config.pistis}/v1/organizations/${ids.organizationId}/service-accounts/${ids.serviceAccountId}/api-keys`,
+    {
+      token,
+      body: {
+        name: 'Support desk',
+        projectId: ids.projectId,
+        agentIds: [ids.agentId],
+      },
+    },
+  );
+  const exchanged = await fetch(`${config.pistis}/oidc/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      client_id: 'api-key',
+      subject_token: key.key,
+      subject_token_type: 'urn:aether-os:token-type:api-key',
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!exchanged.ok) {
+    throw new Error(
+      `Pistis refused the API key: ${exchanged.status} ${await exchanged.text()}`,
+    );
+  }
+  const { access_token: keyToken } = (await exchanged.json()) as {
+    access_token: string;
+  };
+
+  const threadId = randomUUID();
+  const res = await fetch(
+    `${config.hephaestus}/v1/organizations/${ids.organizationId}/projects/${ids.projectId}/agents/${ids.agentId}/agui`,
+    {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${keyToken}`,
+        'content-type': 'application/json',
+        accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        threadId,
+        runId: randomUUID(),
+        messages: [{ id: randomUUID(), role: 'user', content: 'Say hello.' }],
+      }),
+      signal: AbortSignal.timeout(180_000),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(
+      `Hephaestus refused the call: ${res.status} ${await res.text()}`,
+    );
+  }
+  const events = (await res.text())
+    .split('\n\n')
+    .filter((frame) => frame.startsWith('data: '))
+    .map(
+      (frame) =>
+        JSON.parse(frame.slice('data: '.length)) as {
+          type: string;
+          threadId?: string;
+          code?: string;
+          message?: string;
+        },
+    );
+  if (events[0]?.type !== 'RUN_STARTED' || events[0].threadId !== threadId) {
+    throw new Error(`The run didn't start on its thread: ${events[0]?.type}`);
+  }
+  const last = events.at(-1);
+  const ended =
+    last?.type === 'RUN_FINISHED' ||
+    (last?.type === 'RUN_ERROR' && !config.providerKey);
+  if (!ended) {
+    throw new Error(
+      `The run ended with ${last?.type}${last?.code ? ` ${last.code}: ${last.message}` : ''}`,
+    );
+  }
 }
 
 /** Why a workflow run isn't running any more, in a line. */

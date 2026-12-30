@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { KeyIcon } from "@aether-os/design";
@@ -10,6 +11,8 @@ import {
   listOrganizationUsers,
 } from "@/lib/api/pistis";
 import { listMemberships, listProjects } from "@/lib/api/polis";
+import { getApiKeyBudget, type Budget } from "@/lib/api/pylon";
+import { budgetSummary, limitField } from "@/lib/budgets";
 import { requireAdmin } from "@/lib/auth/current";
 import { relativeDays } from "@/lib/invitations";
 import { tintOf } from "@/lib/lists";
@@ -26,7 +29,12 @@ import {
   Panel,
   shortDate,
 } from "../../../../../components/detail";
-import { createApiKeyAction, revokeApiKeyAction } from "./actions";
+import { BudgetForm } from "../../../models/forms";
+import {
+  createApiKeyAction,
+  revokeApiKeyAction,
+  setApiKeyBudgetAction,
+} from "./actions";
 import { NewApiKeyForm } from "./new-api-key-form";
 
 type Props =
@@ -62,6 +70,22 @@ async function Content({ params }: Pick<Props, "params">) {
     listProjects(token, organizationId),
     listAgents(token, organizationId),
   ]);
+  // Each key's budget this month (Pylon); null when Pylon doesn't answer.
+  const budgets = new Map<string, Budget | null>(
+    await Promise.all(
+      keys.map(async (key) => {
+        try {
+          return [
+            key.id,
+            await getApiKeyBudget(token, organizationId, key.id),
+          ] as const;
+        } catch (error) {
+          unstable_rethrow(error);
+          return [key.id, null] as const;
+        }
+      }),
+    ),
+  );
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const agentName = new Map(agents.map((a) => [a.id, a.name]));
   const now = new Date();
@@ -95,7 +119,7 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <Panel
         title={`API keys (${keys.length})`}
-        description="Each key lets a script or integration act as this service account: exchanged for an access token, it has the account's roles. Revoke a key as soon as it's no longer needed or may have leaked."
+        description="Each key lets a script or integration act as this service account: exchanged for an access token, it has the account's roles. Each has its own monthly budget for the agents called with it (Pylon). Revoke a key as soon as it's no longer needed or may have leaked."
       >
         {keys.length === 0 ? (
           <Empty>No API keys yet.</Empty>
@@ -137,6 +161,15 @@ async function Content({ params }: Pick<Props, "params">) {
                         (id) => agentName.get(id),
                       )}
                     </p>
+                    <KeyBudget
+                      budget={budgets.get(key.id) ?? null}
+                      action={setApiKeyBudgetAction.bind(
+                        null,
+                        organizationId,
+                        serviceAccountId,
+                        key.id,
+                      )}
+                    />
                   </div>
                   <ActionButton
                     action={revokeApiKeyAction.bind(
@@ -187,6 +220,42 @@ async function Content({ params }: Pick<Props, "params">) {
           </div>
         ) : null}
       </Panel>
+    </div>
+  );
+}
+
+/** What the agents called with a key spent this month, and its limit. */
+function KeyBudget({
+  budget,
+  action,
+}: {
+  budget: Budget | null;
+  action: Parameters<typeof BudgetForm>[0]["action"];
+}) {
+  if (budget === null) {
+    return (
+      <p className="mt-2 text-zinc-500">
+        Pylon can&apos;t be reached right now, so this key&apos;s budget
+        isn&apos;t shown.
+      </p>
+    );
+  }
+  const summary = budgetSummary(budget);
+  return (
+    <div className="mt-2 space-y-2">
+      <p className="text-zinc-700 dark:text-zinc-300">
+        {summary.spent} spent this month
+        {summary.percent === null
+          ? " · no limit"
+          : ` of ${summary.limit} (${summary.percent}%)`}
+        {summary.tone === "exceeded" ? (
+          <span className="text-red-700 dark:text-red-400">
+            {" "}
+            · used up: its calls are refused
+          </span>
+        ) : null}
+      </p>
+      <BudgetForm action={action} limit={limitField(budget)} />
     </div>
   );
 }

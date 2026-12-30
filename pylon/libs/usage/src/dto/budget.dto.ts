@@ -5,6 +5,7 @@ import {
   zBudgetResponse,
   zCheckBudgetsPath,
   zGetAgentBudgetPath,
+  zGetApiKeyBudgetPath,
   zGetOrganizationBudgetPath,
   zGetProjectBudgetPath,
   zGetTaskTreeBudgetPath,
@@ -26,6 +27,8 @@ export class ProjectBudgetParams extends createZodDto(zGetProjectBudgetPath) {}
 
 /** `:organizationId` and `:agentId`. */
 export class AgentBudgetParams extends createZodDto(zGetAgentBudgetPath) {}
+
+export class ApiKeyBudgetParams extends createZodDto(zGetApiKeyBudgetPath) {}
 
 /** `:organizationId`, `:projectId` and `:taskTreeId`. */
 export class TaskTreeBudgetParams extends createZodDto(

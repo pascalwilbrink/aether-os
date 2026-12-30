@@ -85,7 +85,8 @@ export class HttpPylon extends Pylon {
         },
       }),
     );
-    return data.exhausted ?? null;
+    // A task's check names no API key, so Pylon never answers its scope.
+    return data.exhausted ? taskScoped(data.exhausted) : null;
   }
 
   taskTreeBudget(
@@ -98,7 +99,7 @@ export class HttpPylon extends Pylon {
         client,
         path: { organizationId, projectId, taskTreeId },
       }),
-    );
+    ).then(taskScoped);
   }
 
   setTaskTreeBudget(
@@ -120,7 +121,7 @@ export class HttpPylon extends Pylon {
             : { headers: { 'If-Match': ifMatch } }),
         }),
       callerToken,
-    );
+    ).then(taskScoped);
   }
 
   async usageOf(
@@ -201,4 +202,17 @@ export class HttpPylon extends Pylon {
     }
     throw new PylonUnavailableError(`HTTP ${status || '?'}`);
   }
+}
+
+/**
+ * Pylon's budgets as tasks know them: an API key's (`api_key`, an agent
+ * called with a key, ../docs/agent-calls.md) never limits a task.
+ */
+function taskScoped<T extends { scope: string }>(
+  budget: T,
+): Omit<T, 'scope'> & { scope: BudgetScope } {
+  if (budget.scope === 'api_key') {
+    throw new Error("Pylon answered an API key's budget for a task");
+  }
+  return budget as Omit<T, 'scope'> & { scope: BudgetScope };
 }

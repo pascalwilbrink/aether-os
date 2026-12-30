@@ -11,6 +11,8 @@ export interface CallContext {
   agentVersionId: string | null;
   /** The session, for a session token's call (Hephaestus's sessions, docs/interaction.md). */
   sessionId: string | null;
+  /** The API key the token came from (`api_key_id`, docs/agent-calls.md). */
+  apiKeyId: string | null;
   /** `X-Aether-Execution-Id`: a label, nothing more. */
   executionId: string | null;
   /** The token's `sub`. */
@@ -22,4 +24,5 @@ export interface CallContext {
 export type BudgetContext = Pick<
   CallContext,
   'organizationId' | 'projectId' | 'agentId' | 'taskTreeId'
->;
+> &
+  Partial<Pick<CallContext, 'apiKeyId'>>;

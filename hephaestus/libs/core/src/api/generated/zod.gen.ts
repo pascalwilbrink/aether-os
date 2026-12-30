@@ -1655,6 +1655,8 @@ export const zWorkspaceId = z.uuid();
 
 export const zProjectId = z.uuid();
 
+export const zCouncilId = z.uuid();
+
 export const zTaskId = z.uuid();
 
 export const zTemplateId = z.uuid();
@@ -2616,3 +2618,16 @@ export const zInvokeAgentPath = z.object({
  * The run's AG-UI events, as server-sent events.
  */
 export const zInvokeAgentResponse = z.string();
+
+export const zInvokeCouncilBody = zRunAgentInput;
+
+export const zInvokeCouncilPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    councilId: z.uuid()
+});
+
+/**
+ * The run's AG-UI events, as server-sent events.
+ */
+export const zInvokeCouncilResponse = z.string();

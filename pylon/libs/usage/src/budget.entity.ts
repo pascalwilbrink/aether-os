@@ -6,14 +6,14 @@ export type BudgetScope = ApiTypes.BudgetScope;
 
 /**
  * A limit on what model calls may cost (docs/models.md, Budgets): an
- * organization's, a project's or an agent's per calendar month (UTC), or a
- * task tree's over its life (`scopeId` is its top-level task). What was
+ * organization's, a project's, an agent's or an API key's per calendar month
+ * (UTC), or a task tree's over its life (`scopeId` is its top-level task). What was
  * spent isn't stored: it's summed from `model_calls`.
  */
 @Entity({ name: 'budgets' })
 @Check(
   'ck_budgets_scope',
-  `scope IN ('organization', 'project', 'agent', 'task_tree')`,
+  `scope IN ('organization', 'project', 'agent', 'task_tree', 'api_key')`,
 )
 @Index('uq_budgets_scope_scope_id', ['scope', 'scopeId'], { unique: true })
 export class BudgetEntity {

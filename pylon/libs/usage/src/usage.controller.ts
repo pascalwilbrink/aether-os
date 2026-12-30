@@ -21,13 +21,22 @@ export class UsageController {
   get(
     @Param() { organizationId }: UsageParams,
     @Query()
-    { executionId, taskTreeId, taskId, from, to, ...filters }: UsageQuery,
+    {
+      executionId,
+      taskTreeId,
+      taskId,
+      apiKeyId,
+      from,
+      to,
+      ...filters
+    }: UsageQuery,
   ) {
     return this.calls.usage(organizationId, {
       ...filters,
       executionIds: executionId,
       taskTreeIds: taskTreeId,
       taskIds: taskId,
+      apiKeyIds: apiKeyId,
       from: from ? new Date(from) : undefined,
       to: to ? new Date(to) : undefined,
     });

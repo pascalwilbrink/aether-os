@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 
-import { publishedAgent } from './agora.js';
+import { publishedAgent, publishedCouncil } from './agora.js';
 import { createApp } from './app.js';
 import type { Client } from './auth.js';
 import type { ScriptedPylonModels } from './fake-models.js';
@@ -197,5 +197,61 @@ describe('Agent calls (e2e)', () => {
     sessionTokens.refuse = true;
     const caller = await account();
     await caller.post(path()).send(input(THREAD, 'Hi')).expect(403);
+  });
+
+  it('calls a council at its own endpoint, never with a key naming agents', async () => {
+    const { agentId: memberId } = await publishedAgent(app, orgId, {
+      instructions: 'You know the warehouse.',
+    });
+    const { councilId, versionId: councilVersionId } = await publishedCouncil(
+      app,
+      orgId,
+      {
+        facilitatorId: agentId,
+        members: [{ agentId: memberId, participation: 'required' }],
+      },
+    );
+    const councilPath = `/v1/organizations/${orgId}/projects/${projectId}/councils/${councilId}/agui`;
+    const caller = await account();
+    models.replies = [{ text: 'The council is listening.' }];
+    const events = eventsOf(
+      (
+        await caller
+          .post(councilPath)
+          .send(input(THREAD, 'Should we ship today?'))
+          .buffer(true)
+          .parse(sseText)
+          .expect(200)
+      ).body as string,
+    );
+    expect(events.at(-1)?.type).toBe('RUN_FINISHED');
+    const [session] = (await app
+      .get(DataSource)
+      .query(
+        `SELECT council_id, council_version_id, agent_id, started_by FROM sessions`,
+      )) as Record<string, string>[];
+    expect(session).toEqual({
+      council_id: councilId,
+      council_version_id: councilVersionId,
+      agent_id: agentId,
+      started_by: ACCOUNT,
+    });
+    // The council's session isn't the facilitator's agent session.
+    await caller
+      .post(path())
+      .send(input(THREAD, 'Hi', 'm-x'))
+      .expect(404);
+    // A key naming agents calls no council.
+    const limited = await account({ agent_ids: [agentId, memberId] });
+    await limited
+      .post(councilPath)
+      .send(input('0193a1b2-c3d4-7e5f-8a9b-00000000f004', 'Hi'))
+      .expect(404);
+    // Nor a viewer.
+    const viewer = await account({ project_roles: { [projectId]: 'viewer' } });
+    await viewer
+      .post(councilPath)
+      .send(input('0193a1b2-c3d4-7e5f-8a9b-00000000f005', 'Hi'))
+      .expect(403);
   });
 });

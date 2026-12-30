@@ -1,8 +1,10 @@
-import type { ApiSchema } from "./api";
+import type { PylonSchema } from "./api";
 import { formatCost } from "./tasks";
 
-export type Budget = ApiSchema<"BudgetResponse">;
-export type BudgetScope = ApiSchema<"BudgetScope">;
+// Pylon's (a task tree's from Hephaestus is the same, narrower): its scopes
+// include an API key's (docs/agent-calls.md).
+export type Budget = PylonSchema<"BudgetResponse">;
+export type BudgetScope = PylonSchema<"BudgetScope">;
 
 /** US dollars as the API takes them: up to 9 digits, up to 6 decimals. */
 const USD = /^\d{1,9}(\.\d{1,6})?$/;
@@ -68,6 +70,7 @@ const SCOPE: Record<BudgetScope, { name: string; window: string }> = {
   project: { name: "the project's budget", window: "this month" },
   agent: { name: "the agent's budget", window: "this month" },
   task_tree: { name: "this task tree's budget", window: "so far" },
+  api_key: { name: "the API key's budget", window: "this month" },
 };
 
 /** "this month" for monthly budgets, "so far" for a task tree's. */

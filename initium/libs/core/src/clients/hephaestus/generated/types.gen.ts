@@ -2560,6 +2560,8 @@ export type WorkspaceId = string;
 
 export type ProjectId = string;
 
+export type CouncilId = string;
+
 export type TaskId = string;
 
 export type TemplateId = string;
@@ -6809,3 +6811,70 @@ export type InvokeAgentResponses = {
 
 export type InvokeAgentResponse =
   InvokeAgentResponses[keyof InvokeAgentResponses];
+
+export type InvokeCouncilData = {
+  body: RunAgentInput;
+  path: {
+    organizationId: string;
+    projectId: string;
+    councilId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/councils/{councilId}/agui';
+};
+
+export type InvokeCouncilErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `RATE_LIMITED`: past one of the operation's rate limits
+   * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+   *
+   */
+  429: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type InvokeCouncilError = InvokeCouncilErrors[keyof InvokeCouncilErrors];
+
+export type InvokeCouncilResponses = {
+  /**
+   * The run's AG-UI events, as server-sent events.
+   */
+  200: string;
+};
+
+export type InvokeCouncilResponse =
+  InvokeCouncilResponses[keyof InvokeCouncilResponses];

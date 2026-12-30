@@ -624,7 +624,11 @@ function budgetThreshold(
         ? `/orgs/${organizationId}/agents/${payload.scopeId}#budget`
         : payload.scope === 'project'
           ? `/orgs/${organizationId}/projects/${payload.scopeId}/settings#budget`
-          : `${taskLink(organizationId, projectId!, payload.scopeId)}#budget`;
+          : payload.scope === 'api_key'
+            ? // An API key's (docs/agent-calls.md): its service account's
+              // page in Atlas, through Iris's redirect.
+              `/orgs/${organizationId}/members`
+            : `${taskLink(organizationId, projectId!, payload.scopeId)}#budget`;
   return {
     type: 'budget_threshold',
     organizationId,
@@ -645,7 +649,9 @@ function budgetThreshold(
           ? `the budget of ${projectName ?? 'a project'}`
           : payload.scope === 'task_tree'
             ? `a task's budget ${inProject(projectName)}`
-            : `${BUDGET_SCOPES[payload.scope]} budget`) +
+            : payload.scope === 'api_key'
+              ? "an API key's budget"
+              : `${BUDGET_SCOPES[payload.scope]} budget`) +
         (payload.windowStart ? ' this month' : '') +
         ' is used.',
     }),
