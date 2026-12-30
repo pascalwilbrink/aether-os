@@ -10,9 +10,12 @@ export type { Prompts } from './prompts.js';
 export {
   type Descriptor,
   DESCRIPTOR_FILE,
+  type MobileAppDescriptor,
   readDescriptor,
+  readMobileApps,
   renderDescriptor,
   zDescriptor,
+  zMobileAppDescriptor,
 } from './descriptor.js';
 export { checkDescriptor, type CheckResult } from './check.js';
 export { deploymentOrder } from './order.js';

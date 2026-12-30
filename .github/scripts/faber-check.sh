@@ -26,10 +26,11 @@ for file in */faber.yaml ui/*/faber.yaml; do
 done
 
 # A changed descriptor can change the platform's program (its databases,
-# BOOTSTRAP.md's secrets): the base is in the filter, --filter=...[<base>].
+# BOOTSTRAP.md's secrets) and a mobile app's (apps/<app>/) Pistis's program
+# (its client): the base is in the filter, --filter=...[<base>].
 descriptors_changed=false
 base="$(grep -o '\.\.\.\[[^]]*\]' <<<"$*" | head -n1 | sed 's/^\.\.\.\[//; s/\]$//' || true)"
-if [[ -n "$base" ]] && git diff --name-only "$base" HEAD | grep -Eq '^([^/]+|ui/[^/]+)/faber\.yaml$'; then
+if [[ -n "$base" ]] && git diff --name-only "$base" HEAD | grep -Eq '^([^/]+|ui/[^/]+|apps/[^/]+)/faber\.yaml$'; then
   descriptors_changed=true
 fi
 

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createFixture, type FixturePackage } from './fixture.js';
@@ -631,6 +631,73 @@ secrets:
       printed = [];
       await run(['list', '--order']);
       expect(printed).toEqual(['beta', 'pistis', 'themis', 'web']);
+    });
+  });
+
+  describe('mobile apps', () => {
+    const PISTIS: FixturePackage = {
+      path: 'pistis',
+      env: `z.object({ PORT: z.coerce.number().default(4003), PISTIS_CLIENTS: z.string() })`,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'pistis')}route: { host: auth, path: / }\n`,
+    };
+    const WEB_APP: FixturePackage = {
+      ...WEB,
+      descriptor: `service: web
+kind: next-app
+port: 4000
+image: aether-os/web
+replicas: { min: 1, max: 1 }
+resources: { cpu: 100m, memory: 128Mi }
+pistisClient: web
+route: { host: app, path: / }
+`,
+      files: {
+        '.env.example':
+          'PISTIS_ISSUER=http://localhost:4003/oidc\nWEB_CLIENT_ID=web\nWEB_URL=http://localhost:4000\n',
+        Dockerfile: 'FROM node\n',
+      },
+    };
+    const phone = async (descriptor: string) => {
+      await mkdir(join(root, 'apps/phone'), { recursive: true });
+      await writeFile(join(root, 'apps/phone/faber.yaml'), descriptor);
+    };
+
+    it('writes a mobile app’s client into Pistis’s program, and checks and lists it', async () => {
+      await setUp([PISTIS, WEB_APP]);
+      await phone(
+        'service: phone\nkind: mobile-app\npistisClient: aether-phone\nappLinks: web\nredirectScheme: dev.example.phone\n',
+      );
+      await run(['image']);
+      await run(['generate', '--all', '--target', 'docker']);
+      const program = await readFile(
+        join(root, 'deploy/services/pistis/index.ts'),
+        'utf8',
+      );
+      expect(program).toContain("id: 'aether-phone'");
+      expect(program).toContain("kind: 'native'");
+      expect(program).toContain("redirectScheme: 'dev.example.phone'");
+      printed = [];
+      await check();
+      expect(printed).toContain('✓ phone (mobile app)');
+      expect(printed).toContain('✓ deploy/ (docker)');
+      printed = [];
+      await run(['list']);
+      expect(printed.at(-1)).toMatch(
+        /^phone\s+mobile-app\s+-\s+-\s+\(App Links on web\)/,
+      );
+    });
+
+    it('refuses App Links on something that isn’t an app, and a descriptor in the wrong place', async () => {
+      await setUp([PISTIS, WEB_APP]);
+      await phone(
+        'service: phone\nkind: mobile-app\npistisClient: aether-phone\nappLinks: pistis\n',
+      );
+      await expect(check()).rejects.toThrow(FaberError);
+      expect(printed).toContain('✗ phone (mobile app)');
+      await phone(
+        'service: tablet\nkind: mobile-app\npistisClient: aether-phone\nappLinks: web\n',
+      );
+      await expect(check()).rejects.toThrow(/its directory is phone/);
     });
   });
 

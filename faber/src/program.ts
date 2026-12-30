@@ -9,7 +9,9 @@ import { unifiedDiff } from './diff.js';
 import {
   type Descriptor,
   DESCRIPTOR_FILE,
+  type MobileAppDescriptor,
   readDescriptor,
+  readMobileApps,
   renderDescriptor,
 } from './descriptor.js';
 import { pistisClients } from './components/clients.js';
@@ -169,6 +171,7 @@ async function deployFiles(
   target: TargetName,
   all: Described[],
   services: string[],
+  apps: readonly MobileAppDescriptor[],
 ): Promise<GeneratedFile[]> {
   const uses = await platformUses(all);
   const files: GeneratedFile[] = [
@@ -179,7 +182,10 @@ async function deployFiles(
       uses,
     ),
   ];
-  const clients = pistisClients(all.map((e) => e.descriptor));
+  const clients = pistisClients(
+    all.map((e) => e.descriptor),
+    apps,
+  );
   for (const { descriptor } of all) {
     if (services.includes(descriptor.service)) {
       files.push(
@@ -201,6 +207,7 @@ async function checkDeploy(
   target: TargetName,
   all: Described[],
   named: string[] | null,
+  apps: readonly MobileAppDescriptor[],
 ): Promise<string[]> {
   const generated = await generatedServices(root);
   const names = new Set(all.map((e) => e.descriptor.service));
@@ -213,7 +220,10 @@ async function checkDeploy(
         generated.includes(e.descriptor.service),
     );
     const uses = await platformUses(selected);
-    const clients = pistisClients(all.map((e) => e.descriptor));
+    const clients = pistisClients(
+      all.map((e) => e.descriptor),
+      apps,
+    );
     expected = [
       { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
       ...selected.flatMap(({ descriptor }) =>
@@ -232,6 +242,7 @@ async function checkDeploy(
       target,
       all,
       generated.filter((s) => names.has(s)),
+      apps,
     );
   }
   for (const file of expected) {
@@ -342,7 +353,8 @@ export function createProgram(
           : services.length
             ? select(workspace, all, services).map((e) => e.descriptor.service)
             : await generatedServices(workspace.root);
-        for (const file of await deployFiles(target, all, names)) {
+        const apps = await readMobileApps(workspace.root);
+        for (const file of await deployFiles(target, all, names, apps)) {
           const path = join(workspace.root, DEPLOY_DIR, file.path);
           const shown = relative(workspace.root, path);
           if ((await readText(path)) === file.text) {
@@ -425,6 +437,25 @@ export function createProgram(
           `No ${DESCRIPTOR_FILE} in the workspace yet (faber init <service>)`,
         );
       }
+      // Mobile apps (apps/<app>/faber.yaml): only their Pistis clients,
+      // checked when every descriptor is.
+      const apps = await readMobileApps(workspace.root);
+      if (!services.length) {
+        for (const app of apps) {
+          const errors: string[] = [];
+          try {
+            pistisClients(
+              all.map((e) => e.descriptor),
+              [app],
+            );
+          } catch (error) {
+            errors.push((error as Error).message);
+          }
+          print(`${errors.length ? '✗' : '✓'} ${app.service} (mobile app)`);
+          for (const error of errors) print(`    error: ${error}`);
+          if (errors.length) failed++;
+        }
+      }
       const settings = await readDeploySettings(workspace.root);
       if (settings) {
         const stale = await checkDeploy(
@@ -432,6 +463,7 @@ export function createProgram(
           settings.target,
           all,
           services.length ? services : null,
+          apps,
         );
         print(
           `${stale.length ? '✗' : '✓'} ${DEPLOY_DIR}/ (${settings.target})`,
@@ -443,8 +475,9 @@ export function createProgram(
         throw new FaberError(`faber check: ${DEPLOY_DIR}/ is out of date`);
       }
       if (failed) {
+        const checked = selected.length + (services.length ? 0 : apps.length);
         throw new FaberError(
-          `faber check: ${failed} of ${selected.length} ${selected.length === 1 ? 'service' : 'services'} failed`,
+          `faber check: ${failed} of ${checked} ${checked === 1 ? 'service' : 'services'} failed`,
         );
       }
     });
@@ -479,7 +512,8 @@ export function createProgram(
             ? select(workspace, all, services).map((e) => e.descriptor.service)
             : generated;
         let changed = 0;
-        for (const file of await deployFiles(target, all, names)) {
+        const apps = await readMobileApps(workspace.root);
+        for (const file of await deployFiles(target, all, names, apps)) {
           const path = join(workspace.root, DEPLOY_DIR, file.path);
           const lines = unifiedDiff(
             relative(workspace.root, path),
@@ -528,6 +562,14 @@ export function createProgram(
             ? `${descriptor.route.host}${descriptor.route.path}`
             : '-',
           descriptor.calls.join(',') || '-',
+        ]),
+        ...(await readMobileApps(workspace.root)).map((app) => [
+          app.service,
+          app.kind,
+          '-',
+          '-',
+          `(App Links on ${app.appLinks})`,
+          '-',
         ]),
       ];
       const widths = rows[0].map((_, column) =>

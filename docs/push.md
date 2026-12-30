@@ -2,7 +2,7 @@
 
 How a person's phone learns that something needs them: an Android app that signs in to Aether-os and receives push notifications through Firebase Cloud Messaging (FCM), and the push channel in **Kerykes** that sends them. iOS comes later (open question 1).
 
-Status: **Proposal** (2026-12-30). Documentation only; nothing is built. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
+Status: **Proposal** (2026-12-30). Step 1 built without the app itself (2026-12-30): Pistis's `aether-android` client, Faber's `kind: mobile-app` (`apps/android/faber.yaml`) and Iris's `assetlinks.json`. The rest is design. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
 
 ## Decisions
 
@@ -27,7 +27,8 @@ The app signs in like Iris does, as a native app (RFC 8252).
 - **Storage:** the refresh token is encrypted with a key in the Android Keystore (hardware-backed where the phone has it). Access tokens are kept in memory only.
 - **One organization per token** (`identity.md`): the app asks for the organization the person picks (`resource=urn:aether-os:org:<id>`), as Iris does. A push can be about another organization the person belongs to, so the app must get a token for it without a sign-in page. Proposal: Pistis's refresh grant takes `resource` for any organization the person is still a member of, checked against Polis as every issue is (open question 7).
 - **Pistis gets no device table.** Push is Kerykes's channel, not identity. If signed-in devices with sign-out per device are wanted later, they are Pistis's grants and refresh tokens (one grant per installation), not a new entity (open question 4).
-- **Registering the client:** in Pistis's built-in development clients (beside `iris` and `atlas`, with the custom scheme and the App Link on `localhost:3010`). In a deployment, through Faber's `PISTIS_CLIENTS`, from a descriptor's `pistisClient`. The app deploys nothing, so it gets a descriptor of its own (Proposal: `kind: mobile-app`, only a `pistisClient` with redirect URIs built from Iris's route), and `faber generate` writes the client into Pistis's program like the others.
+- **Registering the client** (built): in Pistis's built-in development clients (beside `iris` and `atlas`), with the custom scheme only, since an App Link needs an https host the phone verifies, which `localhost` isn't. In a deployment, through Faber's `PISTIS_CLIENTS`: the app deploys nothing and isn't a workspace package, so its descriptor is small and lives at `apps/android/faber.yaml` (`kind: mobile-app`: its `pistisClient`, `appLinks: iris`, an optional `redirectScheme`; `../faber/CLAUDE.md`, Mobile apps), and `faber generate` writes the client into Pistis's program with the others (`application_type: native`, the redirect `https://<Iris's host>/app/oauth/callback`; the custom scheme only when the descriptor names one).
+- **Iris's App Links** (built, `../ui/iris/CLAUDE.md`): `/.well-known/assetlinks.json` from `ANDROID_APP_PACKAGE` and `ANDROID_APP_CERT_FINGERPRINTS` (a `404` while unset), and a plain page at `/app/oauth/callback` for a browser that gets there without the app (the code is neither shown nor used).
 - **Signing out:** the app deletes its push subscription first (below), then revokes its refresh token at Pistis's revocation endpoint, then drops its tokens. Pistis's session in the browser stays until the person signs out there too.
 
 ## Push subscriptions (Kerykes)
@@ -165,7 +166,7 @@ It calls only the services' public APIs, with the person's own token: Kerykes, H
 
 ## Build order
 
-1. **Signing in:** Pistis's `aether-android` client (built in for development; `kind: mobile-app` in Faber writing it into `PISTIS_CLIENTS`), Iris's `assetlinks.json`, the app's sign-in with AppAuth, organization choice and Keystore storage.
+1. **Signing in:** ~~Pistis's `aether-android` client (built in for development; `kind: mobile-app` in Faber writing it into `PISTIS_CLIENTS`), Iris's `assetlinks.json`~~ (built, 2026-12-30), the app's sign-in with AppAuth, organization choice and Keystore storage (with the app).
 2. **Subscriptions in Kerykes:** the table and its migration, the three routes with their rate limit, the sweep, `user.deleted`, the single-notification route.
 3. **Sending:** `PushSender` with FCM and the log sender, `push_deliveries` and `PushDispatcher`, the FCM key through `loadOwnSecrets`, push in the preferences (contract, Kerykes, Iris's preferences page), Faber's secret path and egress hosts.
 4. **The app's inbox:** fetching and showing a pushed notification, the inbox, deep links and App Links on Iris's paths, marking read.

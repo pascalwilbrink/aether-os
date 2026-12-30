@@ -15,8 +15,16 @@ export const { url } = await deployService({
     'PISTIS_CLIENTS',
     'PISTIS_ISSUER',
   ],
-  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.
+  // PISTIS_CLIENTS: every descriptor's pistisClient (mobile apps' too), and the platform OPA's.
   pistisClients: [
+    {
+      id: 'aether-android',
+      kind: 'native',
+      route: {
+        host: 'app',
+        path: '/',
+      },
+    },
     {
       id: 'agora',
       kind: 'service',

@@ -1,4 +1,9 @@
-import { type Descriptor, pistisClientOf } from '../descriptor.js';
+import {
+  APP_LINK_CALLBACK_PATH,
+  type Descriptor,
+  type MobileAppDescriptor,
+  pistisClientOf,
+} from '../descriptor.js';
 
 /**
  * One of Pistis's clients as `faber generate` writes it into Pistis's
@@ -7,16 +12,24 @@ import { type Descriptor, pistisClientOf } from '../descriptor.js';
  */
 export interface PistisClientSpec {
   id: string;
-  /** `service`: client credentials, with a secret; `app`: public, code flow. */
-  kind: 'service' | 'app';
+  /**
+   * `service`: client credentials, with a secret; `app`: public, code flow;
+   * `native`: a mobile app's, public, code flow, an App Link on `route`.
+   */
+  kind: 'service' | 'app' | 'native';
   /** A service's platform permissions. */
   permissions?: string[];
   /** What a service may exchange tokens for (Hephaestus). */
   tokenExchange?: string[];
   /** Where a service's secret is in OpenBao. */
   secretPath?: string;
-  /** An app's route: its redirect URIs are built from it. */
+  /**
+   * An app's route: its redirect URIs are built from it. A native client's
+   * is the route of the web app serving its App Links.
+   */
   route?: { host: string; path: string };
+  /** A native client's custom scheme, `dev.aetheros.app`. */
+  redirectScheme?: string;
 }
 
 /** Where a client's secret is kept in OpenBao, by convention. */
@@ -42,10 +55,12 @@ const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 /**
  * Every client Pistis serves in the deployment, by id: each descriptor's
  * `pistisClient` (a NestJS service's with its secret's path, an app's with
- * its route) and the platform OPA's when Themis is described.
+ * its route), each mobile app's (with the route of the web app serving its
+ * App Links) and the platform OPA's when Themis is described.
  */
 export function pistisClients(
   descriptors: readonly Descriptor[],
+  mobileApps: readonly MobileAppDescriptor[] = [],
 ): PistisClientSpec[] {
   const clients: PistisClientSpec[] = [];
   for (const descriptor of descriptors) {
@@ -75,6 +90,20 @@ export function pistisClients(
           clientSecretPath(client.id),
       });
     }
+  }
+  for (const app of mobileApps) {
+    const host = descriptors.find((d) => d.service === app.appLinks);
+    if (!host || host.kind !== 'next-app' || !host.route) {
+      throw new Error(
+        `${app.service}'s appLinks is ${app.appLinks}, which isn't a described app with a route: its redirect URI is on that app's host`,
+      );
+    }
+    clients.push({
+      id: app.pistisClient,
+      kind: 'native',
+      route: { host: host.route.host, path: host.route.path },
+      ...(app.redirectScheme ? { redirectScheme: app.redirectScheme } : {}),
+    });
   }
   if (descriptors.some((d) => d.service === POLICY_SERVICE)) {
     clients.push(OPA_CLIENT);
@@ -115,6 +144,22 @@ export function pistisClientsTemplate(
 ): string {
   return JSON.stringify(
     clients.map((client) => {
+      if (client.kind === 'native') {
+        if (!client.route) throw new Error(`${client.id} has no route`);
+        const url = appUrl(scheme, domain, client.route);
+        return {
+          client_id: client.id,
+          application_type: 'native',
+          redirect_uris: [
+            `${url}${APP_LINK_CALLBACK_PATH}`,
+            ...(client.redirectScheme
+              ? [`${client.redirectScheme}:/oauth/callback`]
+              : []),
+          ],
+          grant_types: ['authorization_code', 'refresh_token'],
+          token_endpoint_auth_method: 'none',
+        };
+      }
       if (client.kind === 'app') {
         if (!client.route) throw new Error(`${client.id} has no route`);
         const url = appUrl(scheme, domain, client.route);
