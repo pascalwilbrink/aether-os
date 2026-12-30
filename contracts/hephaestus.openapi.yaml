@@ -71,7 +71,8 @@ paths:
           description: The events are in the outbox
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TaskOutcomeAnnouncementResponse" }
+              schema:
+                { $ref: "#/components/schemas/TaskOutcomeAnnouncementResponse" }
 
   /v1/organizations/{organizationId}/agent-version-checks:
     parameters:
@@ -2134,7 +2135,7 @@ components:
         ownerUserId: { type: string, minLength: 1, maxLength: 255 }
     RoutineId:
       type: string
-      pattern: '^trig_[A-Za-z0-9]{1,100}$'
+      pattern: "^trig_[A-Za-z0-9]{1,100}$"
     AgentRuntimeConfiguration:
       type: object
       additionalProperties: false
@@ -2660,7 +2661,8 @@ components:
     TaskScaffold:
       type: object
       additionalProperties: false
-      required: [templateVersionId, kind, name, version, parameters, path, inputsSha256]
+      required:
+        [templateVersionId, kind, name, version, parameters, path, inputsSha256]
       description: A task's scaffold, pinned when it was created.
       properties:
         templateVersionId: { type: string, format: uuid }
@@ -2681,10 +2683,24 @@ components:
     ExecutionScaffold:
       type: object
       additionalProperties: false
-      required: [directory, fileId, sha256, written, skipped, replaced, commitSha, alreadyApplied]
+      required:
+        [
+          directory,
+          fileId,
+          sha256,
+          written,
+          skipped,
+          replaced,
+          commitSha,
+          alreadyApplied,
+        ]
       description: What an execution's scaffold wrote.
       properties:
-        directory: { type: string, description: "Where it was written, in the sandbox (`/workspace/repo`, `/workspace/app`, …)." }
+        directory:
+          {
+            type: string,
+            description: "Where it was written, in the sandbox (`/workspace/repo`, `/workspace/app`, …).",
+          }
         fileId:
           type: [string, "null"]
           format: uuid
@@ -3954,7 +3970,18 @@ components:
       type: object
       additionalProperties: false
       required:
-        [executionId, source, refId, version, kind, title, use, uses, firstUsedAt, lastUsedAt]
+        [
+          executionId,
+          source,
+          refId,
+          version,
+          kind,
+          title,
+          use,
+          uses,
+          firstUsedAt,
+          lastUsedAt,
+        ]
       properties:
         executionId: { type: string, format: uuid }
         source:
@@ -3977,7 +4004,12 @@ components:
           type: string
           enum: [found, read]
           description: "`read`: the agent opened it; `found`: it only came back in a search."
-        uses: { type: integer, minimum: 1, description: How many tool calls returned it. }
+        uses:
+          {
+            type: integer,
+            minimum: 1,
+            description: How many tool calls returned it.,
+          }
         firstUsedAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
     TaskFeedbackRating:
@@ -4016,8 +4048,14 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/TaskFeedback" }
-            good: { type: integer, minimum: 0, description: How many rated it good. }
-            bad: { type: integer, minimum: 0, description: How many rated it bad. }
+            good:
+              {
+                type: integer,
+                minimum: 0,
+                description: How many rated it good.,
+              }
+            bad:
+              { type: integer, minimum: 0, description: How many rated it bad. }
     KnowledgeUsePage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"
@@ -4197,7 +4235,12 @@ components:
       additionalProperties: false
       required: [round, status, sessionUrl, startedAt, updatedAt]
       properties:
-        round: { type: integer, minimum: 1, description: "1, 2, … within the execution." }
+        round:
+          {
+            type: integer,
+            minimum: 1,
+            description: "1, 2, … within the execution.",
+          }
         status:
           type: string
           enum: [starting, running, reported, cancelled, failed]
@@ -4223,7 +4266,12 @@ components:
           reviewedAt,
         ]
       properties:
-        round: { type: integer, minimum: 1, description: "1, 2, … within the execution." }
+        round:
+          {
+            type: integer,
+            minimum: 1,
+            description: "1, 2, … within the execution.",
+          }
         agentId: { type: string, format: uuid }
         agentVersionId: { type: string, format: uuid }
         outcome:
@@ -4643,7 +4691,12 @@ components:
       required: [userId, name]
       properties:
         userId:
-          { type: string, minLength: 1, maxLength: 255, description: "Their `sub`." }
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 255,
+            description: "Their `sub`.",
+          }
         name: { type: string, minLength: 1, maxLength: 200 }
     SessionMember:
       type: object
@@ -4838,7 +4891,11 @@ components:
         failedTaskId: { type: string, format: uuid }
         failureReason: { $ref: "#/components/schemas/TaskFailureReason" }
         planArtifactId:
-          { type: string, format: uuid, description: The plan the failed subtask came from. }
+          {
+            type: string,
+            format: uuid,
+            description: The plan the failed subtask came from.,
+          }
         revision:
           type: integer
           minimum: 1
