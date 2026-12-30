@@ -1,0 +1,84 @@
+import { answer } from '../problem.js';
+import { createClient } from './generated/client/index.js';
+import {
+  createOrganization,
+  getOrganization,
+  listMembershipsOfSubject,
+} from './generated/sdk.gen.js';
+import type {
+  OrganizationResponse,
+  SubjectMembershipResponse,
+  SubjectType,
+} from './generated/types.gen.js';
+
+/**
+ * Polis's HTTP API, generated from ../contracts/polis.openapi.yaml
+ * (`pnpm generate:api`, never edited by hand). Commands use the `Polis`
+ * interface; each call takes the token it's made with, since a token is
+ * for one organization.
+ */
+export type Organization = OrganizationResponse;
+export type Membership = SubjectMembershipResponse;
+
+export interface Polis {
+  /** Every organization membership of a principal (Polis lists the caller's own). */
+  memberships(
+    token: string,
+    subjectType: SubjectType,
+    subject: string,
+  ): Promise<Membership[]>;
+  /** An organization, with a token for it. */
+  organization(token: string, organizationId: string): Promise<Organization>;
+  /** A new organization, whose owner the caller becomes. */
+  createOrganization(
+    token: string,
+    request: { name: string; slug: string },
+  ): Promise<Organization>;
+}
+
+export class HttpPolis implements Polis {
+  constructor(private readonly url: string) {}
+
+  private client(token: string) {
+    return createClient({ baseUrl: this.url, auth: token });
+  }
+
+  async memberships(
+    token: string,
+    subjectType: SubjectType,
+    subject: string,
+  ): Promise<Membership[]> {
+    const client = this.client(token);
+    const items: Membership[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await answer('Polis', this.url, () =>
+        listMembershipsOfSubject({
+          client,
+          query: { subjectType, subject, limit: 100, cursor },
+        }),
+      );
+      items.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return items;
+  }
+
+  organization(token: string, organizationId: string): Promise<Organization> {
+    return answer('Polis', this.url, () =>
+      getOrganization({
+        client: this.client(token),
+        path: { organizationId },
+      }),
+    );
+  }
+
+  createOrganization(
+    token: string,
+    request: { name: string; slug: string },
+  ): Promise<Organization> {
+    return answer('Polis', this.url, () =>
+      createOrganization({ client: this.client(token), body: request }),
+    );
+  }
+}

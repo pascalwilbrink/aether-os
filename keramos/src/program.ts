@@ -2,6 +2,7 @@ import { Command, CommanderError, Option } from 'commander';
 import { accountCommand } from './commands/account.js';
 import { configCommand } from './commands/config.js';
 import { declaredCommands } from './commands/declared.js';
+import { organizationCommand } from './commands/organization.js';
 import { profileCommand } from './commands/profile.js';
 import { type Deps, earlyFormat } from './commands/run.js';
 import type { GlobalFlags } from './context.js';
@@ -68,6 +69,7 @@ export function buildProgram(deps: Deps): Command {
 
   for (const command of [
     accountCommand(deps),
+    organizationCommand(deps),
     configCommand(deps),
     profileCommand(deps),
     ...declaredCommands(),

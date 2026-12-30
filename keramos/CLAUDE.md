@@ -8,7 +8,7 @@ Keramos is Aether-os's **command-line interface**: one `keramos` command for the
 
 Package: **`@aether-os/keramos`** (the executable `keramos`), in `keramos/`.
 
-Status: **roadmap steps 1 to 3 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged). Only Pistis is called yet. This document is the starting point. Its statements are marked like the other components' design documents:
+Status: **roadmap steps 1 to 4 built** (2026-12-30): the package, every command of the design declared (those not built fail with exit code 2 and the step that brings them), text and JSON output, exit codes, the global configuration with profiles (`config`, `profile`), `keramos.yaml` and the context's resolution; **signing in** (`account login` / `logout` / `whoami` / `status`: the browser and a loopback address, Pistis's `keramos` client, the operating system's credential store, refresh tokens rotated, `KERAMOS_API_KEY` exchanged); **organizations** (`organization list` / `show` / `use` / `create` through Polis's generated client, a slug resolved among the person's memberships, a token per organization). Pistis and Polis are called. This document is the starting point. Its statements are marked like the other components' design documents:
 
 - Statements without a marker are **decided**:
   - Keramos is a client, never a service.
@@ -47,7 +47,7 @@ The commands below are the target. The Roadmap says which come first, and the se
 |---|---|---|
 | `account login` / `logout` / `whoami` / `status` | Pistis | Signing in (Authentication, below). `whoami` shows the user, the organization and its role from the token. `status` also shows whether the token is still valid and when it expires (exit code 3 when not signed in). Built. |
 | `account create` | Pistis | Open question 2: Pistis has no self-service sign-up yet. |
-| `organization create` / `list` / `show` / `use` | Polis | `list` shows the person's memberships. `use` takes a slug or an ID (`GET /v1/organizations/by-slug/{slug}`). `create` makes the person the owner (Polis). |
+| `organization create` / `list` / `show` / `use` | Polis | `list` shows the person's memberships. `use` takes a slug or an ID, found among them. `create` makes the person the owner (Polis). Built (Organizations, below). |
 | `workspace init` | (local) | Makes a local workspace (Local workspace, below). |
 | `project create` / `list` / `show` / `use` / `archive` | Polis | A local workspace's remote side is a Polis project (decided, open question 1). Polis archives projects; it doesn't delete them. |
 | `agent create` / `list` / `show` | Agora | Agents and their versions. `create` from flags or from a file in the local workspace. |
@@ -77,7 +77,7 @@ A command acts **as someone** (the signed-in user), **in an organization** and, 
 3. The nearest `keramos.yaml`, looking upwards from the current directory.
 4. The global configuration's current profile (set by `organization use`, `project use`, `config set`).
 
-When nothing gives a needed part, the command fails and names the flag to pass. It never guesses. The one exception is `organization use`: with exactly one membership, that membership is the answer. **(Proposal)**
+When nothing gives a needed part, the command fails and names the flag to pass. It never guesses. The one exception is `organization use`: with exactly one membership, that membership is the answer (built).
 
 A Pistis token is **scoped to one organization** (`../docs/identity.md`), so the organization chosen decides which token is used (Authentication, below). `--organization` on a single command uses (or gets) that organization's token for that command only.
 
@@ -86,14 +86,26 @@ A Pistis token is **scoped to one organization** (`../docs/identity.md`), so the
 Built (step 3, `src/auth/`, `src/commands/account.ts`):
 
 - **Signing in** (`account login`) uses OAuth 2.0 for native apps (RFC 8252): the authorization code flow with PKCE (S256), `state` and `nonce`, through `openid-client` (Pistis's discovery at `<Pistis>/oidc`). Keramos listens on `http://127.0.0.1:<a port the system picks>/callback` (`loopback.ts`: only `/callback` with the right `state` ends it, anything else gets a 404), opens the browser (`browser.ts`: `open`, `xdg-open` or the Windows URL handler) and prints the address too, redeems the code and keeps the refresh token. `--no-browser` only prints the address. It gives up after 5 minutes. The **public client `keramos`** is in Pistis's development clients and in every deployment's `PISTIS_CLIENTS` (Faber's `KERAMOS_CLIENT`): `application_type: native`, redirect `http://127.0.0.1/callback`, which oidc-provider accepts on any port of a loopback address (http only), `authorization_code` and `refresh_token`, no secret. Pistis has no device authorization grant, so on a machine without a browser people open the printed address elsewhere on the same machine, or use an API key (below).
-- **Scopes and resource:** like Iris (`../ui/sign-in/CLAUDE.md`): `openid profile email api offline_access`, `prompt=consent` (oidc-provider gives a refresh token only then), and the resource `urn:aether-os:org:<id>` when the context's organization is an ID, else `urn:aether-os`. An organization given by slug signs in to the platform, saying so, until `organization use` resolves slugs (step 4).
+- **Scopes and resource:** like Iris (`../ui/sign-in/CLAUDE.md`): `openid profile email api offline_access`, `prompt=consent` (oidc-provider gives a refresh token only then), and the resource `urn:aether-os:org:<id>` for the context's organization, else `urn:aether-os`. An organization given by slug is found among the person's memberships (Organizations, below); signed in to nothing yet, `login` signs in to the platform first to ask Polis, then to the organization (two trips through the browser, the second usually without a page).
 - **Where sign-ins live** (`token-store.ts`): the operating system's credential store through `@napi-rs/keyring` (macOS Keychain, Windows Credential Manager, the Secret Service on Linux), **one entry per platform** (service `keramos`, account the issuer) holding JSON: the person's `sub`, name and email address from the ID token, and a **refresh token per resource** (the platform and each organization signed in to). Access tokens are never stored: each run refreshes and keeps them in memory for the run (Windows limits an entry to 2560 bytes, which three access tokens would pass). Signing in as someone else on the same platform replaces the entry. `account login` checks the store can keep something (writing and deleting a probe entry) **before** opening a browser; where it can't (a Linux without the Secret Service, a CI container), it refuses with exit code 1 and points to `KERAMOS_API_KEY` (decided, open question 7): no encrypted or plain token file.
 - **Refresh** (`credentials.ts`, `Credentials`): an access token is refreshed with the resource's refresh token a minute before it expires; Pistis rotates refresh tokens, so the new one is stored before the access token is used. A refusal (expired, revoked, the membership gone: Pistis asks Polis at every refresh) forgets that resource's token and ends with exit code 3, "Your sign-in has ended".
-- **Changing organization:** a token is for one organization, so signing in to another is `account login --organization <id>` today (step 4 makes it `organization use`). If Pistis's browser session is still there, it answers without a sign-in page. Open question 6.
+- **Changing organization:** a token is for one organization, so the first `organization use` of another signs in to it in the browser; later ones refresh the kept sign-in. If Pistis's browser session is still there, it answers without a sign-in page. Open question 6.
 - **Automation and CI:** an **API key of a service account** (Pistis's service accounts, `aos_…`), given in `KERAMOS_API_KEY`, is exchanged for a service account token at every run (Pistis's token exchange, client `api-key`) and **never stored**. It's scoped to the service account's organization (and the key's project and agents), whatever `--organization` says. With it, `whoami` and `status` show the service account, `login` refuses (exit code 2: unset it to sign in as yourself), `logout` has nothing to do, and a key Pistis refuses is exit code 3. Keramos never asks for a password itself and never sends one to Pistis's API.
 - `account logout` revokes the current resource's refresh token at Pistis and forgets it; `--all` does every resource on the platform and deletes the entry. A Pistis that can't be reached is said, and the sign-in forgotten anyway. Pistis's browser session stays (it's the browser's): the text says so.
 - `whoami` and `status` refresh, since only Pistis knows a sign-in still holds; they read the access token's claims (`sub`, `sub_type`, `org_id`, `org_roles`, `exp`) unverified, for showing only. Services verify tokens.
 - **Tests:** `src/testing/fake-pistis.ts` is a small authorization server in the test process (discovery, keys, the authorization endpoint signing a person in at once, codes with PKCE, refresh tokens that rotate, revocation, API keys), checking what Pistis checks of Keramos; a fake browser follows its redirect to the loopback (`account.spec.ts`, `loopback.spec.ts`). Pistis's own e2e test signs the `keramos` client in on loopback addresses of any port and refuses others (`../pistis/test/oidc.e2e-spec.ts`). Tried once against a running Pistis with Chromium filling its sign-in page.
+
+## Organizations
+
+Built (step 4, `src/commands/organization.ts`, `src/organizations.ts`, `src/clients/polis/`):
+
+- **Polis's client** is generated from `../contracts/polis.openapi.yaml` (`openapi-ts.config.ts`: types, `@hey-api/client-fetch` and its SDK into `src/clients/polis/generated/`, committed, `pnpm generate:api`), behind a `Polis` interface whose calls each take the token they're made with, since a token is for one organization. `src/clients/problem.ts` turns the services' problem details into Keramos's errors: 401 and `ACCESS_CHANGED` exit 3, 403 exit 5, 404 exit 4, anything else exit 1, with the detail and the trace ID, and the problem document itself on stderr in JSON mode; a service that can't be reached says its URL.
+- **Slugs** are found among the person's memberships (`GET /v1/memberships?subjectType=&subject=`, every cursor followed: each item has the organization's name and slug), never with `GET …/by-slug/{slug}`, which answers only with a token for that organization already. The memberships are asked for with the platform's token if Keramos holds one, else the context organization's, else any it holds; with `KERAMOS_API_KEY`, the service account's (its one organization). Every command resolves the context's organization this way when it's a slug (`Run.organizationId()`, once per run).
+- `organization list`: the memberships as a table (slug, name, roles, ID, `*` on the current one), or `{ items, nextCursor: null }` in JSON.
+- `organization show [organization]`: the organization (by default the context's) read with its own token (`GET /v1/organizations/{id}` needs `org:read` there) and the person's roles; without a token for it, what the membership says, and a note pointing to `use`.
+- `organization use [organization]`: a slug or an ID, or with one membership that one (several: exit 2 naming one). It gets a token for it (refreshing the kept sign-in, or signing in in the browser, `--no-browser` printing the address; an ended sign-in signs in again), then writes its **ID** to the current profile, unsetting the profile's project when the organization changed. When `KERAMOS_ORGANIZATION` or `keramos.yaml` still decides, it says so. With `KERAMOS_API_KEY` it only accepts the key's organization.
+- `organization create <name>`: `POST /v1/organizations` with the person's token; the slug comes from the name (lowercase ASCII letters, digits and single hyphens, 63 at most) unless `--slug` gives one; Polis makes the person the owner and refuses a taken slug (exit 1). `--use` then uses it as `organization use` does.
+- **Tests:** `src/testing/fake-polis.ts` answers memberships (one per page, to follow cursors), an organization with a token for it and creation, from the fake Pistis's person and API keys, so a sign-in and Polis agree (`organization.spec.ts`). Tried once against a running Pistis and Polis: signing in, `create --use`, `list`, `show`, switching between two organizations, `whoami` with each organization's token.
 
 ## Configuration
 
@@ -158,11 +170,12 @@ keramos/src/
   output.ts           # text tables and JSON, problem documents on stderr
   services.ts         # the services: their local ports and hosts
   context.ts          # resolving the profile, organization, project, output and service URLs
-  testing/            # a sandbox per test (configuration, working directory, captured output), a fake Pistis
+  testing/            # a sandbox per test (configuration, working directory, captured output), a fake Pistis and a fake Polis
   config/             # the global file and keramos.yaml, with Zod schemas
   commands/           # one file per resource (`config.ts`, `profile.ts`), `declared.ts` for those not built yet, `run.ts` for what every action gets
   auth/               # Pistis (openid-client), the token store, credentials (refresh, API key), the loopback, the browser
-  clients/            # (step 7) one client per service, behind an interface; generated types and schemas
+  clients/            # one client per service, behind an interface, generated from the contracts (Polis's built); problem details to errors
+  organizations.ts    # the person's memberships, and a slug or ID found among them
 ```
 
 Every run gets its environment (`Deps`: output streams, environment variables, working directory, home), never the process's globals (and the token store, the browser and the sign-in's timeout), so tests run the whole program in a temporary directory (`src/testing/sandbox.ts`).
@@ -215,7 +228,7 @@ Every run gets its environment (`Deps`: output streams, environment variables, w
    - A host per service.
    - A gateway.
 
-   This is the same decision as Faber's routes, so settle it there and have Keramos follow.
+   This is the same decision as Faber's routes, so settle it there and have Keramos follow. Polis's descriptor has its route (`host: polis`) since step 4.
 9. **Distribution.** Keramos is a private workspace package, as Faber is. How do people outside this repository install it: a package registry (`@aether-os/keramos` on npm or GitHub's registry), single-file binaries, or both? It doesn't affect the code. The workspace already keeps packages publishable (root `../CLAUDE.md`).
 
 ## Roadmap
@@ -234,10 +247,10 @@ Foundation first, each step usable on its own:
    - the `keramos` client in Pistis (and Faber's `PISTIS_CLIENTS`);
    - `account login` / `logout` / `whoami` / `status`;
    - the credential store, refresh and `KERAMOS_API_KEY`.
-4. **Organizations:** `organization list` / `show` / `use` / `create` and tokens per organization.
+4. **Organizations (built):** `organization list` / `show` / `use` / `create`, Polis's generated client and problem details, slugs resolved for every command and `account login`, tokens per organization.
 5. **Local workspace:** `workspace init`.
 6. **Projects:** `project create` / `list` / `show` / `use` / `archive`.
-7. **Clients:** generation from the contracts for the services the next steps need, and `services list` / `status`.
+7. **Clients:** generation from the contracts for the services the next steps need (Polis's came with step 4), and `services list` / `status`.
 8. **Agents and knowledge:**
    - `agent create` / `list` / `show` / `publish` / `deprecate` / `archive` / `run`;
    - `knowledge search` / `ingest`.

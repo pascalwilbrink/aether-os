@@ -4,6 +4,7 @@ import {
   type StoredSignIn,
 } from '../auth/token-store.js';
 import { FakePistis } from '../testing/fake-pistis.js';
+import { FakePolis } from '../testing/fake-polis.js';
 import { Sandbox } from '../testing/sandbox.js';
 
 const ORG = '0193c0de-0000-7000-8000-000000000001';
@@ -80,18 +81,55 @@ describe('account', () => {
       ]);
     });
 
-    it('signs in to the platform when the organization is a slug, saying why', async () => {
-      const ran = await sandbox.run(
-        '--organization',
-        'acme',
-        'account',
-        'login',
-      );
-      expect(ran.code).toBe(0);
-      expect(ran.stderr).toContain('`keramos organization use`');
-      expect(Object.keys(stored()?.refreshTokens ?? {})).toEqual([
-        'urn:aether-os',
-      ]);
+    it('finds an organization given by slug: the platform first, then the organization', async () => {
+      const polis = await new FakePolis(pistis).start();
+      try {
+        polis.add({ id: ORG, name: 'Acme', slug: 'acme' }, ['owner', 'admin']);
+        await sandbox.run('config', 'set', 'services.polis.url', polis.url);
+        const ran = await sandbox.run(
+          '--organization',
+          'acme',
+          'account',
+          'login',
+        );
+        expect(ran.code).toBe(0);
+        expect(ran.stderr).toContain(
+          'Signing in to the platform first, to find the organization "acme"',
+        );
+        expect(ran.stdout).toBe(
+          `Signed in as Ada Lovelace <ada@example.com> to the organization ${ORG} (owner, admin).\n`,
+        );
+        expect(Object.keys(stored()?.refreshTokens ?? {})).toEqual([
+          'urn:aether-os',
+          `urn:aether-os:org:${ORG}`,
+        ]);
+
+        // Signed in already: the slug is found with the token held, one browser trip.
+        const opened: string[] = [];
+        sandbox.openBrowser = async (url) => {
+          opened.push(url);
+          return pistis.browser(url);
+        };
+        expect(
+          (await sandbox.run('--organization', 'acme', 'account', 'login'))
+            .code,
+        ).toBe(0);
+        expect(opened).toHaveLength(1);
+
+        // A slug that isn't one of theirs.
+        const missing = await sandbox.run(
+          '--organization',
+          'globex',
+          'account',
+          'login',
+        );
+        expect(missing.code).toBe(4);
+        expect(missing.stderr).toContain(
+          `You're not a member of an organization "globex".`,
+        );
+      } finally {
+        await polis.stop();
+      }
     });
 
     it('reports a refused sign-in and keeps nothing', async () => {

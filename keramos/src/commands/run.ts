@@ -1,5 +1,7 @@
 import type { Command } from 'commander';
-import { Credentials } from '../auth/credentials.js';
+import { Credentials, isId, resourceFor } from '../auth/credentials.js';
+import { HttpPolis, type Polis } from '../clients/polis/index.js';
+import { resolveOrganization } from '../organizations.js';
 import { Pistis } from '../auth/pistis.js';
 import type { TokenStore } from '../auth/token-store.js';
 import { globalConfigPath } from '../config/files.js';
@@ -31,6 +33,12 @@ export interface Run {
   readonly options: Record<string, unknown>;
   /** Access tokens for this run (made when first asked for). */
   credentials(): Credentials;
+  /** Polis, at the context's URL. */
+  polis(): Polis;
+  /** The context's organization as an ID (a slug resolved through Polis), if one is given. */
+  organizationId(): Promise<string | undefined>;
+  /** The resource the context's organization's token is for (the platform without one). */
+  resource(): Promise<string>;
 }
 
 /** The output format before the context is resolved (for errors resolving it). */
@@ -58,20 +66,28 @@ export function action(
     const output = new Output(deps.io, context.output.value);
     const positional = args.slice(0, -2) as string[];
     let credentials: Credentials | undefined;
-    await handler(
-      {
-        deps,
-        context,
-        output,
-        options,
-        credentials: () =>
-          (credentials ??= new Credentials(
-            new Pistis(context.serviceUrl('pistis').value),
-            deps.tokenStore,
-            deps.env.KERAMOS_API_KEY?.trim() || undefined,
-          )),
-      },
-      ...positional,
-    );
+    let polis: Polis | undefined;
+    let organizationId: Promise<string | undefined> | undefined;
+    const run: Run = {
+      deps,
+      context,
+      output,
+      options,
+      credentials: () =>
+        (credentials ??= new Credentials(
+          new Pistis(context.serviceUrl('pistis').value),
+          deps.tokenStore,
+          deps.env.KERAMOS_API_KEY?.trim() || undefined,
+        )),
+      polis: () => (polis ??= new HttpPolis(context.serviceUrl('polis').value)),
+      organizationId: () =>
+        (organizationId ??= (async () => {
+          const reference = context.organization.value;
+          if (!reference || isId(reference)) return reference;
+          return (await resolveOrganization(run, reference)).organizationId;
+        })()),
+      resource: async () => resourceFor(await run.organizationId()),
+    };
+    await handler(run, ...positional);
   };
 }

@@ -10,12 +10,25 @@ import type { StoredSignIn, TokenStore } from './token-store.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Whether a reference is an ID (else a slug). */
+export const isId = (reference: string) => UUID.test(reference);
+
 /** The resource a token is for: an organization given by ID, else the platform. */
-export function resourceFor(organization: string | undefined): string {
-  return organization && UUID.test(organization)
-    ? organizationResource(organization)
+export function resourceFor(organizationId: string | undefined): string {
+  return organizationId
+    ? organizationResource(organizationId)
     : PLATFORM_RESOURCE;
 }
+
+/** An organization's resource when the reference is an ID (a slug needs Polis). */
+export const organizationResourceOf = (reference: string | undefined) =>
+  reference && isId(reference) ? organizationResource(reference) : undefined;
+
+/** How people read a resource: the platform, or an organization's ID. */
+export const describeResource = (resource: string) =>
+  resource === PLATFORM_RESOURCE
+    ? 'the platform'
+    : `the organization ${resource.split(':').pop()}`;
 
 /** What an access token says, unverified: for showing, never for deciding (services verify). */
 export interface TokenClaims {
@@ -70,6 +83,28 @@ export class Credentials {
       : this.store.read(this.pistis.issuer);
   }
 
+  /** Whether a token for the resource can be had without a browser. */
+  async holds(resource: string): Promise<boolean> {
+    if (this.usesApiKey) return true;
+    const signIn = await this.signIn();
+    return Boolean(signIn?.refreshTokens[resource]);
+  }
+
+  /**
+   * A token for asking about the person themselves (their memberships,
+   * creating an organization): the API key's, else the platform's, else the
+   * preferred resource's, else any the person holds.
+   */
+  async anyAccessToken(preferred?: string): Promise<string> {
+    if (this.usesApiKey) return this.accessToken(PLATFORM_RESOURCE);
+    const held = Object.keys((await this.signIn())?.refreshTokens ?? {});
+    const resource =
+      [PLATFORM_RESOURCE, preferred].find((r) => r && held.includes(r)) ??
+      held[0];
+    if (!resource) throw new NotSignedInError();
+    return this.accessToken(resource);
+  }
+
   async accessToken(resource: string): Promise<string> {
     const cached = this.cache.get(this.apiKey ? 'api-key' : resource);
     if (cached && cached.expiresAt - MARGIN_MS > Date.now())
@@ -85,9 +120,10 @@ export class Credentials {
     const refreshToken = signIn?.refreshTokens[resource];
     if (!signIn || !refreshToken) {
       throw new NotSignedInError(
-        signIn
-          ? `Not signed in to ${resource === PLATFORM_RESOURCE ? 'the platform' : `the organization ${resource.split(':').pop()}`}.`
-          : 'Not signed in.',
+        signIn ? `Not signed in to ${describeResource(resource)}.` : undefined,
+        resource === PLATFORM_RESOURCE || !signIn
+          ? undefined
+          : `Run \`keramos organization use ${resource.split(':').pop()}\`.`,
       );
     }
     let tokens: Tokens;

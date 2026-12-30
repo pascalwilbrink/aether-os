@@ -1,36 +1,36 @@
 import { Command } from 'commander';
-import { claimsOf, resourceFor } from '../auth/credentials.js';
-import { listenOnLoopback } from '../auth/loopback.js';
+import { claimsOf, describeResource, isId } from '../auth/credentials.js';
 import {
   isRefusal,
+  organizationResource,
   PLATFORM_RESOURCE,
-  type PendingSignIn,
 } from '../auth/pistis.js';
-import { CommandFailedError, NotSignedInError, UsageError } from '../errors.js';
+import { signInWithBrowser } from '../auth/sign-in.js';
+import { NotSignedInError, UsageError } from '../errors.js';
+import { resolveOrganization } from '../organizations.js';
 import { action, type Deps, type Run } from './run.js';
-
-const describeResource = (resource: string) =>
-  resource === PLATFORM_RESOURCE
-    ? 'the platform'
-    : `the organization ${resource.split(':').pop()}`;
 
 const time = (date: Date | null) =>
   date ? date.toISOString().replace(/\.\d+Z$/, 'Z') : 'unknown';
 
-/** The organization to sign in to: by ID, until `organization use` resolves slugs (step 4). */
-function signInResource({ context, output }: Run): string {
-  const organization = context.organization.value;
-  const resource = resourceFor(organization);
-  if (organization && resource === PLATFORM_RESOURCE) {
-    output.note(
-      `Signing in to the platform: "${organization}" isn't an organization's ID, and finding one by its slug comes with \`keramos organization use\`.`,
-    );
-  }
-  return resource;
+/**
+ * The resource to sign in to: the context's organization (a slug found among
+ * the person's memberships with a token they hold), else the platform.
+ * Undefined when a slug can't be resolved yet: nothing is held to ask Polis with.
+ */
+async function loginResource(run: Run): Promise<string | undefined> {
+  const reference = run.context.organization.value;
+  if (!reference) return PLATFORM_RESOURCE;
+  if (isId(reference)) return organizationResource(reference);
+  const signIn = await run.credentials().signIn();
+  if (!signIn || !Object.keys(signIn.refreshTokens).length) return undefined;
+  return organizationResource(
+    (await resolveOrganization(run, reference)).organizationId,
+  );
 }
 
 async function login(run: Run): Promise<void> {
-  const { deps, output, options } = run;
+  const { deps, output } = run;
   const credentials = run.credentials();
   if (credentials.usesApiKey) {
     throw new UsageError(
@@ -38,77 +38,40 @@ async function login(run: Run): Promise<void> {
       'Unset it to sign in as yourself.',
     );
   }
-  const { pistis } = credentials;
   // Before any browser: refuse at once where there's nowhere to keep the sign-in.
   await deps.tokenStore.check();
-  const previous = await credentials.signIn();
-  const resource = signInResource(run);
-
-  let pending: PendingSignIn | undefined;
-  const loopback = await listenOnLoopback(() => pending?.state ?? '');
-  try {
-    pending = await pistis.startSignIn(loopback.redirectUri, resource);
-    const url = pending.url.href;
-    const opened = options.browser !== false && (await deps.openBrowser(url));
+  let resource = await loginResource(run);
+  if (!resource) {
+    const reference = run.context.organization.value ?? '';
     output.note(
-      opened
-        ? `Opened your browser to sign in at ${pistis.issuer}. If it didn't open, go to:\n${url}`
-        : `Open this address in a browser to sign in:\n${url}`,
+      `Signing in to the platform first, to find the organization "${reference}" among yours.`,
     );
-    const callback = await loopback.callback(deps.loginTimeoutMs);
-    let tokens;
-    try {
-      tokens = await pistis.finishSignIn(callback, pending);
-    } catch (error) {
-      if (!isRefusal(error)) throw error;
-      const reason =
-        callback.searchParams.get('error_description') ??
-        callback.searchParams.get('error');
-      throw new CommandFailedError(
-        `Pistis refused the sign-in${reason ? `: ${reason}` : ''}.`,
-        resource === PLATFORM_RESOURCE
-          ? undefined
-          : "Check that you're a member of that organization.",
-      );
-    }
-    const identity = tokens.identity;
-    if (!identity || !tokens.refreshToken) {
-      throw new CommandFailedError(
-        'Pistis gave no refresh token, so the sign-in could not be kept.',
-      );
-    }
-    // Another person's sign-in to this platform is replaced, never mixed.
-    const kept = previous?.sub === identity.sub ? previous.refreshTokens : {};
-    await deps.tokenStore.write({
-      issuer: pistis.issuer,
-      sub: identity.sub,
-      name: identity.name,
-      email: identity.email,
-      refreshTokens: { ...kept, [resource]: tokens.refreshToken },
-    });
-    const claims = claimsOf(tokens.accessToken);
-    output.result(
-      {
-        platform: pistis.issuer,
-        sub: identity.sub,
-        name: identity.name,
-        email: identity.email,
-        organizationId: claims.organizationId,
-        organizationRoles: claims.organizationRoles,
-      },
-      () =>
-        `Signed in as ${identity.name ?? identity.sub}${identity.email ? ` <${identity.email}>` : ''} to ${describeResource(resource)}` +
-        (claims.organizationRoles.length
-          ? ` (${claims.organizationRoles.join(', ')}).`
-          : '.'),
+    await signInWithBrowser(run, PLATFORM_RESOURCE);
+    resource = organizationResource(
+      (await resolveOrganization(run, reference)).organizationId,
     );
-  } finally {
-    await loopback.close();
   }
+  const signedIn = await signInWithBrowser(run, resource);
+  const { claims } = signedIn;
+  output.result(
+    {
+      platform: credentials.pistis.issuer,
+      sub: signedIn.sub,
+      name: signedIn.name,
+      email: signedIn.email,
+      organizationId: claims.organizationId,
+      organizationRoles: claims.organizationRoles,
+    },
+    () =>
+      `Signed in as ${signedIn.name ?? signedIn.sub}${signedIn.email ? ` <${signedIn.email}>` : ''} to ${describeResource(resource)}` +
+      (claims.organizationRoles.length
+        ? ` (${claims.organizationRoles.join(', ')}).`
+        : '.'),
+  );
 }
 
 async function logout(run: Run): Promise<void> {
-  const { deps, output, options, context } = run;
+  const { deps, output, options } = run;
   const credentials = run.credentials();
   if (credentials.usesApiKey) {
     output.note(
@@ -122,7 +85,7 @@ async function logout(run: Run): Promise<void> {
     output.result({ signedOut: [] }, () => 'Not signed in.');
     return;
   }
-  const current = resourceFor(context.organization.value);
+  const current = await run.resource();
   const resources = options.all
     ? Object.keys(signIn.refreshTokens)
     : [current].filter((r) => r in signIn.refreshTokens);
@@ -167,12 +130,10 @@ async function logout(run: Run): Promise<void> {
 }
 
 async function whoami(run: Run): Promise<void> {
-  const { output, context } = run;
+  const { output } = run;
   const credentials = run.credentials();
   const signIn = await credentials.signIn();
-  const claims = claimsOf(
-    await credentials.accessToken(resourceFor(context.organization.value)),
-  );
+  const claims = claimsOf(await credentials.accessToken(await run.resource()));
   const data = {
     sub: claims.sub,
     subType: claims.subType,
@@ -194,9 +155,11 @@ async function whoami(run: Run): Promise<void> {
 }
 
 async function status(run: Run): Promise<void> {
-  const { output, context } = run;
+  const { output } = run;
   const credentials = run.credentials();
-  const resource = resourceFor(context.organization.value);
+  const resource = credentials.usesApiKey
+    ? PLATFORM_RESOURCE
+    : await run.resource();
   const platform = credentials.pistis.issuer;
   if (credentials.usesApiKey) {
     const claims = claimsOf(await credentials.accessToken(resource));
@@ -256,7 +219,7 @@ export function accountCommand(deps: Deps): Command {
   account
     .command('login')
     .description(
-      'Sign in in the browser, to the organization given by ID or the platform (remote)',
+      "Sign in in the browser, to the context's organization or the platform (remote)",
     )
     .option(
       '--no-browser',
@@ -264,7 +227,7 @@ export function accountCommand(deps: Deps): Command {
     )
     .addHelpText(
       'after',
-      "\nSigns in with the authorization code flow and PKCE, Pistis's page in your browser coming back to\nKeramos on 127.0.0.1. The sign-in is kept in your system's credential store; where there's none, use\na service account's API key in KERAMOS_API_KEY.\n\nExamples:\n  keramos account login\n  keramos account login --organization 0193c0de-0000-7000-8000-000000000001",
+      "\nSigns in with the authorization code flow and PKCE, Pistis's page in your browser coming back to\nKeramos on 127.0.0.1. The sign-in is kept in your system's credential store; where there's none, use\na service account's API key in KERAMOS_API_KEY.\n\nExamples:\n  keramos account login\n  keramos account login --organization acme",
     )
     .action(action(deps, login));
 

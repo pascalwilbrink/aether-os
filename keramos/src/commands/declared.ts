@@ -13,7 +13,6 @@ interface Declared {
   }[];
 }
 
-const ORGANIZATIONS = 'step 4, organizations';
 const PROJECTS = 'step 6, projects';
 const CLIENTS = 'step 7, clients and services';
 const AGENTS = 'step 8, agents and knowledge';
@@ -24,24 +23,6 @@ const AGENTS = 'step 8, agents and knowledge';
  * brings it. Building one moves it into a resource's own file.
  */
 export const DECLARED: readonly Declared[] = [
-  {
-    resource: 'organization',
-    description: 'Organizations in Polis',
-    actions: [
-      { name: 'list', description: 'Your organizations', step: ORGANIZATIONS },
-      { name: 'show', description: 'One organization', step: ORGANIZATIONS },
-      {
-        name: 'use',
-        description: 'Choose the organization commands act in',
-        step: ORGANIZATIONS,
-      },
-      {
-        name: 'create',
-        description: 'Create an organization (you become its owner)',
-        step: ORGANIZATIONS,
-      },
-    ],
-  },
   {
     resource: 'workspace',
     description: 'A local workspace: keramos.yaml in a directory',

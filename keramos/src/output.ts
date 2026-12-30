@@ -47,12 +47,14 @@ export function writeError(
   error: KeramosError,
 ): void {
   if (format === 'json') {
-    const problem = {
-      type: 'about:blank',
-      title: error.message,
-      ...(error.hint ? { detail: error.hint } : {}),
-      exitCode: error.exitCode,
-    };
+    const problem = error.problem
+      ? { ...error.problem, exitCode: error.exitCode }
+      : {
+          type: 'about:blank',
+          title: error.message,
+          ...(error.hint ? { detail: error.hint } : {}),
+          exitCode: error.exitCode,
+        };
     io.stderr(`${JSON.stringify(problem, null, 2)}\n`);
     return;
   }

@@ -8,7 +8,7 @@
 
 Keramos is one `keramos` command for the people who use [Aether-os](../CLAUDE.md). Developers use it to build agents and integrations, organization owners and admins to manage their organization, and operators to see how the services are doing. It's a client, never a service: it calls the services' public APIs with the signed-in person's token, as Iris does, and every rule stays in the service that owns it.
 
-> **Status: the foundation and signing in are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`); only Pistis is called yet. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
+> **Status: the foundation, signing in and organizations are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`; `organization list`, `show`, `use`, `create`); Pistis and Polis are called. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
 
 ## Trying it
 
@@ -17,6 +17,9 @@ pnpm --filter @aether-os/keramos build
 node keramos/dist/cli.js --help
 node keramos/dist/cli.js profile create production --domain aether.example.com --use
 node keramos/dist/cli.js config list           # every setting, and where it comes from
+node keramos/dist/cli.js account login
+node keramos/dist/cli.js organization list
+node keramos/dist/cli.js organization use acme  # signs in to it, then every command acts there
 ```
 
 ## What it will do

@@ -12,6 +12,9 @@ export class KeramosError extends Error {
     super(message);
     this.name = new.target.name;
   }
+
+  /** The service's problem details (RFC 9457) this error came from, written as is in JSON mode. */
+  problem?: Record<string, unknown>;
 }
 
 /** The command failed: a service refused it, or answered 5xx. */
@@ -41,8 +44,11 @@ export class NotImplementedError extends KeramosError {
 
 /** Not signed in, or the token can't be refreshed. */
 export class NotSignedInError extends KeramosError {
-  constructor(message = 'Not signed in.') {
-    super(message, 3, 'Run `keramos account login`.');
+  constructor(
+    message = 'Not signed in.',
+    hint = 'Run `keramos account login`.',
+  ) {
+    super(message, 3, hint);
   }
 }
 
