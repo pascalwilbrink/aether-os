@@ -19,6 +19,11 @@ calls:
   - iris
   - pistis
   - polis
+# Public for the Android app: its inbox and push subscriptions, with the
+# person's own token (../docs/push.md).
+route:
+  host: kerykes
+  path: /
 config:
   EMAIL_DRIVER: smtp
   PUSH_DRIVER: fcm
