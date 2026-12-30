@@ -228,6 +228,14 @@ export type CreateApiKeyRequest = {
    * Optional; after it, the key stops working.
    */
   expiresAt?: Timestamp | null;
+  /**
+   * Optional (docs/agent-calls.md): the one project the key's tokens are limited to (`project_id`). The service account needs a role there when the key is exchanged.
+   */
+  projectId?: string | null;
+  /**
+   * Optional (docs/agent-calls.md): the only agents the key's tokens may call (`agent_ids`); without it, any agent the service account's roles allow.
+   */
+  agentIds?: Array<string> | null;
 };
 
 export type ApiKeyResponse = {
@@ -240,6 +248,14 @@ export type ApiKeyResponse = {
   prefix: string;
   expiresAt: Timestamp | null;
   lastUsedAt: Timestamp | null;
+  /**
+   * The one project its tokens are limited to, or null for the organization.
+   */
+  projectId: string | null;
+  /**
+   * The only agents its tokens may call, or null for any.
+   */
+  agentIds: Array<string> | null;
   createdBy: string;
   createdAt: Timestamp;
 };

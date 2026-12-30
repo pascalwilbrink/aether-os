@@ -483,11 +483,14 @@ describe('MastraAgentRuntime (Postgres)', () => {
       ['log', 'Execution started (attempt 1)'],
       ['log', 'No sandbox: this agent version runs without one'],
       ['log', expect.stringMatching(/^Agent running \(version \d+\)$/)],
+      // A tool call's start is recorded as it runs, before its step ends.
+      ['tool_call_started', 'submit_artifact started'],
       [
         'model_call',
         expect.stringMatching(/^Model call \(\d+ in, \d+ out\): tool-calls$/),
       ],
       ['tool_call', 'submit_artifact'],
+      ['tool_call_started', 'submit_artifact started'],
       ['model_call', expect.stringMatching(/^Model call/)],
       ['tool_call', 'submit_artifact failed'],
       ['model_call', expect.stringMatching(/: stop$/)],

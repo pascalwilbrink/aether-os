@@ -69,6 +69,14 @@ class ThingsController {
     return { created: true };
   }
 
+  @Post(
+    'organizations/:organizationId/projects/:projectId/agents/:agentId/agui',
+  )
+  @RequirePermission('agent:invoke', { project: 'projectId' })
+  invoke() {
+    return { invoked: true };
+  }
+
   @Get('organizations')
   @PlatformAccess('platform:read')
   organizations() {
@@ -205,6 +213,30 @@ describe('AuthGuard', () => {
       path,
       await tokens.user({ organizationId: ORG, roles: ['admin'] }),
     ).expect(201);
+  });
+
+  it('limits a token naming agents to those agents', async () => {
+    const agent = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a01';
+    const other = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a02';
+    const path = (agentId: string) =>
+      `organizations/${ORG}/projects/${PROJECT}/agents/${agentId}/agui`;
+    const claims = {
+      sub: 'sa-1',
+      sub_type: 'service_account',
+      org_id: ORG,
+      org_roles: ['member'],
+      project_roles: { [PROJECT]: 'editor' },
+    };
+    const limited = await tokens.sign({ ...claims, agent_ids: [agent] });
+    await post(path(agent), limited).expect(201);
+    await post(path(other), limited).expect(404);
+    // Without agent_ids, any agent its role allows.
+    await post(path(other), await tokens.sign(claims)).expect(201);
+    // A viewer may not call agents.
+    await post(
+      path(agent),
+      await tokens.sign({ ...claims, project_roles: { [PROJECT]: 'viewer' } }),
+    ).expect(403);
   });
 
   it('lets platform services in only where routes allow it', async () => {

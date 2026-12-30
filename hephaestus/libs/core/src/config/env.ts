@@ -112,6 +112,22 @@ export const zEnv = z.object({
     .positive()
     .max(14 * 60_000)
     .default(10 * 60_000),
+  /**
+   * How long an execution's activity log is kept after it ended (days);
+   * 0 keeps it for good (docs/tasks.md, Activity).
+   */
+  EXECUTION_EVENTS_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(3650)
+    .default(90),
+  /** How often old activity is deleted; 0 turns it off (tests). */
+  EXECUTION_EVENTS_PRUNE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(60 * 60_000),
   /** How often idle sessions are ended; 0 turns it off (tests). */
   SESSION_REAPER_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
   /**

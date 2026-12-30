@@ -37,6 +37,42 @@ export function apiKeyRequestFrom(
   };
 }
 
+/** The most agents one key may name (Pistis's limit). */
+export const MAX_KEY_AGENTS = 50;
+
+/**
+ * What a new key's tokens are limited to (docs/agent-calls.md): one
+ * project, or the organization ("" in the form); and the agents they may
+ * call, or any (none checked).
+ */
+export function apiKeyScopeFrom(
+  projectId: string,
+  agentIds: string[],
+): { projectId: string | null; agentIds: string[] | null } | { error: string } {
+  const agents = [...new Set(agentIds.filter(Boolean))];
+  if (agents.length > MAX_KEY_AGENTS) {
+    return { error: `Choose at most ${MAX_KEY_AGENTS} agents.` };
+  }
+  return {
+    projectId: projectId || null,
+    agentIds: agents.length > 0 ? agents : null,
+  };
+}
+
+/** What a key reaches, in words: its project and agents, by name. */
+export function apiKeyScopeLabel(
+  key: Pick<ApiKey, "projectId" | "agentIds">,
+  projectName: (id: string) => string | undefined,
+  agentName: (id: string) => string | undefined,
+): string {
+  const where = key.projectId
+    ? `project ${projectName(key.projectId) ?? "(deleted)"}`
+    : "the whole organization";
+  if (!key.agentIds) return `Reaches ${where}`;
+  const names = key.agentIds.map((id) => agentName(id) ?? "an archived agent");
+  return `Reaches ${where}; calls only ${names.join(", ")}`;
+}
+
 export const isExpired = (key: Pick<ApiKey, "expiresAt">, now: Date) =>
   key.expiresAt !== null && new Date(key.expiresAt).getTime() <= now.getTime();
 

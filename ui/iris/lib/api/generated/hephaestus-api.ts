@@ -623,6 +623,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The execution's activity as server-sent events (docs/tasks.md,
+         *     Activity), instead of asking again: each event as `event: activity`
+         *     with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+         *     data, oldest first, from after `after` (or the `Last-Event-ID` a
+         *     reconnecting client sends); once the execution is no longer
+         *     `provisioning` or `running` and everything is sent, `event: end`
+         *     with `{ "executionStatus": … }`, and the stream closes. Comments keep
+         *     it alive. Refusals before the stream are problem details.
+         */
+        get: operations["streamExecutionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used": {
         parameters: {
             query?: never;
@@ -1272,7 +1303,14 @@ export interface paths {
          *     (`{ messageId, author }`), as every message of the run does. With
          *     `forwardedProps.memberAgentId`, the person addresses that member
          *     directly instead (`allowDirectInteraction`; else, or for an agent
-         *     that isn't a member, `SESSION_MEMBER_INVALID`).
+         *     that isn't a member, `SESSION_MEMBER_INVALID`). With
+         *     `forwardedProps.discussion` the person asks the facilitator for
+         *     another round (`another_round`) or to stop the discussion (`stop`:
+         *     no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+         *     the council holds no rounds or none are left. In a round whose
+         *     members answer independently (`allowAgentResponses` off), they
+         *     answer at the same time; each answer is streamed once it's
+         *     complete, in the round's order.
          *
          *     The agent runs with a session token Hephaestus obtains from Pistis
          *     for the caller (read-only: the agent sees what the caller can see,
@@ -1288,6 +1326,44 @@ export interface paths {
          *     runs no more (`SESSION_ENDED`).
          */
         post: operations["runSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Calling an agent from an organization's own systems over AG-UI
+         *     (`../docs/agent-calls.md`), with a service account's token from its
+         *     API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+         *     protocol as `…/sessions/{sessionId}/runs`, without creating a
+         *     session first: `threadId` (a UUID the caller chooses) is the
+         *     session. A `threadId` not seen before opens a session with the
+         *     agent's published version pinned, started by the caller; one seen
+         *     before continues it, only for the caller who opened it with the same
+         *     agent (anyone else's, or another agent's, is a 404). The caller's own
+         *     token only: not a task's or a session's (403).
+         *
+         *     The agent runs with a session token Pistis issues for the service
+         *     account (read-only, like a person's; its model calls rest on
+         *     `agent:invoke`), metered and budgeted in the project like any
+         *     session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+         *     a new `threadId` starts afresh. Councils aren't called this way yet.
+         */
+        post: operations["invokeAgent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1331,7 +1407,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -2626,10 +2702,12 @@ export interface components {
          * @description `log`: a step of the runner (the sandbox, the repository, input
          *     files, verification, pushing commits, how it ended);
          *     `model_call`: one call to the model (its tokens, what it said);
-         *     `tool_call`: one tool the agent called (its input and output).
+         *     `tool_call_started`: a tool call starting (its input), before it
+         *     returns; `tool_call`: one tool the agent called, once it's done (its
+         *     input and output).
          * @enum {string}
          */
-        ExecutionEventType: "log" | "model_call" | "tool_call";
+        ExecutionEventType: "log" | "model_call" | "tool_call_started" | "tool_call";
         ExecutionEvent: {
             /** @description Its place within the execution. */
             sequence: number;
@@ -3285,10 +3363,21 @@ export interface components {
             }[];
             /** @description The frontend's shared state (AG-UI): given to the agent as context for this run. */
             state?: unknown;
-            /** @description In a council session, `memberAgentId` addresses that member directly; anything else is ignored. */
+            /** @description In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored. */
             forwardedProps?: {
                 /** Format: uuid */
                 memberAgentId?: string;
+                /**
+                 * @description What the person asks of the council's discussion in this run
+                 *     (docs/councils.md, Deliberation rounds): `another_round`, the
+                 *     facilitator holds one now; `stop`, it starts no round in the
+                 *     turn, concludes an open one and sums up. Only in a council
+                 *     session that holds rounds, not with `memberAgentId`, and
+                 *     another round only while rounds are left; else
+                 *     `SESSION_DISCUSSION_INVALID`.
+                 * @enum {string}
+                 */
+                discussion?: "another_round" | "stop";
             };
         };
         AguiMessage: {
@@ -4524,6 +4613,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    streamExecutionEvents: {
+        parameters: {
+            query?: {
+                /** @description Only events after this sequence number (0, the default, for all). */
+                after?: number;
+            };
+            header?: {
+                /** @description The last sequence seen, when reconnecting (wins over `after`). */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+                executionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listTaskKnowledgeUsed: {
         parameters: {
             query?: {
@@ -5706,6 +5830,41 @@ export interface operations {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
                 sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAgentInput"];
+            };
+        };
+        responses: {
+            /** @description The run's AG-UI events, as server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    invokeAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                agentId: components["parameters"]["AgentId"];
             };
             cookie?: never;
         };

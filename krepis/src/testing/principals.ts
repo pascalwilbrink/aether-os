@@ -15,6 +15,7 @@ export function testPrincipal(overrides: Partial<Principal> = {}): Principal {
     agentId: null,
     agentVersionId: null,
     sessionId: null,
+    agentIds: null,
     actor: null,
     scopes: ['platform:read', 'platform:manage'],
     ...overrides,

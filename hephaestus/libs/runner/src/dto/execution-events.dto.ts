@@ -3,6 +3,7 @@ import {
   zExecutionEventPage,
   zListExecutionEventsPath,
   zListExecutionEventsQuery,
+  zStreamExecutionEventsQuery,
 } from '@hephaestus/core';
 
 /** `:organizationId`, `:projectId`, `:taskId` and `:executionId`. */
@@ -13,3 +14,6 @@ export class ListExecutionEventsQuery extends createZodDto(
   zListExecutionEventsQuery,
 ) {}
 export class ExecutionEventPage extends createZodDto(zExecutionEventPage) {}
+export class StreamExecutionEventsQuery extends createZodDto(
+  zStreamExecutionEventsQuery,
+) {}

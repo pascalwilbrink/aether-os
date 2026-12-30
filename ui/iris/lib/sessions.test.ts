@@ -301,6 +301,22 @@ describe("a run as Hephaestus takes it", () => {
     expect(bare).not.toHaveProperty("forwardedProps");
     expect(typeof bare.runId).toBe("string");
   });
+
+  it("passes on a request about a council's discussion, and nothing else", () => {
+    expect(
+      sessionRunBody({ forwardedProps: { discussion: "another_round" } }, "s")
+        .forwardedProps,
+    ).toEqual({ discussion: "another_round" });
+    expect(
+      sessionRunBody(
+        { forwardedProps: { discussion: "stop", memberAgentId: "a" } },
+        "s",
+      ).forwardedProps,
+    ).toEqual({ memberAgentId: "a", discussion: "stop" });
+    expect(
+      sessionRunBody({ forwardedProps: { discussion: "louder" } }, "s"),
+    ).not.toHaveProperty("forwardedProps");
+  });
 });
 
 describe("the copilot's session announced", () => {

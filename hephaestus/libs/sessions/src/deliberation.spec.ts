@@ -123,4 +123,46 @@ describe('Deliberation', () => {
     });
     expect(deliberation.describe()).toBe('');
   });
+
+  describe("the person's requests", () => {
+    it('asks the facilitator for another round, while rounds are left', () => {
+      expect(
+        Deliberation.requestProblem(settings, 1, 'another_round'),
+      ).toBeNull();
+      expect(
+        Deliberation.requestProblem(settings, 2, 'another_round'),
+      ).toContain('has had its 2 rounds');
+      const deliberation = new Deliberation(settings, [], 'another_round');
+      expect(deliberation.describe()).toContain(
+        'The person asked for another round',
+      );
+      started(deliberation);
+    });
+
+    it('stops the discussion: no round starts, an open one can still be concluded', () => {
+      expect(Deliberation.requestProblem(settings, 2, 'stop')).toBeNull();
+      const before = new Deliberation(settings, []);
+      const open = started(before);
+      const deliberation = new Deliberation(settings, [open], 'stop');
+      expect(deliberation.describe()).toContain(
+        'The person asked to stop the discussion',
+      );
+      expect(deliberation.start('More?', [members[0]], now)).toEqual({
+        refused: expect.stringContaining('asked to stop the discussion'),
+      });
+      expect(deliberation.conclude('Where we are.', now)).toMatchObject({
+        status: 'concluded',
+      });
+    });
+
+    it('refuses both where the council holds no rounds', () => {
+      const off = { ...settings, allowed: false };
+      expect(Deliberation.requestProblem(off, 0, 'stop')).toContain(
+        "doesn't hold deliberation rounds",
+      );
+      expect(Deliberation.requestProblem(off, 0, 'another_round')).toContain(
+        "doesn't hold deliberation rounds",
+      );
+    });
+  });
 });

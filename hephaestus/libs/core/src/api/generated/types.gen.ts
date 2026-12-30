@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
+export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_DISCUSSION_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -1524,10 +1524,12 @@ export type KnowledgeUsePage = PageMeta & {
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
  * `model_call`: one call to the model (its tokens, what it said);
- * `tool_call`: one tool the agent called (its input and output).
+ * `tool_call_started`: a tool call starting (its input), before it
+ * returns; `tool_call`: one tool the agent called, once it's done (its
+ * input and output).
  *
  */
-export type ExecutionEventType = 'log' | 'model_call' | 'tool_call';
+export type ExecutionEventType = 'log' | 'model_call' | 'tool_call_started' | 'tool_call';
 
 export type ExecutionEvent = {
     /**
@@ -2340,10 +2342,21 @@ export type RunAgentInput = {
      */
     state?: unknown;
     /**
-     * In a council session, `memberAgentId` addresses that member directly; anything else is ignored.
+     * In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored.
      */
     forwardedProps?: {
         memberAgentId?: string;
+        /**
+         * What the person asks of the council's discussion in this run
+         * (docs/councils.md, Deliberation rounds): `another_round`, the
+         * facilitator holds one now; `stop`, it starts no round in the
+         * turn, concludes an open one and sums up. Only in a council
+         * session that holds rounds, not with `memberAgentId`, and
+         * another round only while rounds are left; else
+         * `SESSION_DISCUSSION_INVALID`.
+         *
+         */
+        discussion?: 'another_round' | 'stop';
     };
 };
 
@@ -4370,6 +4383,68 @@ export type ListExecutionEventsResponses = {
 };
 
 export type ListExecutionEventsResponse = ListExecutionEventsResponses[keyof ListExecutionEventsResponses];
+
+export type StreamExecutionEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * The last sequence seen, when reconnecting (wins over `after`).
+         */
+        'Last-Event-ID'?: string;
+    };
+    path: {
+        organizationId: string;
+        projectId: string;
+        taskId: string;
+        executionId: string;
+    };
+    query?: {
+        /**
+         * Only events after this sequence number (0, the default, for all).
+         */
+        after?: number;
+    };
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream';
+};
+
+export type StreamExecutionEventsErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type StreamExecutionEventsError = StreamExecutionEventsErrors[keyof StreamExecutionEventsErrors];
+
+export type StreamExecutionEventsResponses = {
+    /**
+     * The stream
+     */
+    200: string;
+};
+
+export type StreamExecutionEventsResponse = StreamExecutionEventsResponses[keyof StreamExecutionEventsResponses];
 
 export type ListTaskKnowledgeUsedData = {
     body?: never;
@@ -6456,3 +6531,69 @@ export type RunSessionResponses = {
 };
 
 export type RunSessionResponse = RunSessionResponses[keyof RunSessionResponses];
+
+export type InvokeAgentData = {
+    body: RunAgentInput;
+    path: {
+        organizationId: string;
+        projectId: string;
+        agentId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui';
+};
+
+export type InvokeAgentErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type InvokeAgentError = InvokeAgentErrors[keyof InvokeAgentErrors];
+
+export type InvokeAgentResponses = {
+    /**
+     * The run's AG-UI events, as server-sent events.
+     */
+    200: string;
+};
+
+export type InvokeAgentResponse = InvokeAgentResponses[keyof InvokeAgentResponses];

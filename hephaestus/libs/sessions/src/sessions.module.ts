@@ -31,6 +31,7 @@ import { SessionEntity } from './session.entity.js';
 import { SessionMapper } from './session.mapper.js';
 import { SESSION_OPTIONS, type SessionOptions } from './session.options.js';
 import { MeetingSessionsController } from './meeting-sessions.controller.js';
+import { AgentCallsController } from './agent-calls.controller.js';
 import { SessionsController } from './sessions.controller.js';
 import { SessionsService } from './sessions.service.js';
 import { SessionSubjects } from './session-subjects.js';
@@ -58,7 +59,11 @@ import { SessionSubjects } from './session-subjects.js';
     SkillsModule,
     TasksModule,
   ],
-  controllers: [SessionsController, MeetingSessionsController],
+  controllers: [
+    SessionsController,
+    MeetingSessionsController,
+    AgentCallsController,
+  ],
   providers: [
     {
       provide: SESSION_OPTIONS,

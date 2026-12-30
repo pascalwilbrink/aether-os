@@ -13,11 +13,19 @@ import { DEFAULT_KEY_EXPIRY, KEY_EXPIRY_CHOICES } from "@/lib/api-keys";
 
 import type { ApiKeyFormState } from "./actions";
 
-/** A new API key: what it's for and how long it lasts; then the key, shown once. */
+/**
+ * A new API key: what it's for, how long it lasts, and optionally the one
+ * project and the agents its tokens are limited to (docs/agent-calls.md);
+ * then the key, shown once.
+ */
 export function NewApiKeyForm({
   action,
+  projects,
+  agents,
 }: {
   action: (state: ApiKeyFormState, form: FormData) => Promise<ApiKeyFormState>;
+  projects: { id: string; name: string }[];
+  agents: { id: string; name: string }[];
 }) {
   const [state, run, pending] = useActionState(action, {});
   const typed = state.values?.text;
@@ -52,6 +60,38 @@ export function NewApiKeyForm({
             </select>
           </label>
         </div>
+        <label className="block text-sm">
+          Limited to
+          <select
+            key={typed?.projectId}
+            name="projectId"
+            defaultValue={typed?.projectId ?? ""}
+            className={inputClass}
+          >
+            <option value="">The whole organization</option>
+            {projects.map(({ id, name }) => (
+              <option key={id} value={id}>
+                Project {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {agents.length > 0 ? (
+          <fieldset className="text-sm">
+            <legend>Agents it may call</legend>
+            <p className="text-zinc-500">
+              None checked: any agent the account&apos;s role lets it call.
+            </p>
+            <div className="mt-1 grid gap-1 sm:grid-cols-2">
+              {agents.map(({ id, name }) => (
+                <label key={id} className="flex items-center gap-2">
+                  <input type="checkbox" name="agentIds" value={id} />
+                  {name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <button type="submit" disabled={pending} className={buttonClass}>
           {pending ? "Creating…" : "Create API key"}
         </button>
@@ -92,7 +132,12 @@ function CreatedKey({ name, key }: { name: string; key: string }) {
       <p className="text-zinc-600 dark:text-zinc-400">
         Exchange it for an access token at Pistis&apos;s token endpoint (token
         exchange, client <code>api-key</code>). Keep it in a secret store, never
-        in code.
+        in code. With it, an editor&apos;s account calls a project&apos;s agents
+        over AG-UI at Hephaestus&apos;s{" "}
+        <code>
+          …/projects/&#123;projectId&#125;/agents/&#123;agentId&#125;/agui
+        </code>
+        .
       </p>
     </div>
   );

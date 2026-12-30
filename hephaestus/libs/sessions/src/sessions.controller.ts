@@ -227,26 +227,37 @@ export class SessionsController {
       projectId,
       sessionId,
       input,
-      authorization.replace(/^Bearer\s+/i, ''),
+      bearer(authorization),
     );
-    response.status(HttpStatus.OK);
-    response.setHeader('content-type', 'text/event-stream; charset=utf-8');
-    response.setHeader('cache-control', 'no-cache, no-transform');
-    response.setHeader('x-accel-buffering', 'no');
-    response.flushHeaders();
-    const client = new AbortController();
-    response.on('close', () => {
-      if (!response.writableFinished) {
-        client.abort(
-          new SessionRunError('The client went away.', 'RUN_STOPPED'),
-        );
-      }
-    });
-    await run.stream((event) => {
-      if (!response.writableEnded) {
-        response.write(sse(event));
-      }
-    }, client.signal);
-    response.end();
+    await streamRun(run, response);
   }
+}
+
+/** The caller's own token, which Pistis exchanges for the session token. */
+export function bearer(authorization: string): string {
+  return authorization.replace(/^Bearer\s+/i, '');
+}
+
+/** Streams a run's AG-UI events as server-sent events until it ends. */
+export async function streamRun(
+  run: Awaited<ReturnType<SessionRunsService['start']>>,
+  response: Response,
+): Promise<void> {
+  response.status(HttpStatus.OK);
+  response.setHeader('content-type', 'text/event-stream; charset=utf-8');
+  response.setHeader('cache-control', 'no-cache, no-transform');
+  response.setHeader('x-accel-buffering', 'no');
+  response.flushHeaders();
+  const client = new AbortController();
+  response.on('close', () => {
+    if (!response.writableFinished) {
+      client.abort(new SessionRunError('The client went away.', 'RUN_STOPPED'));
+    }
+  });
+  await run.stream((event) => {
+    if (!response.writableEnded) {
+      response.write(sse(event));
+    }
+  }, client.signal);
+  response.end();
 }

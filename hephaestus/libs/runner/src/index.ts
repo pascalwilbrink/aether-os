@@ -4,6 +4,7 @@ export * from './executions.service.js';
 export * from './execution-history.js';
 export * from './execution-activity.js';
 export * from './execution-events.service.js';
+export * from './execution-events-pruner.js';
 export * from './agent-runtime.js';
 export * from './agent-reviewer.js';
 export * from './sandbox-provisioner.js';

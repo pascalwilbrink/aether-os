@@ -145,6 +145,21 @@ export class ExecutionActivity {
     });
   }
 
+  /** A tool call starting (its end is the step's `tool_call`). */
+  toolCallStarted(call: { toolName: string; input?: unknown }): void {
+    this.record({
+      type: 'tool_call_started',
+      level: 'info',
+      message: `${call.toolName} started`,
+      toolName: call.toolName,
+      input: excerpt(call.input),
+      output: null,
+      text: null,
+      inputTokens: null,
+      outputTokens: null,
+    });
+  }
+
   /** Waits for what was recorded so far to be written (tests, the end of a run). */
   flush(): Promise<void> {
     return this.writing;

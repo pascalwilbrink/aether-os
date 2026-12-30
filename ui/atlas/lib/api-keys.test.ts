@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { ApiKey } from "./api/pistis";
-import { apiKeyRequestFrom, isExpired, sortedKeys } from "./api-keys";
+import {
+  apiKeyRequestFrom,
+  apiKeyScopeFrom,
+  apiKeyScopeLabel,
+  isExpired,
+  sortedKeys,
+} from "./api-keys";
 
 const NOW = new Date("2026-12-24T12:00:00.000Z");
 
@@ -16,6 +22,8 @@ const key = (
   prefix: `aos_${id}`,
   expiresAt,
   lastUsedAt: null,
+  projectId: null,
+  agentIds: null,
   createdBy: "u",
   createdAt,
 });
@@ -64,5 +72,45 @@ describe("keys", () => {
       "old",
       "expired",
     ]);
+  });
+});
+
+describe("apiKeyScopeFrom", () => {
+  it("takes the organization and any agent when nothing is chosen", () => {
+    expect(apiKeyScopeFrom("", [])).toEqual({
+      projectId: null,
+      agentIds: null,
+    });
+  });
+
+  it("keeps a project and the agents checked, once each", () => {
+    expect(apiKeyScopeFrom("p1", ["a1", "a2", "a1"])).toEqual({
+      projectId: "p1",
+      agentIds: ["a1", "a2"],
+    });
+  });
+
+  it("refuses more agents than Pistis takes", () => {
+    const many = Array.from({ length: 51 }, (_, i) => `a${i}`);
+    expect(apiKeyScopeFrom("", many)).toEqual({
+      error: "Choose at most 50 agents.",
+    });
+  });
+});
+
+describe("apiKeyScopeLabel", () => {
+  const names = new Map([
+    ["p1", "Support"],
+    ["a1", "Helpdesk"],
+  ]);
+  const name = (id: string) => names.get(id);
+
+  it("says what a key reaches", () => {
+    expect(
+      apiKeyScopeLabel({ projectId: null, agentIds: null }, name, name),
+    ).toBe("Reaches the whole organization");
+    expect(
+      apiKeyScopeLabel({ projectId: "p1", agentIds: ["a1", "a9"] }, name, name),
+    ).toBe("Reaches project Support; calls only Helpdesk, an archived agent");
   });
 });

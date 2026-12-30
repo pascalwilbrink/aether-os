@@ -108,6 +108,10 @@ const PROJECT_PERMISSIONS = {
   // Starting and using sessions with agents (copilot, voice, councils:
   // docs/interaction.md); a session token's model calls rest on it.
   'session:use': ['admin', 'approver', 'editor', 'viewer'],
+  // Calling the project's agents from an organization's own systems, with a
+  // service account's API key (docs/agent-calls.md); its sessions' model
+  // calls rest on it, so it goes with model:invoke.
+  'agent:invoke': ['admin', 'approver', 'editor'],
   // A project's work items in Ergon (ergon/CLAUDE.md): reading them, and
   // creating, changing, assigning and transitioning them.
   'work:read': ['admin', 'approver', 'editor', 'viewer'],
@@ -308,6 +312,8 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
   'repository:token':
     'Get a short-lived token for a linked repository (tasks’ tokens only).',
   'session:use': 'Start and use sessions with agents and councils.',
+  'agent:invoke':
+    'Call the project’s agents over AG-UI with an API key (service accounts).',
   'work:read': 'Read the project’s work items.',
   'work:write': 'Create, change, assign and move the project’s work items.',
   'meeting:read': 'Read the project’s meetings.',

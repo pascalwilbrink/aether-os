@@ -109,6 +109,10 @@ import type {
   GetWorkspaceData,
   GetWorkspaceErrors,
   GetWorkspaceResponses,
+  InvokeAgentData,
+  InvokeAgentErrors,
+  InvokeAgentResponse,
+  InvokeAgentResponses,
   ListCouncilPlansData,
   ListCouncilPlansErrors,
   ListCouncilPlansResponses,
@@ -206,6 +210,10 @@ import type {
   SetToolServerCredentialData,
   SetToolServerCredentialErrors,
   SetToolServerCredentialResponses,
+  StreamExecutionEventsData,
+  StreamExecutionEventsErrors,
+  StreamExecutionEventsResponse,
+  StreamExecutionEventsResponses,
   SuspendWorkspaceData,
   SuspendWorkspaceErrors,
   SuspendWorkspaceResponses,
@@ -869,6 +877,34 @@ export const listExecutionEvents = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events',
+    ...options,
+  });
+
+/**
+ * The execution's activity as server-sent events (docs/tasks.md,
+ * Activity), instead of asking again: each event as `event: activity`
+ * with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+ * data, oldest first, from after `after` (or the `Last-Event-ID` a
+ * reconnecting client sends); once the execution is no longer
+ * `provisioning` or `running` and everything is sent, `event: end`
+ * with `{ "executionStatus": … }`, and the stream closes. Comments keep
+ * it alive. Refusals before the stream are problem details.
+ *
+ */
+export const streamExecutionEvents = <ThrowOnError extends boolean = false>(
+  options: Options<
+    StreamExecutionEventsData,
+    ThrowOnError,
+    StreamExecutionEventsResponse
+  >,
+): Promise<ServerSentEventsResult<StreamExecutionEventsResponses>> =>
+  (options.client ?? client).sse.get<
+    StreamExecutionEventsResponses,
+    StreamExecutionEventsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream',
     ...options,
   });
 
@@ -1694,7 +1730,14 @@ export const endSession = <ThrowOnError extends boolean = false>(
  * (`{ messageId, author }`), as every message of the run does. With
  * `forwardedProps.memberAgentId`, the person addresses that member
  * directly instead (`allowDirectInteraction`; else, or for an agent
- * that isn't a member, `SESSION_MEMBER_INVALID`).
+ * that isn't a member, `SESSION_MEMBER_INVALID`). With
+ * `forwardedProps.discussion` the person asks the facilitator for
+ * another round (`another_round`) or to stop the discussion (`stop`:
+ * no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+ * the council holds no rounds or none are left. In a round whose
+ * members answer independently (`allowAgentResponses` off), they
+ * answer at the same time; each answer is streamed once it's
+ * complete, in the round's order.
  *
  * The agent runs with a session token Hephaestus obtains from Pistis
  * for the caller (read-only: the agent sees what the caller can see,
@@ -1720,6 +1763,42 @@ export const runSession = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/runs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Calling an agent from an organization's own systems over AG-UI
+ * (`../docs/agent-calls.md`), with a service account's token from its
+ * API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+ * protocol as `…/sessions/{sessionId}/runs`, without creating a
+ * session first: `threadId` (a UUID the caller chooses) is the
+ * session. A `threadId` not seen before opens a session with the
+ * agent's published version pinned, started by the caller; one seen
+ * before continues it, only for the caller who opened it with the same
+ * agent (anyone else's, or another agent's, is a 404). The caller's own
+ * token only: not a task's or a session's (403).
+ *
+ * The agent runs with a session token Pistis issues for the service
+ * account (read-only, like a person's; its model calls rest on
+ * `agent:invoke`), metered and budgeted in the project like any
+ * session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+ * a new `threadId` starts afresh. Councils aren't called this way yet.
+ *
+ */
+export const invokeAgent = <ThrowOnError extends boolean = false>(
+  options: Options<InvokeAgentData, ThrowOnError, InvokeAgentResponse>,
+): Promise<ServerSentEventsResult<InvokeAgentResponses>> =>
+  (options.client ?? client).sse.post<
+    InvokeAgentResponses,
+    InvokeAgentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui',
     ...options,
     headers: {
       'Content-Type': 'application/json',

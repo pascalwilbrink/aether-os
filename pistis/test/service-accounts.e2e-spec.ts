@@ -159,6 +159,8 @@ describe('Service accounts and token exchange (e2e)', () => {
       name: 'CI',
       prefix: key.prefix,
       expiresAt: '2099-01-01T00:00:00.000Z',
+      projectId: null,
+      agentIds: null,
     });
     // Never the key itself.
     expect(JSON.stringify(events)).not.toContain(key.key);
@@ -254,6 +256,103 @@ describe('Service accounts and token exchange (e2e)', () => {
       .send({ name: 'x' })
       .expect(409);
     expect(refused.body.code).toBe('SERVICE_ACCOUNT_DISABLED');
+  });
+
+  it('limits a key to a project and agents, and calls agents with its sessions (docs/agent-calls.md)', async () => {
+    const AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a2';
+    const OTHER_AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a3';
+    const SESSION = '0193a1b2-c3d4-7e5f-8a9b-0000000000b1';
+    const OTHER_PROJECT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
+    const account = await createAccount('Support desk');
+    polis
+      .addMember(account.id, ORG, ['member'])
+      .grantProject(account.id, ORG, PROJECT, 'editor')
+      .grantProject(account.id, ORG, OTHER_PROJECT, 'viewer');
+    const scoped = await createKey(account.id, {
+      name: 'Support desk',
+      projectId: PROJECT,
+      agentIds: [AGENT, AGENT],
+    });
+    expect(scoped).toMatchObject({ projectId: PROJECT, agentIds: [AGENT] });
+    const keys = await admin.get(`${base}/${account.id}/api-keys`).expect(200);
+    expect(keys.body.items[0]).toMatchObject({
+      projectId: PROJECT,
+      agentIds: [AGENT],
+    });
+
+    const token = (await exchangeKey(scoped.key).expect(200)).body
+      .access_token as string;
+    expect(decodeJwt(token)).toMatchObject({
+      sub: account.id,
+      project_id: PROJECT,
+      agent_ids: [AGENT],
+    });
+    await expect(app.get(TokenVerifier).verify(token)).resolves.toMatchObject({
+      projectId: PROJECT,
+      agentIds: [AGENT],
+    });
+
+    const session = (subject: string, extra: Record<string, string> = {}) =>
+      request(app.getHttpServer())
+        .post('/oidc/token')
+        .auth('hephaestus', 'hephaestus-test-secret')
+        .type('form')
+        .send({
+          grant_type: EXCHANGE,
+          subject_token: subject,
+          subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+          project_id: PROJECT,
+          session_id: SESSION,
+          agent_id: AGENT,
+          ...extra,
+        });
+    const res = await session(token).expect(200);
+    expect(decodeJwt(res.body.access_token)).toMatchObject({
+      sub: account.id,
+      sub_type: 'service_account',
+      org_id: ORG,
+      project_id: PROJECT,
+      session_id: SESSION,
+      agent_id: AGENT,
+      agent_ids: [AGENT],
+      act: { sub: 'hephaestus', sub_type: 'service' },
+    });
+    // Not another agent, nor another project, than the key's.
+    expect(
+      (await session(token, { agent_id: OTHER_AGENT }).expect(400)).body.error,
+    ).toBe('invalid_target');
+    expect(
+      (await session(token, { project_id: OTHER_PROJECT }).expect(400)).body
+        .error,
+    ).toBe('invalid_target');
+    // A session token can't be exchanged again.
+    expect(
+      (await session(res.body.access_token as string).expect(400)).body.error,
+    ).toBe('invalid_grant');
+
+    // An organization-wide key: any agent, but only where its role grants
+    // agent:invoke (a viewer doesn't).
+    const wide = (
+      await exchangeKey((await createKey(account.id)).key).expect(200)
+    ).body.access_token as string;
+    await session(wide, { agent_id: OTHER_AGENT }).expect(200);
+    expect(
+      (await session(wide, { project_id: OTHER_PROJECT }).expect(400)).body
+        .error,
+    ).toBe('invalid_target');
+
+    // A key for a project the account has no role in: no token.
+    const elsewhere = await createKey(account.id, {
+      name: 'x',
+      projectId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62',
+    });
+    expect((await exchangeKey(elsewhere.key).expect(400)).body.error).toBe(
+      'invalid_target',
+    );
+
+    // A disabled account's token no longer opens sessions.
+    await admin.post(`${base}/${account.id}/disable`).expect(200);
+    expect((await session(wide).expect(400)).body.error).toBe('invalid_grant');
   });
 
   it('issues Hephaestus task tokens, limited to the project and task', async () => {

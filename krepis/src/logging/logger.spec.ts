@@ -51,6 +51,7 @@ const principal: Principal = {
   agentId: null,
   agentVersionId: null,
   sessionId: null,
+  agentIds: null,
   actor: null,
   scopes: [],
 };

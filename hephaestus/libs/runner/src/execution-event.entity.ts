@@ -11,7 +11,10 @@ export type ExecutionEventLevel = ApiTypes.ExecutionEvent['level'];
  * text is redacted and shortened before it's kept.
  */
 @Entity({ name: 'execution_events' })
-@Check('ck_execution_events_type', `type IN ('log', 'model_call', 'tool_call')`)
+@Check(
+  'ck_execution_events_type',
+  `type IN ('log', 'model_call', 'tool_call_started', 'tool_call')`,
+)
 @Check('ck_execution_events_level', `level IN ('info', 'warn', 'error')`)
 @Index(
   'uq_execution_events_execution_id_sequence',

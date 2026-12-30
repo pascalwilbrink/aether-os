@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { apiKeyRequestFrom } from "@/lib/api-keys";
+import { apiKeyRequestFrom, apiKeyScopeFrom } from "@/lib/api-keys";
 import { messageOf } from "@/lib/api/messages";
 import { createApiKey, revokeApiKey } from "@/lib/api/pistis";
 import { requireAdmin } from "@/lib/auth/current";
@@ -36,12 +36,19 @@ export async function createApiKeyAction(
     new Date(),
   );
   if ("error" in request) return { error: request.error, values };
+  const scope = apiKeyScopeFrom(
+    textOf(form, "projectId"),
+    form
+      .getAll("agentIds")
+      .filter((value): value is string => typeof value === "string"),
+  );
+  if ("error" in scope) return { error: scope.error, values };
   try {
     const created = await createApiKey(
       accessToken,
       organizationId,
       serviceAccountId,
-      request,
+      { ...request, ...scope },
     );
     revalidatePath(path);
     return { created: { name: created.name, key: created.key } };

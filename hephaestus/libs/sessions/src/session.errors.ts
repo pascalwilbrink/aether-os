@@ -31,6 +31,13 @@ export class SessionMemberInvalidError extends DomainError {
   }
 }
 
+/** Asking a session's discussion for something it can't do (another round, stopping). */
+export class SessionDiscussionInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'SESSION_DISCUSSION_INVALID');
+  }
+}
+
 /** Deciding on a plan that isn't waiting for a decision. */
 export class PlanNotProposedError extends DomainError {
   constructor(planId: string, status: string) {

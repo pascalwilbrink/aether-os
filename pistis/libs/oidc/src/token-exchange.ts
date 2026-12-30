@@ -56,6 +56,22 @@ export const AUTOMATION_TOKEN = 'automation-token';
 const AUTOMATION_TOKEN_MAX_TTL = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+interface UserSubject {
+  sub_type: 'user';
+  sub: string;
+  org_id: string;
+  auth_time?: number;
+  amr?: string[];
+}
+
+interface ServiceAccountSubject {
+  sub_type: 'service_account';
+  sub: string;
+  org_id: string;
+  project_id?: string;
+  agent_ids?: string[];
+}
+
 /**
  * Token exchange at `/oidc/token` (docs/identity.md, Tokens), for service
  * accounts:
@@ -175,7 +191,12 @@ export class TokenExchange {
         );
       }
       const ttl = this.config.get('ACCESS_TOKEN_TTL_SECONDS', { infer: true });
-      return this.issue(identity, ttl, {});
+      // A key may limit its tokens to a project and to agents
+      // (docs/agent-calls.md).
+      return this.issue(identity, ttl, {
+        ...(identity.projectId ? { projectId: identity.projectId } : {}),
+        ...(identity.agentIds ? { agentIds: identity.agentIds } : {}),
+      });
     }
 
     if (
@@ -297,7 +318,11 @@ export class TokenExchange {
     });
   }
 
-  /** A person's access token → their session token (Hephaestus's sessions). */
+  /**
+   * A person's access token → their session token (Hephaestus's sessions);
+   * or a service account's token from its API key → the service account's
+   * session token, calling a project's agent (docs/agent-calls.md).
+   */
   private async sessionToken(
     client: { clientId: string; metadata: Record<string, unknown> },
     subjectToken: string,
@@ -336,7 +361,15 @@ export class TokenExchange {
       throw new errors.InvalidRequest('expires_in must be at least 60 seconds');
     }
 
-    const subject = await this.verifiedUserToken(subjectToken);
+    const subject = await this.verifiedSubjectToken(subjectToken);
+    if (subject.sub_type === 'service_account') {
+      return this.serviceAccountSessionToken(client, subject, {
+        projectId,
+        sessionId,
+        optional,
+        ttl: Math.min(requested, SESSION_TOKEN_MAX_TTL),
+      });
+    }
     const user = await this.users.findById(subject.sub).catch(() => null);
     if (user?.status !== 'active') {
       throw new errors.InvalidGrant('unknown or disabled user');
@@ -396,15 +429,102 @@ export class TokenExchange {
   }
 
   /**
-   * A person's access token Pistis issued for an organization, checked
-   * against Pistis's own keys; not a session or task token (no chains).
+   * A service account's session (docs/agent-calls.md): its token's limits
+   * (a project, agents) hold, it must be active and a member, and its role
+   * in the project must grant `agent:invoke`.
    */
-  private async verifiedUserToken(token: string): Promise<{
-    sub: string;
-    org_id: string;
-    auth_time?: number;
-    amr?: string[];
-  }> {
+  private async serviceAccountSessionToken(
+    client: { clientId: string },
+    subject: ServiceAccountSubject,
+    request: {
+      projectId: string;
+      sessionId: string;
+      optional: Record<string, string | undefined>;
+      ttl: number;
+    },
+  ) {
+    const { projectId, sessionId, optional, ttl } = request;
+    if (subject.project_id && subject.project_id !== projectId) {
+      throw new errors.InvalidTarget('the token is for another project');
+    }
+    if (subject.agent_ids) {
+      if (
+        !optional.agent_id ||
+        !subject.agent_ids.includes(optional.agent_id)
+      ) {
+        throw new errors.InvalidTarget('the token may not call that agent');
+      }
+    }
+    const account = await this.accounts.findActive(subject.sub);
+    if (!account || account.organizationId !== subject.org_id) {
+      throw new errors.InvalidGrant('unknown or disabled service account');
+    }
+    const organizationId = subject.org_id;
+    const [roles, status, projectRoles] = await Promise.all([
+      this.directory.membershipRoles(
+        subject.sub,
+        organizationId,
+        'service_account',
+      ),
+      this.directory.organizationStatus(organizationId),
+      this.directory.projectRoles(
+        subject.sub,
+        organizationId,
+        'service_account',
+      ),
+    ]);
+    if (!roles) {
+      throw new errors.InvalidGrant(
+        'the service account is not a member of its organization',
+      );
+    }
+    if (status !== 'active') {
+      throw new errors.InvalidGrant('the organization is suspended');
+    }
+    if (
+      !projectRoleGrants(
+        effectiveProjectRole(roles, projectRoles[projectId]),
+        'agent:invoke',
+      )
+    ) {
+      throw new errors.InvalidTarget(
+        "the service account may not call that project's agents",
+      );
+    }
+    const accessToken = await this.signer.sign(
+      {
+        sub: subject.sub,
+        sub_type: 'service_account',
+        org_id: organizationId,
+        org_roles: roles,
+        project_roles: projectRoles,
+        scope: API_SCOPE,
+        project_id: projectId,
+        session_id: sessionId,
+        ...(subject.agent_ids ? { agent_ids: subject.agent_ids } : {}),
+        ...Object.fromEntries(
+          Object.entries(optional).filter(([, value]) => value !== undefined),
+        ),
+        act: { sub: client.clientId, sub_type: 'service' },
+      },
+      ttl,
+    );
+    return {
+      access_token: accessToken,
+      issued_token_type: ACCESS_TOKEN_TYPE,
+      token_type: 'Bearer',
+      expires_in: ttl,
+    };
+  }
+
+  /**
+   * A person's access token Pistis issued for an organization, or a service
+   * account's from its API key, checked against Pistis's own keys; not a
+   * session, task or automation token (no chains: no `act`).
+   */
+  private async verifiedSubjectToken(
+    token: string,
+  ): Promise<UserSubject | ServiceAccountSubject> {
     let payload: unknown;
     try {
       ({ payload } = await jwtVerify(
@@ -423,6 +543,24 @@ export class TokenExchange {
     }
     const claims = zAccessTokenClaims.safeParse(payload);
     if (
+      claims.success &&
+      claims.data.sub_type === 'service_account' &&
+      claims.data.org_id &&
+      !claims.data.session_id &&
+      !claims.data.task_id &&
+      !claims.data.act
+    ) {
+      return {
+        sub_type: 'service_account',
+        sub: claims.data.sub,
+        org_id: claims.data.org_id,
+        ...(claims.data.project_id
+          ? { project_id: claims.data.project_id }
+          : {}),
+        ...(claims.data.agent_ids ? { agent_ids: claims.data.agent_ids } : {}),
+      };
+    }
+    if (
       !claims.success ||
       claims.data.sub_type !== 'user' ||
       !claims.data.org_id ||
@@ -435,6 +573,7 @@ export class TokenExchange {
       );
     }
     return {
+      sub_type: 'user',
       sub: claims.data.sub,
       org_id: claims.data.org_id,
       // The person's sign-in, copied onto their session token (docs/mfa.md);
@@ -451,6 +590,8 @@ export class TokenExchange {
     ttl: number,
     task: {
       projectId?: string;
+      /** An API key's agents (`agent_ids`, docs/agent-calls.md). */
+      agentIds?: string[];
       taskId?: string;
       actor?: string;
       /**
@@ -506,6 +647,7 @@ export class TokenExchange {
               ...task.claims,
             }
           : {}),
+        ...(task.agentIds ? { agent_ids: task.agentIds } : {}),
         ...(task.actor
           ? { act: { sub: task.actor, sub_type: 'service' } }
           : {}),

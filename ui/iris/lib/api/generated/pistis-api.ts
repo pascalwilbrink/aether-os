@@ -598,6 +598,10 @@ export interface components {
             name: string;
             /** @description Optional; after it, the key stops working. */
             expiresAt?: components["schemas"]["Timestamp"] | null;
+            /** @description Optional (docs/agent-calls.md): the one project the key's tokens are limited to (`project_id`). The service account needs a role there when the key is exchanged. */
+            projectId?: string | null;
+            /** @description Optional (docs/agent-calls.md): the only agents the key's tokens may call (`agent_ids`); without it, any agent the service account's roles allow. */
+            agentIds?: string[] | null;
         };
         ApiKeyResponse: {
             /** Format: uuid */
@@ -609,6 +613,10 @@ export interface components {
             prefix: string;
             expiresAt: components["schemas"]["Timestamp"] | null;
             lastUsedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The one project its tokens are limited to, or null for the organization. */
+            projectId: string | null;
+            /** @description The only agents its tokens may call, or null for any. */
+            agentIds: string[] | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
         };

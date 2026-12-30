@@ -538,6 +538,148 @@ describe('Council sessions (e2e)', () => {
       expect(second).toContain("you don't see the other members' answers");
     });
 
+    it('lets independent members answer at once, streaming each answer whole, in the round order', async () => {
+      const { councilId } = await roundCouncil({ allowAgentResponses: false });
+      const session = await start(councilId);
+      models.replies = [
+        {
+          toolCall: {
+            tool: 'start_round',
+            input: { question: 'Which queue?', participants: [securityId] },
+          },
+        },
+        { text: 'RabbitMQ.' },
+        { text: 'Anything with TLS.' },
+        { text: 'Two views.' },
+      ];
+      const events = await run(session.id, 'Pick a queue.');
+
+      // Both members were asked (at once: neither saw the other's answer).
+      const memberCalls = models.calls.slice(1, 3);
+      expect(memberCalls).toHaveLength(2);
+      // The stream holds one message at a time, the required member first.
+      const authors = events
+        .filter((event) => event.type === 'CUSTOM')
+        .filter((event) => event.name === 'message-author')
+        .map(
+          (event) =>
+            (event.value as { author: { agentId: string | null } }).author
+              .agentId,
+        );
+      expect(authors.indexOf(architectId)).toBeLessThan(
+        authors.indexOf(securityId),
+      );
+      let open: unknown = null;
+      for (const event of events) {
+        if (event.type === 'TEXT_MESSAGE_START') {
+          expect(open).toBeNull();
+          open = event.messageId;
+        } else if (event.type === 'TEXT_MESSAGE_END') {
+          expect(event.messageId).toBe(open);
+          open = null;
+        }
+      }
+      // Both answers go back to the facilitator, in the round's order.
+      const [round] = results(events);
+      expect(
+        (round.answers as { member: string }[]).map((answer) => answer.member),
+      ).toEqual(['Architect', 'Security']);
+      const kept = await messages(session.id);
+      const members = kept.filter(
+        (message) => message.author.kind === 'member',
+      );
+      expect(members.map((message) => message.author.agentId)).toEqual([
+        architectId,
+        securityId,
+      ]);
+    });
+
+    it('holds another round, or stops the discussion, when the person asks', async () => {
+      const { councilId } = await roundCouncil({ maxRounds: 2 });
+      const session = await start(councilId);
+      models.replies = [{ text: 'Let us begin.' }];
+      await run(session.id, 'Another round, please.', {
+        discussion: 'another_round',
+      });
+      expect(JSON.stringify(models.calls.at(-1)?.prompt)).toContain(
+        'The person asked for another round',
+      );
+
+      models.replies = [
+        {
+          toolCall: {
+            tool: 'start_round',
+            input: { question: 'More?', participants: [] },
+          },
+        },
+        { text: 'Here is where we stand.' },
+      ];
+      const stopped = await run(session.id, 'That is enough.', {
+        discussion: 'stop',
+      });
+      expect(JSON.stringify(models.calls.at(-2)?.prompt)).toContain(
+        'The person asked to stop the discussion',
+      );
+      const [refusal] = results(stopped);
+      expect(refusal.refused).toContain('asked to stop the discussion');
+      expect(
+        (await person.get(`${base}/${session.id}/rounds`)).body.items,
+      ).toEqual([]);
+    });
+
+    it('refuses a request about the discussion the session cannot take', async () => {
+      const refusal = async (
+        sessionId: string,
+        forwardedProps: Record<string, unknown>,
+      ) =>
+        (
+          await person
+            .post(`${base}/${sessionId}/runs`)
+            .send({
+              threadId: sessionId,
+              runId: `refused-${++runs}`,
+              messages: [{ id: `r-${runs}`, role: 'user', content: 'Hi' }],
+              forwardedProps,
+            })
+            .expect(409)
+        ).body as { code: string; detail: string };
+
+      // A council without rounds.
+      const { councilId: quiet } = await roundCouncil(undefined, false);
+      const without = await start(quiet);
+      expect((await refusal(without.id, { discussion: 'stop' })).code).toBe(
+        'SESSION_DISCUSSION_INVALID',
+      );
+      expect(await messages(without.id)).toEqual([]);
+
+      // No rounds left for another.
+      const { councilId } = await roundCouncil({ maxRounds: 1 });
+      const session = await start(councilId);
+      models.replies = [
+        {
+          toolCall: {
+            tool: 'start_round',
+            input: { question: 'Only one?', participants: [] },
+          },
+        },
+        { text: 'Yes.' },
+        {
+          toolCall: {
+            tool: 'conclude_round',
+            input: { conclusion: 'One it is.' },
+          },
+        },
+        { text: 'Done.' },
+      ];
+      await run(session.id, 'Discuss.');
+      const spent = await refusal(session.id, { discussion: 'another_round' });
+      expect(spent.code).toBe('SESSION_DISCUSSION_INVALID');
+      expect(spent.detail).toContain('has had its 1 rounds');
+      // Stopping still works there.
+      models.replies = [{ text: 'We are done.' }];
+      await run(session.id, 'Stop.', { discussion: 'stop' });
+    });
+
     it('refuses rounds the council does not allow', async () => {
       const { councilId } = await roundCouncil({ maxRounds: 1 });
       const session = await start(councilId);

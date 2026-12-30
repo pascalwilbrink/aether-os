@@ -38,6 +38,12 @@ export interface RoundMember {
 
 export type Refusal = { refused: string };
 
+/**
+ * What the person asked of the discussion for this run (Iris's controls,
+ * `forwardedProps.discussion`): another round, or to stop it.
+ */
+export type DiscussionRequest = 'another_round' | 'stop';
+
 export class Deliberation {
   private readonly rounds: Round[];
   private readonly touched = new Set<string>();
@@ -45,8 +51,29 @@ export class Deliberation {
   constructor(
     readonly settings: DiscussionSettings,
     rounds: readonly Round[],
+    /** What the person asked of the discussion in this run, if anything. */
+    readonly request: DiscussionRequest | null = null,
   ) {
     this.rounds = rounds.map((round) => ({ ...round }));
+  }
+
+  /**
+   * Why the person can't ask that of this session's discussion, or null:
+   * only where the council holds rounds, and another one only while rounds
+   * are left.
+   */
+  static requestProblem(
+    settings: DiscussionSettings,
+    roundsHeld: number,
+    request: DiscussionRequest,
+  ): string | null {
+    if (!settings.allowed) {
+      return "This council doesn't hold deliberation rounds.";
+    }
+    if (request === 'another_round' && roundsHeld >= settings.maxRounds) {
+      return `This session has had its ${settings.maxRounds} rounds.`;
+    }
+    return null;
   }
 
   /** The round under way, if any. */
@@ -119,6 +146,12 @@ export class Deliberation {
     if (!this.settings.allowed) {
       return { refused: "This council doesn't hold deliberation rounds." };
     }
+    if (this.request === 'stop') {
+      return {
+        refused:
+          'The person asked to stop the discussion: hold no more rounds now; conclude the open one, if any, and sum up.',
+      };
+    }
     const open = this.open;
     if (open && this.settings.requireConclusion) {
       return {
@@ -177,6 +210,16 @@ export class Deliberation {
       ...(open
         ? [
             `Round ${open.number} is open ("${open.question}"): conclude it before anything else.`,
+          ]
+        : []),
+      ...(this.request === 'another_round'
+        ? [
+            "The person asked for another round: hold one now with start_round on what's still open or disputed (conclude an open round first), then conclude it.",
+          ]
+        : []),
+      ...(this.request === 'stop'
+        ? [
+            'The person asked to stop the discussion: start no round in this turn. Conclude the open round, if any, with conclude_round, then sum up where the council stands for the person.',
           ]
         : []),
     ].join('\n');

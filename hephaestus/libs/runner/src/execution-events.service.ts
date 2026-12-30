@@ -13,6 +13,11 @@ import { ExecutionEventEntity } from './execution-event.entity.js';
 import { ExecutionHistory } from './execution-history.js';
 import { ExecutionKnowledgeService } from './execution-knowledge.service.js';
 
+const ACTIVE_STATUSES = new Set<ApiTypes.ExecutionStatus>([
+  'provisioning',
+  'running',
+]);
+
 /**
  * Executions' activity logs (docs/tasks.md, Activity): the runner and the
  * agent runtime record into one (`activityFor`); people follow it
@@ -118,6 +123,69 @@ export class ExecutionEventsService {
           throw error;
         }
       }
+    }
+  }
+
+  /**
+   * Follows an execution's activity (the stream route): what comes after
+   * `after` handed to `send`, every `pollMs` while the execution provisions
+   * or runs, until it's over and everything's sent (its status returned) or
+   * `stopped()` says the client went. The first read throws as `list` does
+   * (a 404), before anything is sent.
+   */
+  async follow(
+    organizationId: string,
+    projectId: string,
+    taskId: string,
+    executionId: string,
+    after: number,
+    send: (events: ApiTypes.ExecutionEvent[]) => void,
+    stopped: () => boolean,
+    pollMs = 1000,
+  ): Promise<ApiTypes.ExecutionStatus | null> {
+    let cursor = after;
+    for (;;) {
+      const page = await this.list(
+        organizationId,
+        projectId,
+        taskId,
+        executionId,
+        { after: cursor, limit: 200 },
+      );
+      if (stopped()) return null;
+      if (page.items.length > 0) send(page.items);
+      cursor = page.nextAfter;
+      if (page.items.length === 200) continue;
+      if (!ACTIVE_STATUSES.has(page.executionStatus)) {
+        return page.executionStatus;
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      if (stopped()) return null;
+    }
+  }
+
+  /**
+   * Deletes the activity of executions that ended before `before`
+   * (retention, `EXECUTION_EVENTS_RETENTION_DAYS`), `batch` rows at a time
+   * (`SKIP LOCKED`, so instances share it); how many.
+   */
+  async prune(before: Date, batch = 5000): Promise<number> {
+    let deleted = 0;
+    for (;;) {
+      const rows: unknown = await this.events.query(
+        `DELETE FROM execution_events WHERE id IN (
+           SELECT event.id FROM execution_events event
+           JOIN executions execution ON execution.id = event.execution_id
+           WHERE execution.ended_at < $1
+           LIMIT $2
+           FOR UPDATE OF event SKIP LOCKED
+         )`,
+        [before, batch],
+      );
+      // TypeORM's raw DELETE answers [rows, count] on Postgres.
+      const count = Array.isArray(rows) ? Number(rows[1] ?? 0) : 0;
+      deleted += count;
+      if (count < batch) return deleted;
     }
   }
 

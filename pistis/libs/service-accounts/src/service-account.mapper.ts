@@ -50,6 +50,8 @@ export class ServiceAccountMapper {
       | 'prefix'
       | 'keyHash'
       | 'expiresAt'
+      | 'projectId'
+      | 'agentIds'
       | 'createdBy'
     >,
     now: Date,
@@ -70,6 +72,8 @@ export class ServiceAccountMapper {
       prefix: entity.prefix,
       expiresAt: entity.expiresAt?.toISOString() ?? null,
       lastUsedAt: entity.lastUsedAt?.toISOString() ?? null,
+      projectId: entity.projectId,
+      agentIds: entity.agentIds,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
     };

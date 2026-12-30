@@ -53,6 +53,14 @@ export class ApiKeyEntity {
   @Column({ type: 'timestamptz', nullable: true })
   lastUsedAt: Date | null;
 
+  /** The one project its tokens are limited to (docs/agent-calls.md), or null. */
+  @Column({ type: 'uuid', nullable: true })
+  projectId: string | null;
+
+  /** The only agents its tokens may call (`agent_ids`), or null for any. */
+  @Column({ type: 'jsonb', nullable: true })
+  agentIds: string[] | null;
+
   @Column({ type: 'text' })
   createdBy: string;
 

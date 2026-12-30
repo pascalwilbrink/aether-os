@@ -113,6 +113,18 @@ export const listExecutionEvents = (
     token,
   );
 
+/** Where an execution's activity is streamed (server-sent events), for Iris's route to pass on. */
+export const executionEventsStreamUrl = (
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+  executionId: string,
+) =>
+  new URL(
+    `${tasksOf(organizationId, projectId)}/${taskId}/executions/${executionId}/events/stream`,
+    config.hephaestusUrl,
+  );
+
 export const listExecutions = (
   token: string,
   organizationId: string,

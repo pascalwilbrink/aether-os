@@ -13,6 +13,14 @@ export interface ApiKeyCreated {
    */
   prefix: string;
   expiresAt: string | null;
+  /**
+   * The one project its tokens are limited to (docs/agent-calls.md); absent or null for the organization.
+   */
+  projectId?: string | null;
+  /**
+   * The only agents its tokens may call; absent or null for any.
+   */
+  agentIds?: string[] | null;
 }
 
 /**
@@ -27,6 +35,14 @@ export interface ApiKeyRevoked {
    */
   prefix: string;
   expiresAt: string | null;
+  /**
+   * The one project its tokens are limited to (docs/agent-calls.md); absent or null for the organization.
+   */
+  projectId?: string | null;
+  /**
+   * The only agents its tokens may call; absent or null for any.
+   */
+  agentIds?: string[] | null;
 }
 
 /**

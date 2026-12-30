@@ -12,6 +12,7 @@ import { ServiceAccountVersions1798800000000 } from './1798800000000-ServiceAcco
 import { UserDeletion1799400000000 } from './1799400000000-UserDeletion.js';
 import { SecondFactors1800200000000 } from './1800200000000-SecondFactors.js';
 import { WebAuthnFactors1800300000000 } from './1800300000000-WebAuthnFactors.js';
+import { ApiKeyScopes1803000000000 } from './1803000000000-ApiKeyScopes.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -34,4 +35,5 @@ export const migrations = [
   UserDeletion1799400000000,
   SecondFactors1800200000000,
   WebAuthnFactors1800300000000,
+  ApiKeyScopes1803000000000,
 ];

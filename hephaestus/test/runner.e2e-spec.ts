@@ -5,6 +5,7 @@ import type { App } from 'supertest/types.js';
 import { ApprovalPolicies } from '@hephaestus/policies';
 import {
   AgentRuntime,
+  ExecutionEventsPruner,
   ExecutionsService,
   RUNNER_OPTIONS,
   SandboxProvisioner,
@@ -283,6 +284,84 @@ describe('Running tasks (e2e)', () => {
       .get(`${base}/${taskId}/executions/${MISSING_ID}/events`)
       .expect(404);
     await owner.get(`${path}?after=-1`).expect(400);
+  });
+
+  it("streams an execution's activity as server-sent events, resuming after Last-Event-ID", async () => {
+    const taskId = await queuedTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    const [execution] = (
+      await owner.get(`${base}/${taskId}/executions`).expect(200)
+    ).body.items;
+    const path = `${base}/${taskId}/executions/${execution.id}/events`;
+    const all = (await owner.get(path).expect(200)).body.items as {
+      sequence: number;
+    }[];
+
+    const streamed = await owner
+      .get(`${path}/stream`)
+      .buffer(true)
+      .parse(text)
+      .expect(200)
+      .expect('content-type', /text\/event-stream/);
+    const frames = framesOf(streamed.body as string);
+    expect(frames.filter((f) => f.event === 'activity')).toHaveLength(
+      all.length,
+    );
+    expect(frames[0]).toMatchObject({ id: '1', event: 'activity' });
+    expect(JSON.parse(frames[0].data)).toMatchObject({
+      sequence: 1,
+      message: 'Execution started (attempt 1)',
+    });
+    expect(frames.at(-1)).toEqual({
+      event: 'end',
+      data: JSON.stringify({ executionStatus: 'completed' }),
+    });
+
+    // A reconnect resumes after the last event it saw (over `after`).
+    const resumed = await owner
+      .get(`${path}/stream?after=1`)
+      .set('last-event-id', '2')
+      .buffer(true)
+      .parse(text)
+      .expect(200);
+    const ids = framesOf(resumed.body as string)
+      .filter((f) => f.event === 'activity')
+      .map((f) => Number(f.id));
+    expect(ids[0]).toBe(3);
+    expect(ids).toHaveLength(all.length - 2);
+
+    await (
+      await asMember(app, orgId, ['member'])
+    )
+      .get(`${path}/stream`)
+      .expect(404);
+    await owner
+      .get(`${base}/${taskId}/executions/${MISSING_ID}/events/stream`)
+      .expect(404);
+  });
+
+  it('deletes the activity of executions that ended past the retention', async () => {
+    const taskId = await queuedTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    const [execution] = (
+      await owner.get(`${base}/${taskId}/executions`).expect(200)
+    ).body.items;
+    const path = `${base}/${taskId}/executions/${execution.id}/events`;
+    const kept = (await owner.get(path).expect(200)).body.items.length;
+    expect(kept).toBeGreaterThan(0);
+
+    const pruner = app.get(ExecutionEventsPruner);
+    // Within the 90 days: kept.
+    expect(await pruner.prune()).toBe(0);
+    // 91 days later: gone, the execution and its task kept.
+    const later = new Date(Date.now() + 91 * 24 * 60 * 60_000);
+    expect(await pruner.prune(later)).toBe(kept);
+    expect((await owner.get(path).expect(200)).body.items).toEqual([]);
+    await owner.get(`${base}/${taskId}`).expect(200);
   });
 
   it("lists the knowledge a task's executions used, merging repeats, with task:read", async () => {
@@ -582,3 +661,36 @@ describe('Running tasks (e2e)', () => {
     expect(again.body.code).toBe('ARTIFACT_NOT_DRAFT');
   });
 });
+
+/** A whole response body as text (supertest's parser for a stream). */
+function text(
+  response: request.Response,
+  callback: (error: Error | null, body: string) => void,
+): void {
+  const stream = response as unknown as NodeJS.ReadableStream;
+  let body = '';
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk: string) => (body += chunk));
+  stream.on('end', () => callback(null, body));
+}
+
+/** A server-sent events body's frames (comments left out). */
+function framesOf(
+  body: string,
+): { id?: string; event?: string; data: string }[] {
+  return body
+    .split('\n\n')
+    .map((frame) => frame.split('\n').filter((line) => !line.startsWith(':')))
+    .filter((lines) => lines.some((line) => line.length > 0))
+    .map((lines) => {
+      const frame: { id?: string; event?: string; data: string } = { data: '' };
+      for (const line of lines) {
+        const [field, ...rest] = line.split(': ');
+        const value = rest.join(': ');
+        if (field === 'id') frame.id = value;
+        else if (field === 'event') frame.event = value;
+        else if (field === 'data') frame.data = value;
+      }
+      return frame;
+    });
+}

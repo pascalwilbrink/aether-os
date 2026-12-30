@@ -30,6 +30,19 @@ export const RATE_LIMITS = {
       per: 'organization',
     },
   ],
+  /**
+   * Agents called over AG-UI with an API key (docs/agent-calls.md): each
+   * call is a turn of model calls, and may open a session.
+   */
+  agentsInvoke: [
+    { name: 'agents.invoke', limit: 60, windowSeconds: 60, per: 'principal' },
+    {
+      name: 'agents.invoke.organization',
+      limit: 300,
+      windowSeconds: 60,
+      per: 'organization',
+    },
+  ],
   /** Reports from routines' runs refused (no run, a wrong token), per address. */
   routineReportsRefused: [
     {

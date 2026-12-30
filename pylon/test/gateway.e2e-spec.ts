@@ -277,6 +277,37 @@ describe('Model calls (e2e)', () => {
     await person.post(path).send(body).expect(403);
   });
 
+  it("lets a service account's session call, on agent:invoke (docs/agent-calls.md)", async () => {
+    const path = '/v1/providers/anthropic/v1/messages';
+    const body = { model: 'claude-sonnet-5-5', messages: [] };
+    const account = (role: string) =>
+      tokens.sign({
+        sub: '0193a1b2-c3d4-7e5f-8a9b-00000000aaaa',
+        sub_type: 'service_account',
+        org_id: orgId,
+        org_roles: ['member'],
+        project_roles: { [projectId]: role },
+        project_id: projectId,
+        session_id: SESSION_ID,
+        act: { sub: 'hephaestus', sub_type: 'service' },
+        scope: 'api',
+      });
+    await http()
+      .post(path)
+      .set('x-api-key', await account('editor'))
+      .send(body)
+      .expect(200);
+    expect(await usage(`?sessionId=${SESSION_ID}&groupBy=session`)).toEqual([
+      expect.objectContaining({ group: SESSION_ID, modelCalls: 1 }),
+    ]);
+    // A viewer may not call agents, so its session may not call models.
+    await http()
+      .post(path)
+      .set('x-api-key', await account('viewer'))
+      .send(body)
+      .expect(403);
+  });
+
   it("refuses what it won't pass on, and models it won't call", async () => {
     const task = await asTask(app, orgId, projectId);
     await task.post('/v1/providers/anthropic/v1/models').send({}).expect(400);

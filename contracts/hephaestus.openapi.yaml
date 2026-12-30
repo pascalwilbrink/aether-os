@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.50.0
+  version: 0.53.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -909,6 +909,49 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ExecutionEventPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - name: executionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [tasks]
+      operationId: streamExecutionEvents
+      x-permission: "`task:read` in the project"
+      description: |
+        The execution's activity as server-sent events (docs/tasks.md,
+        Activity), instead of asking again: each event as `event: activity`
+        with its `sequence` as the frame's ID and the `ExecutionEvent` as its
+        data, oldest first, from after `after` (or the `Last-Event-ID` a
+        reconnecting client sends); once the execution is no longer
+        `provisioning` or `running` and everything is sent, `event: end`
+        with `{ "executionStatus": … }`, and the stream closes. Comments keep
+        it alive. Refusals before the stream are problem details.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Only events after this sequence number (0, the default, for all).
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The last sequence seen, when reconnecting (wins over `after`).
+          schema: { type: string }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The stream
+          content:
+            text/event-stream:
+              schema: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -1859,7 +1902,14 @@ paths:
         (`{ messageId, author }`), as every message of the run does. With
         `forwardedProps.memberAgentId`, the person addresses that member
         directly instead (`allowDirectInteraction`; else, or for an agent
-        that isn't a member, `SESSION_MEMBER_INVALID`).
+        that isn't a member, `SESSION_MEMBER_INVALID`). With
+        `forwardedProps.discussion` the person asks the facilitator for
+        another round (`another_round`) or to stop the discussion (`stop`:
+        no round starts in that turn), `SESSION_DISCUSSION_INVALID` where
+        the council holds no rounds or none are left. In a round whose
+        members answer independently (`allowAgentResponses` off), they
+        answer at the same time; each answer is streamed once it's
+        complete, in the round's order.
 
         The agent runs with a session token Hephaestus obtains from Pistis
         for the caller (read-only: the agent sees what the caller can see,
@@ -1873,6 +1923,51 @@ paths:
         own tools), and `RUN_FINISHED` or `RUN_ERROR` (`message`, `code`).
         One run at a time per session (`SESSION_BUSY`); an ended session
         runs no more (`SESSION_ENDED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunAgentInput" }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The run's AG-UI events, as server-sent events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AgentId"
+    post:
+      tags: [sessions]
+      operationId: invokeAgent
+      x-permission: "`agent:invoke` in the project; a token limited to agents (`agent_ids`) only for those; only the caller's own sessions"
+      description: |
+        Calling an agent from an organization's own systems over AG-UI
+        (`../docs/agent-calls.md`), with a service account's token from its
+        API key (`POST /oidc/token` at Pistis, client `api-key`). The same
+        protocol as `…/sessions/{sessionId}/runs`, without creating a
+        session first: `threadId` (a UUID the caller chooses) is the
+        session. A `threadId` not seen before opens a session with the
+        agent's published version pinned, started by the caller; one seen
+        before continues it, only for the caller who opened it with the same
+        agent (anyone else's, or another agent's, is a 404). The caller's own
+        token only: not a task's or a session's (403).
+
+        The agent runs with a session token Pistis issues for the service
+        account (read-only, like a person's; its model calls rest on
+        `agent:invoke`), metered and budgeted in the project like any
+        session. Sessions end after `SESSION_IDLE_TIMEOUT_MS` without a run;
+        a new `threadId` starts afresh. Councils aren't called this way yet.
       requestBody:
         required: true
         content:
@@ -2014,6 +2109,7 @@ components:
         - SESSION_BUSY
         - SESSION_ENDED
         - SESSION_MEMBER_INVALID
+        - SESSION_DISCUSSION_INVALID
         - SESSION_MODE_INVALID
         - PLAN_NOT_PROPOSED
         - PLAN_ASSIGNMENT_INVALID
@@ -4071,8 +4167,10 @@ components:
         `log`: a step of the runner (the sandbox, the repository, input
         files, verification, pushing commits, how it ended);
         `model_call`: one call to the model (its tokens, what it said);
-        `tool_call`: one tool the agent called (its input and output).
-      enum: [log, model_call, tool_call]
+        `tool_call_started`: a tool call starting (its input), before it
+        returns; `tool_call`: one tool the agent called, once it's done (its
+        input and output).
+      enum: [log, model_call, tool_call_started, tool_call]
     ExecutionEvent:
       type: object
       additionalProperties: false
@@ -5162,9 +5260,20 @@ components:
           }
         forwardedProps:
           type: object
-          description: "In a council session, `memberAgentId` addresses that member directly; anything else is ignored."
+          description: "In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored."
           properties:
             memberAgentId: { type: string, format: uuid }
+            discussion:
+              type: string
+              enum: [another_round, stop]
+              description: |
+                What the person asks of the council's discussion in this run
+                (docs/councils.md, Deliberation rounds): `another_round`, the
+                facilitator holds one now; `stop`, it starts no round in the
+                turn, concludes an open one and sums up. Only in a council
+                session that holds rounds, not with `memberAgentId`, and
+                another round only while rounds are left; else
+                `SESSION_DISCUSSION_INVALID`.
     AguiMessage:
       type: object
       required: [id, role]

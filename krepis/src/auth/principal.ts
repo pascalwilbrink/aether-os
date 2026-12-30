@@ -31,6 +31,12 @@ export interface Principal {
    * calls (`FixedPermissionEvaluator`).
    */
   readonly sessionId: string | null;
+  /**
+   * Service accounts' tokens from an API key naming agents
+   * (docs/agent-calls.md): the only agents it may call; null for any. A
+   * route's `:agentId` outside them is a 404 (`AuthGuard`).
+   */
+  readonly agentIds?: readonly string[] | null;
   /** Who acts on the principal's behalf (token exchange). */
   readonly actor: { readonly sub: string } | null;
   /** The token's scopes (`scope`). */
@@ -73,6 +79,7 @@ export const zAccessTokenClaims = z
     agent_id: zUuid.optional(),
     agent_version_id: zUuid.optional(),
     session_id: zUuid.optional(),
+    agent_ids: z.array(zUuid).optional(),
     act: z.object({ sub: z.string() }).loose().optional(),
     scope: z.string().optional(),
     iat: z.number().optional(),
@@ -110,6 +117,7 @@ export function principalFromClaims(
     agentId: claims.agent_id ?? null,
     agentVersionId: claims.agent_version_id ?? null,
     sessionId: claims.session_id ?? null,
+    agentIds: claims.agent_ids ?? null,
     actor: claims.act ? { sub: claims.act.sub } : null,
     scopes: claims.scope?.split(' ').filter(Boolean) ?? [],
     ...(claims.iat === undefined ? {} : { issuedAt: claims.iat }),

@@ -31,6 +31,7 @@ export const zDomainErrorCode = z.enum([
   'SESSION_BUSY',
   'SESSION_ENDED',
   'SESSION_MEMBER_INVALID',
+  'SESSION_DISCUSSION_INVALID',
   'SESSION_MODE_INVALID',
   'PLAN_NOT_PROPOSED',
   'PLAN_ASSIGNMENT_INVALID',
@@ -632,6 +633,12 @@ export const zArtifactStatus = z.enum([
   'partial',
 ]);
 
+export const zTaskPlanEntryTemplate = z.object({
+  templateId: z.uuid(),
+  version: z.int().gte(1).optional(),
+  inputs: z.record(z.string(), z.string().max(10000)).optional(),
+});
+
 /**
  * One subtask to create, with the same brief as a task (docs/tasks.md, Task fields).
  */
@@ -646,6 +653,23 @@ export const zTaskPlanEntry = z.object({
   acceptanceCriteria: z.array(zAcceptanceCriterionRequest).max(50).optional(),
   agentId: z.uuid().nullish(),
   dependsOn: z.array(z.string()).max(20).optional(),
+  parentKey: z.string().nullish(),
+  milestoneKey: z.string().nullish(),
+  inputFiles: z.array(zTaskInputFile).max(20).optional(),
+  template: zTaskPlanEntryTemplate.nullish(),
+});
+
+/**
+ * A point the plan reaches when every entry in it has succeeded
+ * (docs/tasks.md, Task plans). It makes no task; the entries of a
+ * milestone wait for those of the milestones it depends on.
+ *
+ */
+export const zTaskPlanMilestone = z.object({
+  key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+  title: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  dependsOn: z.array(z.string()).max(10).optional(),
 });
 
 export const zCriterionResult = z.object({
@@ -752,6 +776,7 @@ export const zTaskPlanArtifact = zArtifactBase.and(
     kind: z.literal('task_plan'),
     summary: z.string(),
     entries: z.array(zTaskPlanEntry).min(1).max(20),
+    milestones: z.array(zTaskPlanMilestone).max(10).optional(),
     outcomeEntryKey: z.string().nullable(),
   }),
 );
@@ -834,10 +859,17 @@ export const zTaskFeedback = z.object({
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
  * `model_call`: one call to the model (its tokens, what it said);
- * `tool_call`: one tool the agent called (its input and output).
+ * `tool_call_started`: a tool call starting (its input), before it
+ * returns; `tool_call`: one tool the agent called, once it's done (its
+ * input and output).
  *
  */
-export const zExecutionEventType = z.enum(['log', 'model_call', 'tool_call']);
+export const zExecutionEventType = z.enum([
+  'log',
+  'model_call',
+  'tool_call_started',
+  'tool_call',
+]);
 
 export const zExecutionEvent = z.object({
   sequence: z.int().gte(1),
@@ -1513,6 +1545,7 @@ export const zRunAgentInput = z.object({
   forwardedProps: z
     .object({
       memberAgentId: z.uuid().optional(),
+      discussion: z.enum(['another_round', 'stop']).optional(),
     })
     .optional(),
 });
@@ -2115,6 +2148,26 @@ export const zListExecutionEventsQuery = z.object({
  */
 export const zListExecutionEventsResponse = zExecutionEventPage;
 
+export const zStreamExecutionEventsHeaders = z.object({
+  'Last-Event-ID': z.string().optional(),
+});
+
+export const zStreamExecutionEventsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  taskId: z.uuid(),
+  executionId: z.uuid(),
+});
+
+export const zStreamExecutionEventsQuery = z.object({
+  after: z.int().gte(0).optional().default(0),
+});
+
+/**
+ * The stream
+ */
+export const zStreamExecutionEventsResponse = z.string();
+
 export const zListTaskKnowledgeUsedPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -2582,3 +2635,16 @@ export const zRunSessionPath = z.object({
  * The run's AG-UI events, as server-sent events.
  */
 export const zRunSessionResponse = z.string();
+
+export const zInvokeAgentBody = zRunAgentInput;
+
+export const zInvokeAgentPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  agentId: z.uuid(),
+});
+
+/**
+ * The run's AG-UI events, as server-sent events.
+ */
+export const zInvokeAgentResponse = z.string();

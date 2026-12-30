@@ -35,6 +35,7 @@ export type DomainErrorCode =
   | 'SESSION_BUSY'
   | 'SESSION_ENDED'
   | 'SESSION_MEMBER_INVALID'
+  | 'SESSION_DISCUSSION_INVALID'
   | 'SESSION_MODE_INVALID'
   | 'PLAN_NOT_PROPOSED'
   | 'PLAN_ASSIGNMENT_INVALID'
@@ -1370,8 +1371,9 @@ export type TaskPlanArtifact = ArtifactBase & {
    */
   summary: string;
   entries: Array<TaskPlanEntry>;
+  milestones?: Array<TaskPlanMilestone>;
   /**
-   * The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact.
+   * The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. Only an entry that is part of no other.
    */
   outcomeEntryKey: string | null;
 };
@@ -1397,6 +1399,61 @@ export type TaskPlanEntry = {
   agentId?: string | null;
   /**
    * Keys of entries that must succeed first.
+   */
+  dependsOn?: Array<string>;
+  /**
+   * Another entry this one is part of. An entry with parts is a group:
+   * its task doesn't run (no agent, deliverables or criteria of its
+   * own), waits for its parts and succeeds when they all have. Its
+   * parts start once the group's own dependencies have succeeded.
+   * Groups nest at most two levels below the plan.
+   *
+   */
+  parentKey?: string | null;
+  /**
+   * The plan's milestone the entry belongs to; its entries wait for the milestones it depends on.
+   */
+  milestoneKey?: string | null;
+  /**
+   * Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox.
+   */
+  inputFiles?: Array<TaskInputFile>;
+  /**
+   * A task template of the project or organization the subtask is
+   * made from: its brief, agent and criteria, with the entry's
+   * requirements, constraints, deliverables and criteria added. The
+   * entry's title and description name it in the plan.
+   *
+   */
+  template?: TaskPlanEntryTemplate | null;
+};
+
+export type TaskPlanEntryTemplate = {
+  templateId: string;
+  /**
+   * The latest if left out.
+   */
+  version?: number;
+  /**
+   * Values for the template's inputs, by name.
+   */
+  inputs?: {
+    [key: string]: string;
+  };
+};
+
+/**
+ * A point the plan reaches when every entry in it has succeeded
+ * (docs/tasks.md, Task plans). It makes no task; the entries of a
+ * milestone wait for those of the milestones it depends on.
+ *
+ */
+export type TaskPlanMilestone = {
+  key: string;
+  title: string;
+  description?: string;
+  /**
+   * Keys of milestones that must be reached first.
    */
   dependsOn?: Array<string>;
 };
@@ -1549,10 +1606,13 @@ export type KnowledgeUsePage = PageMeta & {
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
  * `model_call`: one call to the model (its tokens, what it said);
- * `tool_call`: one tool the agent called (its input and output).
+ * `tool_call_started`: a tool call starting (its input), before it
+ * returns; `tool_call`: one tool the agent called, once it's done (its
+ * input and output).
  *
  */
-export type ExecutionEventType = 'log' | 'model_call' | 'tool_call';
+export type ExecutionEventType =
+  'log' | 'model_call' | 'tool_call_started' | 'tool_call';
 
 export type ExecutionEvent = {
   /**
@@ -2378,10 +2438,21 @@ export type RunAgentInput = {
    */
   state?: unknown;
   /**
-   * In a council session, `memberAgentId` addresses that member directly; anything else is ignored.
+   * In a council session, `memberAgentId` addresses that member directly, and `discussion` asks the facilitator for another round or to stop the discussion; anything else is ignored.
    */
   forwardedProps?: {
     memberAgentId?: string;
+    /**
+     * What the person asks of the council's discussion in this run
+     * (docs/councils.md, Deliberation rounds): `another_round`, the
+     * facilitator holds one now; `stop`, it starts no round in the
+     * turn, concludes an open one and sums up. Only in a council
+     * session that holds rounds, not with `memberAgentId`, and
+     * another round only while rounds are left; else
+     * `SESSION_DISCUSSION_INVALID`.
+     *
+     */
+    discussion?: 'another_round' | 'stop';
   };
 };
 
@@ -4458,6 +4529,70 @@ export type ListExecutionEventsResponses = {
 
 export type ListExecutionEventsResponse =
   ListExecutionEventsResponses[keyof ListExecutionEventsResponses];
+
+export type StreamExecutionEventsData = {
+  body?: never;
+  headers?: {
+    /**
+     * The last sequence seen, when reconnecting (wins over `after`).
+     */
+    'Last-Event-ID'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    taskId: string;
+    executionId: string;
+  };
+  query?: {
+    /**
+     * Only events after this sequence number (0, the default, for all).
+     */
+    after?: number;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events/stream';
+};
+
+export type StreamExecutionEventsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type StreamExecutionEventsError =
+  StreamExecutionEventsErrors[keyof StreamExecutionEventsErrors];
+
+export type StreamExecutionEventsResponses = {
+  /**
+   * The stream
+   */
+  200: string;
+};
+
+export type StreamExecutionEventsResponse =
+  StreamExecutionEventsResponses[keyof StreamExecutionEventsResponses];
 
 export type ListTaskKnowledgeUsedData = {
   body?: never;
@@ -6607,3 +6742,70 @@ export type RunSessionResponses = {
 };
 
 export type RunSessionResponse = RunSessionResponses[keyof RunSessionResponses];
+
+export type InvokeAgentData = {
+  body: RunAgentInput;
+  path: {
+    organizationId: string;
+    projectId: string;
+    agentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/agents/{agentId}/agui';
+};
+
+export type InvokeAgentErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `RATE_LIMITED`: past one of the operation's rate limits
+   * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+   *
+   */
+  429: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type InvokeAgentError = InvokeAgentErrors[keyof InvokeAgentErrors];
+
+export type InvokeAgentResponses = {
+  /**
+   * The run's AG-UI events, as server-sent events.
+   */
+  200: string;
+};
+
+export type InvokeAgentResponse =
+  InvokeAgentResponses[keyof InvokeAgentResponses];
