@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.49.0
+  version: 0.50.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -3763,9 +3763,13 @@ components:
               minItems: 1
               maxItems: 20
               items: { $ref: "#/components/schemas/TaskPlanEntry" }
+            milestones:
+              type: array
+              maxItems: 10
+              items: { $ref: "#/components/schemas/TaskPlanMilestone" }
             outcomeEntryKey:
               type: [string, "null"]
-              description: The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact.
+              description: The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. Only an entry that is part of no other.
     TaskPlanEntry:
       type: object
       additionalProperties: false
@@ -3801,6 +3805,61 @@ components:
           type: array
           maxItems: 20
           description: Keys of entries that must succeed first.
+          items: { type: string }
+        parentKey:
+          type: [string, "null"]
+          description: |
+            Another entry this one is part of. An entry with parts is a group:
+            its task doesn't run (no agent, deliverables or criteria of its
+            own), waits for its parts and succeeds when they all have. Its
+            parts start once the group's own dependencies have succeeded.
+            Groups nest at most two levels below the plan.
+        milestoneKey:
+          type: [string, "null"]
+          description: The plan's milestone the entry belongs to; its entries wait for the milestones it depends on.
+        inputFiles:
+          type: array
+          maxItems: 20
+          description: Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox.
+          items: { $ref: "#/components/schemas/TaskInputFile" }
+        template:
+          oneOf:
+            - $ref: "#/components/schemas/TaskPlanEntryTemplate"
+            - type: "null"
+          description: |
+            A task template of the project or organization the subtask is
+            made from: its brief, agent and criteria, with the entry's
+            requirements, constraints, deliverables and criteria added. The
+            entry's title and description name it in the plan.
+    TaskPlanEntryTemplate:
+      type: object
+      additionalProperties: false
+      required: [templateId]
+      properties:
+        templateId: { type: string, format: uuid }
+        version:
+          { type: integer, minimum: 1, description: "The latest if left out." }
+        inputs:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 10000 }
+          description: Values for the template's inputs, by name.
+    TaskPlanMilestone:
+      type: object
+      additionalProperties: false
+      required: [key, title]
+      description: |
+        A point the plan reaches when every entry in it has succeeded
+        (docs/tasks.md, Task plans). It makes no task; the entries of a
+        milestone wait for those of the milestones it depends on.
+      properties:
+        key: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        dependsOn:
+          type: array
+          maxItems: 10
+          description: Keys of milestones that must be reached first.
           items: { type: string }
     CriterionResult:
       type: object

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { PoliciesModule } from '@hephaestus/policies';
+import { TemplatesModule } from '@hephaestus/templates';
 import { TasksModule } from '@hephaestus/tasks';
 import { TenancyModule } from '@hephaestus/tenancy';
 
@@ -17,6 +18,7 @@ import { TaskPlansService } from './task-plans.service.js';
     TypeOrmModule.forFeature([ArtifactEntity]),
     PoliciesModule,
     TasksModule,
+    TemplatesModule,
     TenancyModule,
   ],
   controllers: [ArtifactsController],

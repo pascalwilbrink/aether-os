@@ -110,6 +110,7 @@ export class ArtifactMapper {
         summary: body.summary,
         entries: body.entries,
         outcomeEntryKey: body.outcomeEntryKey,
+        milestones: body.milestones ?? [],
       };
     }
     if (entity.kind === 'verification') {
@@ -168,6 +169,7 @@ function bodyOf(
         summary: input.summary,
         entries: input.entries,
         outcomeEntryKey: input.outcomeEntryKey ?? null,
+        ...(input.milestones?.length ? { milestones: input.milestones } : {}),
       };
     default:
       return { round: input.round, results: input.results };

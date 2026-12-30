@@ -769,6 +769,25 @@ export class ArtifactsService {
     }
   }
 
+  /**
+   * What a failed task left (`partial` artifacts, newest first, at most
+   * five), each as a line or two for its planner's prompt (docs/tasks.md,
+   * Subtask failure): text and JSON shortened, a file by its name, a pull
+   * request by its branch.
+   */
+  async partialsOf(taskId: string): Promise<PartialArtifact[]> {
+    const entities = await this.artifacts.find({
+      where: { taskId, status: 'partial' },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: 5,
+    });
+    return entities.map((entity) => ({
+      kind: entity.kind,
+      title: entity.title,
+      excerpt: excerptOf(entity),
+    }));
+  }
+
   async list(
     organizationId: string,
     projectId: string,
@@ -836,5 +855,35 @@ export class ArtifactsService {
         revisionOf: artifact.revisionOf,
       },
     });
+  }
+}
+
+/** A failed task's partial artifact, for its planner (`partialsOf`). */
+export interface PartialArtifact {
+  kind: string;
+  title: string;
+  /** Its content shortened (at most 2,000 characters), or what it names. */
+  excerpt: string | null;
+}
+
+const EXCERPT_CHARACTERS = 2000;
+
+function excerptOf(entity: ArtifactEntity): string | null {
+  const body = entity.body as unknown as Record<string, unknown>;
+  const cut = (text: string) =>
+    text.length > EXCERPT_CHARACTERS
+      ? `${text.slice(0, EXCERPT_CHARACTERS)}…`
+      : text;
+  switch (entity.kind) {
+    case 'text':
+      return typeof body.content === 'string' ? cut(body.content) : null;
+    case 'json':
+      return cut(JSON.stringify(body.content ?? null));
+    case 'file':
+      return typeof body.fileName === 'string' ? `File ${body.fileName}` : null;
+    case 'pull_request':
+      return typeof body.branch === 'string' ? `Branch ${body.branch}` : null;
+    default:
+      return null;
   }
 }

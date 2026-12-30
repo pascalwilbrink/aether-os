@@ -149,7 +149,12 @@ export interface PlanFailure {
   revision: number;
   maxRevisions: number;
   /** The subtask that failed, with its last execution's error and answer. */
-  failed: PlanSubtask & { error: string | null; summary: string | null };
+  failed: PlanSubtask & {
+    error: string | null;
+    summary: string | null;
+    /** What it left: its partial artifacts, shortened (newest first). */
+    partialArtifacts: { kind: string; title: string; excerpt: string | null }[];
+  };
   /** Every subtask of the failed plan, as it ended (in creation order). */
   subtasks: PlanSubtask[];
 }
@@ -158,6 +163,8 @@ export interface PlanSubtask {
   taskId: string;
   /** The plan entry it was made from. */
   entryKey: string;
+  /** The entry's group (`parentKey`), when it's part of one. */
+  groupKey?: string | null;
   title: string;
   status: ApiTypes.TaskStatus;
   failureReason: ApiTypes.TaskFailureReason | null;
