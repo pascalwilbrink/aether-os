@@ -65,14 +65,18 @@ describe('Signing in and issuing tokens (e2e)', () => {
     scope?: string;
     /** A browser that may already have Pistis's session. */
     agent?: ReturnType<typeof request.agent>;
+    /** Another client than Iris, with its redirect URI. */
+    client?: { id: string; redirectUri: string };
   }) {
+    const clientId = options.client?.id ?? 'iris';
+    const redirectUri = options.client?.redirectUri ?? REDIRECT_URI;
     const agent = options.agent ?? request.agent(app.getHttpServer());
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const params = new URLSearchParams({
-      client_id: 'iris',
+      client_id: clientId,
       response_type: 'code',
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: redirectUri,
       scope: options.scope ?? 'openid profile email api offline_access',
       prompt: 'consent',
       state: 'state-1',
@@ -81,7 +85,10 @@ describe('Signing in and issuing tokens (e2e)', () => {
       ...(options.resource ? { resource: options.resource } : {}),
     });
 
-    let res = await agent.get(`/oidc/auth?${params}`).expect(303);
+    let res = await agent.get(`/oidc/auth?${params}`);
+    if (res.status !== 303) {
+      return { res, verifier, callback: null, agent };
+    }
     const interaction = path(res.headers.location);
     expect(interaction).toMatch(/^\/interaction\/[\w-]+$/);
 
@@ -106,7 +113,7 @@ describe('Signing in and issuing tokens (e2e)', () => {
     // Back to oidc-provider, which asks for consent, which Pistis decides.
     for (let hops = 0; hops < 6; hops++) {
       const location: string = res.headers.location;
-      if (location.startsWith(REDIRECT_URI)) {
+      if (location.startsWith(redirectUri)) {
         return { res, verifier, callback: new URL(location), agent };
       }
       res = await agent.get(path(location)).expect(303);
@@ -114,15 +121,22 @@ describe('Signing in and issuing tokens (e2e)', () => {
     throw new Error('Too many redirects');
   }
 
-  async function exchange(code: string, verifier: string) {
+  async function exchange(
+    code: string,
+    verifier: string,
+    client: { id: string; redirectUri: string } = {
+      id: 'iris',
+      redirectUri: REDIRECT_URI,
+    },
+  ) {
     const res = await request(app.getHttpServer())
       .post('/oidc/token')
       .type('form')
       .send({
         grant_type: 'authorization_code',
         code,
-        redirect_uri: REDIRECT_URI,
-        client_id: 'iris',
+        redirect_uri: client.redirectUri,
+        client_id: client.id,
         code_verifier: verifier,
       });
     return res;
@@ -232,6 +246,60 @@ describe('Signing in and issuing tokens (e2e)', () => {
       });
     expect(refreshed.status).toBe(400);
     expect(refreshed.body).toMatchObject({ error: 'invalid_grant' });
+  });
+
+  it('signs Keramos in on a loopback address, whatever its port', async () => {
+    polis.addMember(userId, ORG, ['member']);
+    const keramos = {
+      id: 'keramos',
+      redirectUri: 'http://127.0.0.1:49152/callback',
+    };
+    const { callback, verifier } = await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      client: keramos,
+    });
+    const res = await exchange(
+      callback!.searchParams.get('code')!,
+      verifier,
+      keramos,
+    );
+    expect(res.status).toBe(200);
+    const body = res.body as Record<string, string>;
+    expect(body.refresh_token).toBeTruthy();
+    expect(await verify(body.access_token)).toMatchObject({
+      sub: userId,
+      org_id: ORG,
+    });
+    expect(decodeJwt(body.id_token)).toMatchObject({ aud: 'keramos' });
+
+    // The refresh token works without a secret, for the same organization.
+    const refreshed = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        refresh_token: body.refresh_token,
+        client_id: 'keramos',
+        resource: `urn:aether-os:org:${ORG}`,
+      });
+    expect(refreshed.status).toBe(200);
+
+    // Another port is as good; another host, or https, isn't.
+    const other = await authorize({
+      client: { id: 'keramos', redirectUri: 'http://127.0.0.1:3/callback' },
+    });
+    expect(other.callback?.searchParams.get('code')).toBeTruthy();
+    for (const redirectUri of [
+      'http://192.0.2.1:49152/callback',
+      'http://127.0.0.1:49152/elsewhere',
+      'https://127.0.0.1:49152/callback',
+    ]) {
+      const refused = await authorize({
+        client: { id: 'keramos', redirectUri },
+      });
+      expect(refused.callback).toBeNull();
+      expect(refused.res.status).toBe(400);
+    }
   });
 
   it('issues a token without an organization for the platform resource', async () => {

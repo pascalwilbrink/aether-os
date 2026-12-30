@@ -1,4 +1,5 @@
 import { Command, CommanderError, Option } from 'commander';
+import { accountCommand } from './commands/account.js';
 import { configCommand } from './commands/config.js';
 import { declaredCommands } from './commands/declared.js';
 import { profileCommand } from './commands/profile.js';
@@ -66,6 +67,7 @@ export function buildProgram(deps: Deps): Command {
     );
 
   for (const command of [
+    accountCommand(deps),
     configCommand(deps),
     profileCommand(deps),
     ...declaredCommands(),

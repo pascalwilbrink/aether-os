@@ -340,6 +340,7 @@ describe("Pistis's clients", () => {
   it('are every descriptor’s, with secrets only as placeholders', () => {
     expect(CLIENTS.map((c) => `${c.id} ${c.kind}`)).toEqual([
       'iris app',
+      'keramos native',
       'polis service',
     ]);
     const clients = JSON.parse(
@@ -350,6 +351,14 @@ describe("Pistis's clients", () => {
         client_id: 'iris',
         redirect_uris: ['https://app.example.org/auth/callback'],
         post_logout_redirect_uris: ['https://app.example.org/'],
+        grant_types: ['authorization_code', 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+      },
+      // Keramos, every deployment's: any loopback port.
+      {
+        client_id: 'keramos',
+        application_type: 'native',
+        redirect_uris: ['http://127.0.0.1/callback'],
         grant_types: ['authorization_code', 'refresh_token'],
         token_endpoint_auth_method: 'none',
       },
@@ -418,9 +427,10 @@ describe("Pistis's clients", () => {
     expect(
       (
         JSON.parse(clients.slice('PISTIS_CLIENTS='.length)) as {
+          client_id: string;
           client_secret?: string;
         }[]
-      )[1].client_secret,
+      ).find((client) => client.client_id === 'polis')?.client_secret,
     ).toBe('{CLIENT_SECRET_POLIS}');
     expect(envs).toContain('OPENBAO_TEMPLATES=PISTIS_CLIENTS');
   });

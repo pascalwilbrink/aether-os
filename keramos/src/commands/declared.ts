@@ -13,7 +13,6 @@ interface Declared {
   }[];
 }
 
-const AUTH = 'step 3, authentication';
 const ORGANIZATIONS = 'step 4, organizations';
 const PROJECTS = 'step 6, projects';
 const CLIENTS = 'step 7, clients and services';
@@ -25,28 +24,6 @@ const AGENTS = 'step 8, agents and knowledge';
  * brings it. Building one moves it into a resource's own file.
  */
 export const DECLARED: readonly Declared[] = [
-  {
-    resource: 'account',
-    description: 'Signing in through Pistis',
-    actions: [
-      { name: 'login', description: 'Sign in in the browser', step: AUTH },
-      {
-        name: 'logout',
-        description: 'Sign out and forget the tokens',
-        step: AUTH,
-      },
-      {
-        name: 'whoami',
-        description: 'The signed-in person, organization and role',
-        step: AUTH,
-      },
-      {
-        name: 'status',
-        description: "Whether you're signed in, and until when",
-        step: AUTH,
-      },
-    ],
-  },
   {
     resource: 'organization',
     description: 'Organizations in Polis',

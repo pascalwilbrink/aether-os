@@ -9,8 +9,12 @@ import { deployService } from '@aether-os/faber/components';
 export const { url } = await deployService({
   service: 'pistis',
   uses: ['PISTIS_CLIENTS'],
-  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.
+  // PISTIS_CLIENTS: every descriptor's pistisClient, the platform OPA's and Keramos's.
   pistisClients: [
+    {
+      id: 'keramos',
+      kind: 'native',
+    },
     {
       id: 'opa',
       kind: 'service',

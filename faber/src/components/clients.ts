@@ -7,8 +7,11 @@ import { type Descriptor, pistisClientOf } from '../descriptor.js';
  */
 export interface PistisClientSpec {
   id: string;
-  /** `service`: client credentials, with a secret; `app`: public, code flow. */
-  kind: 'service' | 'app';
+  /**
+   * `service`: client credentials, with a secret; `app`: public, code flow;
+   * `native`: public, code flow to a loopback address on any port (Keramos).
+   */
+  kind: 'service' | 'app' | 'native';
   /** A service's platform permissions. */
   permissions?: string[];
   /** What a service may exchange tokens for (Hephaestus). */
@@ -34,6 +37,15 @@ export const OPA_CLIENT: PistisClientSpec = {
   secretPath: clientSecretPath('opa'),
 };
 
+/**
+ * Keramos, the command line (../keramos/CLAUDE.md, Authentication): the same
+ * public native client in every deployment, as Pistis has it locally.
+ */
+export const KERAMOS_CLIENT: PistisClientSpec = {
+  id: 'keramos',
+  kind: 'native',
+};
+
 /** The service whose bundle the platform's OPA pulls. */
 export const POLICY_SERVICE = 'themis';
 
@@ -42,7 +54,7 @@ const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
 /**
  * Every client Pistis serves in the deployment, by id: each descriptor's
  * `pistisClient` (a NestJS service's with its secret's path, an app's with
- * its route) and the platform OPA's when Themis is described.
+ * its route), the platform OPA's when Themis is described, and Keramos's.
  */
 export function pistisClients(
   descriptors: readonly Descriptor[],
@@ -79,6 +91,7 @@ export function pistisClients(
   if (descriptors.some((d) => d.service === POLICY_SERVICE)) {
     clients.push(OPA_CLIENT);
   }
+  clients.push(KERAMOS_CLIENT);
   const ids = clients.map((client) => client.id);
   const twice = ids.filter((id, i) => ids.indexOf(id) !== i);
   if (twice.length) {
@@ -115,6 +128,15 @@ export function pistisClientsTemplate(
 ): string {
   return JSON.stringify(
     clients.map((client) => {
+      if (client.kind === 'native') {
+        return {
+          client_id: client.id,
+          application_type: 'native',
+          redirect_uris: ['http://127.0.0.1/callback'],
+          grant_types: ['authorization_code', 'refresh_token'],
+          token_endpoint_auth_method: 'none',
+        };
+      }
       if (client.kind === 'app') {
         if (!client.route) throw new Error(`${client.id} has no route`);
         const url = appUrl(scheme, domain, client.route);

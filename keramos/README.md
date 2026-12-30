@@ -8,7 +8,7 @@
 
 Keramos is one `keramos` command for the people who use [Aether-os](../CLAUDE.md). Developers use it to build agents and integrations, organization owners and admins to manage their organization, and operators to see how the services are doing. It's a client, never a service: it calls the services' public APIs with the signed-in person's token, as Iris does, and every rule stays in the service that owns it.
 
-> **Status: the foundation is built** (configuration, profiles, context, output); nothing calls the platform yet. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
+> **Status: the foundation and signing in are built** (configuration, profiles, context, output; `account login`, `logout`, `whoami`, `status`); only Pistis is called yet. Every command of the design is declared, and those not built yet say which step brings them. [`CLAUDE.md`](CLAUDE.md) has the details, the open questions and the roadmap.
 
 ## Trying it
 
@@ -36,7 +36,7 @@ keramos knowledge ingest docs/runbook.pdf
 keramos services status                 # every service's health
 ```
 
-- **Signing in:** through Pistis in the browser (the authorization code flow with PKCE, on a loopback address), with tokens kept in the operating system's credential store and never in plain files. In CI, a service account's API key (`KERAMOS_API_KEY`).
+- **Signing in:** through Pistis in the browser (the authorization code flow with PKCE, on a loopback address; `--no-browser` prints the address), with refresh tokens kept in the operating system's credential store and never in plain files. Where there's no credential store, and in CI, a service account's API key (`KERAMOS_API_KEY`), exchanged at every run and never stored.
 - **Context:** each command acts as someone, in an organization and, where it matters, in a project. These come from a flag, then an environment variable, then the nearest `keramos.yaml`, then the global configuration. Keramos never guesses.
 - **Configuration:** global, per user (profiles for local, staging and production, each with its platform's domain: every service at `https://<host>.<domain>`), kept apart from a local workspace's committed `keramos.yaml`.
 - **Output:** text by default, JSON on request, with exit codes scripts can rely on.

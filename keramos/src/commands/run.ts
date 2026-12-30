@@ -1,4 +1,7 @@
 import type { Command } from 'commander';
+import { Credentials } from '../auth/credentials.js';
+import { Pistis } from '../auth/pistis.js';
+import type { TokenStore } from '../auth/token-store.js';
 import { globalConfigPath } from '../config/files.js';
 import { type Context, type GlobalFlags, resolveContext } from '../context.js';
 import { type Io, Output, type OutputFormat } from '../output.js';
@@ -11,6 +14,12 @@ export interface Deps {
   readonly platform: NodeJS.Platform;
   readonly home: string;
   readonly version: string;
+  /** Where sign-ins are kept: the operating system's credential store. */
+  readonly tokenStore: TokenStore;
+  /** Opens a URL in the browser; false when none could be opened. */
+  readonly openBrowser: (url: string) => Promise<boolean>;
+  /** How long `account login` waits for the browser to come back. */
+  readonly loginTimeoutMs: number;
 }
 
 /** What a command's handler gets: the resolved context and where to write. */
@@ -20,6 +29,8 @@ export interface Run {
   readonly output: Output;
   /** The command's own options, with the global ones. */
   readonly options: Record<string, unknown>;
+  /** Access tokens for this run (made when first asked for). */
+  credentials(): Credentials;
 }
 
 /** The output format before the context is resolved (for errors resolving it). */
@@ -46,6 +57,21 @@ export function action(
     });
     const output = new Output(deps.io, context.output.value);
     const positional = args.slice(0, -2) as string[];
-    await handler({ deps, context, output, options }, ...positional);
+    let credentials: Credentials | undefined;
+    await handler(
+      {
+        deps,
+        context,
+        output,
+        options,
+        credentials: () =>
+          (credentials ??= new Credentials(
+            new Pistis(context.serviceUrl('pistis').value),
+            deps.tokenStore,
+            deps.env.KERAMOS_API_KEY?.trim() || undefined,
+          )),
+      },
+      ...positional,
+    );
   };
 }

@@ -104,7 +104,19 @@ const DEV_IRIS_ORIGINS = ['http://localhost:3010'];
 /** Where Atlas, the management UI, runs locally (`ATLAS_PORT` defaults to it too). */
 const DEV_ATLAS_ORIGINS = ['http://localhost:3012'];
 
-/** Iris and Atlas on localhost, for development. */
+/**
+ * Keramos's client, the same in every deployment (Faber writes it too): the
+ * command line listens on 127.0.0.1 with a port of its own choosing.
+ */
+export const KERAMOS_CLIENT = {
+  client_id: 'keramos',
+  application_type: 'native',
+  redirect_uris: ['http://127.0.0.1/callback'],
+  grant_types: ['authorization_code', 'refresh_token'],
+  token_endpoint_auth_method: 'none',
+};
+
+/** Iris, Atlas and Keramos on localhost, for development. */
 const DEV_CLIENTS = [
   {
     client_id: 'iris',
@@ -120,6 +132,10 @@ const DEV_CLIENTS = [
     grant_types: ['authorization_code', 'refresh_token'],
     token_endpoint_auth_method: 'none',
   },
+  // Keramos, the command line (../keramos/CLAUDE.md, Authentication): a
+  // public native client (RFC 8252), redirected to a loopback address on
+  // any port, which oidc-provider allows native clients.
+  KERAMOS_CLIENT,
   // Hephaestus's own token (client credentials), to read from Polis.
   {
     client_id: 'hephaestus',

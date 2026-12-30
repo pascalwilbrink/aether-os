@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { parse } from 'yaml';
-import { Sandbox } from './testing.js';
+import { Sandbox } from './testing/sandbox.js';
 
 describe('the program', () => {
   it('prints its version and help', async () => {
@@ -56,12 +56,12 @@ describe('the program', () => {
 
   it('declares the commands not built yet, each failing with exit code 2 and its roadmap step', async () => {
     const sandbox = new Sandbox();
-    const login = await sandbox.run('account', 'login');
-    expect(login).toMatchObject({ code: 2, stdout: '' });
-    expect(login.stderr).toContain(
-      "`keramos account login` isn't implemented yet",
+    const list = await sandbox.run('organization', 'list');
+    expect(list).toMatchObject({ code: 2, stdout: '' });
+    expect(list.stderr).toContain(
+      "`keramos organization list` isn't implemented yet",
     );
-    expect(login.stderr).toContain('step 3');
+    expect(list.stderr).toContain('step 4');
     // As a problem document in JSON mode, stdout left empty.
     const json = await sandbox.run(
       '--output',

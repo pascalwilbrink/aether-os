@@ -177,7 +177,7 @@ export function serviceProgram(
         ...listProperty('uses', uses, '  '),
         ...(uses.includes('PISTIS_CLIENTS')
           ? [
-              "  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.",
+              "  // PISTIS_CLIENTS: every descriptor's pistisClient, the platform OPA's and Keramos's.",
               '  pistisClients: [',
               ...clients.map((client) => `    ${literal(client, '    ')},`),
               '  ],',

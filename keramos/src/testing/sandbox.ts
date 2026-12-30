@@ -1,7 +1,8 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { run } from './program.js';
+import { MemoryTokenStore, type TokenStore } from '../auth/token-store.js';
+import { run } from '../program.js';
 
 /** A run's result as a test sees it. */
 export interface Ran {
@@ -18,6 +19,9 @@ export class Sandbox {
   readonly configFile = join(this.configHome, 'keramos', 'config.yaml');
   cwd = join(this.root, 'work');
   env: NodeJS.ProcessEnv;
+  tokenStore: TokenStore = new MemoryTokenStore();
+  openBrowser: (url: string) => Promise<boolean> = () => Promise.resolve(false);
+  loginTimeoutMs = 2000;
 
   constructor(env: NodeJS.ProcessEnv = {}) {
     mkdirSync(this.home, { recursive: true });
@@ -47,6 +51,9 @@ export class Sandbox {
       platform: 'linux',
       home: this.home,
       version: '0.0.0-test',
+      tokenStore: this.tokenStore,
+      openBrowser: this.openBrowser,
+      loginTimeoutMs: this.loginTimeoutMs,
     });
     return { code, stdout, stderr };
   }
