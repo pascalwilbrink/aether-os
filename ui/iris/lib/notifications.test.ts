@@ -65,6 +65,9 @@ describe("the preferences form", () => {
     form.set("email:review_requested", "digest");
     form.set("email:task_failed", "off");
     form.set("email:task_paused", "everything");
+    form.set("push:task_failed", "off");
+    form.set("push:task_paused", "immediate");
+    form.set("push:review_requested", "digest");
     form.set("digestHour", "7");
     form.set("timeZone", " Europe/Amsterdam ");
     expect(
@@ -81,11 +84,22 @@ describe("the preferences form", () => {
         { type: "task_paused", delivery: "default" },
         { type: "budget_threshold", delivery: "default" },
       ],
+      push: [
+        { type: "review_requested", delivery: "default" },
+        { type: "task_failed", delivery: "off" },
+        { type: "task_paused", delivery: "immediate" },
+        { type: "budget_threshold", delivery: "default" },
+      ],
       digestHour: 7,
       timeZone: "Europe/Amsterdam",
     });
     const empty = preferencesFromForm(new FormData(), []);
-    expect(empty).toEqual({ email: [], digestHour: 8, timeZone: "UTC" });
+    expect(empty).toEqual({
+      email: [],
+      push: [],
+      digestHour: 8,
+      timeZone: "UTC",
+    });
     const late = new FormData();
     late.set("digestHour", "24");
     expect(preferencesFromForm(late, []).digestHour).toBe(8);

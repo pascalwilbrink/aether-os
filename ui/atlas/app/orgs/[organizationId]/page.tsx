@@ -13,7 +13,6 @@ import {
   IdBadgeIcon,
   PlusIcon,
   PulseIcon,
-  RocketIcon,
   ShieldCheckIcon,
   UsersIcon,
 } from "@aether-os/design";
@@ -317,14 +316,6 @@ function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => 
       tint: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
     },
     {
-      label: "Deployed",
-      value: "—",
-      detail: "Deployments are coming soon",
-      Icon: RocketIcon,
-      tint: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
-      soon: true,
-    },
-    {
       label: "Councils",
       value: numbers.councils ? String(numbers.councils.count) : "—",
       detail: numbers.councils ? `${numbers.councils.published} published` : unavailable,
@@ -353,7 +344,7 @@ function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => 
       description="Agents as organizational participants"
       aside={<PanelLink href={href("/agents")}>View workforce</PanelLink>}
     >
-      <div className="grid divide-zinc-200 sm:grid-cols-2 sm:divide-x xl:grid-cols-4 dark:divide-zinc-800">
+      <div className="grid divide-zinc-200 sm:grid-cols-3 sm:divide-x dark:divide-zinc-800">
         {tiles.map(({ label, value, detail, Icon, tint, soon }) => (
           <div
             key={label}

@@ -47,7 +47,6 @@ describe("tabOf", () => {
     expect(tabOf("teams")).toBe("teams");
     expect(tabOf("knowledge")).toBe("knowledge");
     expect(tabOf("agents")).toBe("agents");
-    expect(tabOf("applications")).toBe("overview");
     expect(tabOf("nonsense")).toBe("overview");
     expect(tabOf(undefined)).toBe("overview");
     expect(tabOf(["teams"])).toBe("overview");

@@ -11,8 +11,8 @@ type Props = PageProps<"/orgs/[organizationId]/notifications/preferences">;
 
 /**
  * The signed-in person's notification preferences in this organization
- * (Kerykes, docs/notifications.md, Preferences): how each kind is emailed,
- * and the daily digest. The inbox always has everything.
+ * (Kerykes, docs/notifications.md, Preferences): how each kind is emailed
+ * and pushed to their phones (docs/push.md), and the daily digest. The inbox always has everything.
  */
 export default function PreferencesPage(props: Props) {
   return (
@@ -52,7 +52,8 @@ async function Preferences({ params }: Props) {
         </p>
         <h1 className="text-2xl font-semibold">Notification preferences</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Which notifications you get by email in this organization, and when.
+          Which notifications you get by email in this organization, and when,
+          and which are pushed to the phones where you use the Aether-os app.
           Your inbox always shows everything that concerns you.
         </p>
       </div>

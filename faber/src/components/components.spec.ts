@@ -340,7 +340,7 @@ describe("Pistis's clients", () => {
   it('are every descriptor’s, with secrets only as placeholders', () => {
     expect(CLIENTS.map((c) => `${c.id} ${c.kind}`)).toEqual([
       'iris app',
-      'keramos native',
+      'keramos loopback',
       'polis service',
     ]);
     const clients = JSON.parse(
@@ -369,6 +369,56 @@ describe("Pistis's clients", () => {
         platform_permissions: ['platform:read'],
       }),
     ]);
+  });
+
+  it('include a mobile app’s, native, with an App Link on its app’s host', () => {
+    const clients = pistisClients(
+      [POLIS, IRIS, PISTIS],
+      [
+        {
+          service: 'android',
+          kind: 'mobile-app',
+          pistisClient: 'aether-android',
+          appLinks: 'iris',
+          redirectScheme: 'dev.aetheros.app',
+        },
+      ],
+    );
+    expect(clients.map((c) => `${c.id} ${c.kind}`)).toEqual([
+      'aether-android native',
+      'iris app',
+      'keramos loopback',
+      'polis service',
+    ]);
+    const [android] = JSON.parse(
+      pistisClientsTemplate(clients, 'https', 'example.org'),
+    ) as Record<string, unknown>[];
+    expect(android).toEqual({
+      client_id: 'aether-android',
+      application_type: 'native',
+      redirect_uris: [
+        'https://app.example.org/app/oauth/callback',
+        'dev.aetheros.app:/oauth/callback',
+      ],
+      grant_types: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_method: 'none',
+    });
+  });
+
+  it('refuse a mobile app whose App Links aren’t on a described app', () => {
+    expect(() =>
+      pistisClients(
+        [POLIS, IRIS, PISTIS],
+        [
+          {
+            service: 'android',
+            kind: 'mobile-app',
+            pistisClient: 'aether-android',
+            appLinks: 'polis',
+          },
+        ],
+      ),
+    ).toThrow(/isn't a described app with a route/);
   });
 
   it('reach Pistis as placeholders it fills from OpenBao when it starts', async () => {

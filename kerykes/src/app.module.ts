@@ -146,6 +146,12 @@ export const SYNAXIS_SUBSCRIPTIONS = ['bot.failed'] as const;
           parent: 'notifications',
           parentColumns: ['id'],
         },
+        {
+          child: 'push_deliveries',
+          childColumns: ['notification_id'],
+          parent: 'notifications',
+          parentColumns: ['id'],
+        },
       ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's

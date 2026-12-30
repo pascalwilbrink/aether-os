@@ -20,6 +20,12 @@ const zClient = z
   .object({
     client_id: z.string().min(1),
     client_secret: z.string().min(16).optional(),
+    /**
+     * `native` for a mobile app (`../docs/push.md`, Signing in; RFC 8252):
+     * its redirect URIs are a claimed https URI (an App Link) or a custom
+     * scheme, and it has no secret. `web` (the default) for the rest.
+     */
+    application_type: z.enum(['web', 'native']).optional(),
     redirect_uris: z.array(z.url()).default([]),
     post_logout_redirect_uris: z.array(z.url()).optional(),
     grant_types: z.array(
@@ -116,7 +122,7 @@ export const KERAMOS_CLIENT = {
   token_endpoint_auth_method: 'none',
 };
 
-/** Iris, Atlas and Keramos on localhost, for development. */
+/** Iris, Atlas, Keramos and the Android app on localhost, for development. */
 const DEV_CLIENTS = [
   {
     client_id: 'iris',
@@ -136,6 +142,17 @@ const DEV_CLIENTS = [
   // public native client (RFC 8252), redirected to a loopback address on
   // any port, which oidc-provider allows native clients.
   KERAMOS_CLIENT,
+  // The Android companion app (../docs/push.md, Signing in): a native public
+  // client, signing in with AppAuth in a Custom Tab. Locally its redirect is
+  // the custom scheme only: an App Link needs https on a host the phone can
+  // verify, which localhost isn't (a deployment's is Iris's host, Faber).
+  {
+    client_id: 'aether-android',
+    application_type: 'native',
+    redirect_uris: ['dev.aetheros.app:/oauth/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_method: 'none',
+  },
   // Hephaestus's own token (client credentials), to read from Polis.
   {
     client_id: 'hephaestus',

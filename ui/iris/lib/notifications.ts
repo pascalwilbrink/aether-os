@@ -64,6 +64,7 @@ export function inboxFilter(
 }
 
 type EmailDelivery = components["schemas"]["EmailDelivery"];
+type PushDelivery = components["schemas"]["PushDelivery"];
 type SetPreferences =
   components["schemas"]["SetNotificationPreferencesRequest"];
 
@@ -111,15 +112,23 @@ export const EMAIL_DELIVERIES: { value: EmailDelivery; label: string }[] = [
   { value: "off", label: "Inbox only" },
 ];
 
+export const PUSH_DELIVERIES: { value: PushDelivery; label: string }[] = [
+  { value: "default", label: "As Aether-os decides" },
+  { value: "immediate", label: "Push at once" },
+  { value: "off", label: "Don't push" },
+];
+
 /**
- * The preferences form as Kerykes's request: `email:<type>` for each type
- * (anything unknown is `default`), `digestHour` and `timeZone`.
+ * The preferences form as Kerykes's request: `email:<type>` and
+ * `push:<type>` for each type (anything unknown is `default`), `digestHour`
+ * and `timeZone`.
  */
 export function preferencesFromForm(
   form: FormData,
   types: readonly NotificationType[],
 ): SetPreferences {
   const deliveries = new Set(EMAIL_DELIVERIES.map((entry) => entry.value));
+  const pushes = new Set(PUSH_DELIVERIES.map((entry) => entry.value));
   const rawHour = form.get("digestHour");
   const hour = rawHour === null || rawHour === "" ? NaN : Number(rawHour);
   const timeZone = String(form.get("timeZone") ?? "").trim();
@@ -130,6 +139,15 @@ export function preferencesFromForm(
         type,
         delivery: deliveries.has(value as EmailDelivery)
           ? (value as EmailDelivery)
+          : "default",
+      };
+    }),
+    push: types.map((type) => {
+      const value = String(form.get(`push:${type}`) ?? "default");
+      return {
+        type,
+        delivery: pushes.has(value as PushDelivery)
+          ? (value as PushDelivery)
           : "default",
       };
     }),

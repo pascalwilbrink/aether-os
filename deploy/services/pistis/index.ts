@@ -15,8 +15,16 @@ export const { url } = await deployService({
     'PISTIS_CLIENTS',
     'PISTIS_ISSUER',
   ],
-  // PISTIS_CLIENTS: every descriptor's pistisClient, the platform OPA's and Keramos's.
+  // PISTIS_CLIENTS: every descriptor's pistisClient (mobile apps' too), the platform OPA's and Keramos's.
   pistisClients: [
+    {
+      id: 'aether-android',
+      kind: 'native',
+      route: {
+        host: 'app',
+        path: '/',
+      },
+    },
     {
       id: 'agora',
       kind: 'service',
@@ -79,7 +87,7 @@ export const { url } = await deployService({
     },
     {
       id: 'keramos',
-      kind: 'native',
+      kind: 'loopback',
     },
     {
       id: 'kerykes',

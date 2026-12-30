@@ -2,7 +2,7 @@
 
 How a person's phone learns that something needs them: an Android app that signs in to Aether-os and receives push notifications through Firebase Cloud Messaging (FCM), and the push channel in **Kerykes** that sends them. iOS comes later (open question 1).
 
-Status: **Proposal** (2026-12-30). Documentation only; nothing is built. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
+Status: **Proposal** (2026-12-30). Step 1 built without the app itself (2026-12-30): Pistis's `aether-android` client, Faber's `kind: mobile-app` (`apps/android/faber.yaml`) and Iris's `assetlinks.json`. Step 2 built (2026-12-30): Kerykes's push subscriptions, their sweep and the single-notification route. Step 3 built (2026-12-30): sending through FCM, `push_deliveries` and push in the preferences. The rest is design. Read with `notifications.md` (Kerykes's notifications, preferences and delivery), `identity.md` (tokens), `api.md`, `events.md` and `deletion.md`.
 
 ## Decisions
 
@@ -27,10 +27,11 @@ The app signs in like Iris does, as a native app (RFC 8252).
 - **Storage:** the refresh token is encrypted with a key in the Android Keystore (hardware-backed where the phone has it). Access tokens are kept in memory only.
 - **One organization per token** (`identity.md`): the app asks for the organization the person picks (`resource=urn:aether-os:org:<id>`), as Iris does. A push can be about another organization the person belongs to, so the app must get a token for it without a sign-in page. Proposal: Pistis's refresh grant takes `resource` for any organization the person is still a member of, checked against Polis as every issue is (open question 7).
 - **Pistis gets no device table.** Push is Kerykes's channel, not identity. If signed-in devices with sign-out per device are wanted later, they are Pistis's grants and refresh tokens (one grant per installation), not a new entity (open question 4).
-- **Registering the client:** in Pistis's built-in development clients (beside `iris` and `atlas`, with the custom scheme and the App Link on `localhost:3010`). In a deployment, through Faber's `PISTIS_CLIENTS`, from a descriptor's `pistisClient`. The app deploys nothing, so it gets a descriptor of its own (Proposal: `kind: mobile-app`, only a `pistisClient` with redirect URIs built from Iris's route), and `faber generate` writes the client into Pistis's program like the others.
+- **Registering the client** (built): in Pistis's built-in development clients (beside `iris` and `atlas`), with the custom scheme only, since an App Link needs an https host the phone verifies, which `localhost` isn't. In a deployment, through Faber's `PISTIS_CLIENTS`: the app deploys nothing and isn't a workspace package, so its descriptor is small and lives at `apps/android/faber.yaml` (`kind: mobile-app`: its `pistisClient`, `appLinks: iris`, an optional `redirectScheme`; `../faber/CLAUDE.md`, Mobile apps), and `faber generate` writes the client into Pistis's program with the others (`application_type: native`, the redirect `https://<Iris's host>/app/oauth/callback`; the custom scheme only when the descriptor names one).
+- **Iris's App Links** (built, `../ui/iris/CLAUDE.md`): `/.well-known/assetlinks.json` from `ANDROID_APP_PACKAGE` and `ANDROID_APP_CERT_FINGERPRINTS` (a `404` while unset), and a plain page at `/app/oauth/callback` for a browser that gets there without the app (the code is neither shown nor used).
 - **Signing out:** the app deletes its push subscription first (below), then revokes its refresh token at Pistis's revocation endpoint, then drops its tokens. Pistis's session in the browser stays until the person signs out there too.
 
-## Push subscriptions (Kerykes)
+## Push subscriptions (Kerykes, built)
 
 Kerykes keeps where each person's notifications can be pushed.
 
@@ -114,16 +115,16 @@ Only IDs pass through Google:
 - **Collapse key:** the notification's ID, so a retried send replaces itself instead of showing twice. FCM keeps at most four collapse keys per offline device, so a phone that comes back after a long time gets only the latest; the app also drops a notification ID it has shown.
 - **Channels on Android:** one notification channel per group (reviews and approvals, work, failures), so people can silence a group in Android's own settings.
 
-## Sending
+## Sending (Kerykes, built)
 
 - **`PushSender`** (`kerykes/libs/notifications`), an abstract class like `EmailSender`, chosen by `PUSH_DRIVER`:
   - `log` (the default): writes each push to Kerykes's log (the IDs; the token shortened), for local development. A warning at start in production.
   - `fcm`: FCM's HTTP v1 API (`POST https://fcm.googleapis.com/v1/projects/<project>/messages:send`), with an OAuth access token Kerykes gets for the service account (`https://www.googleapis.com/auth/firebase.messaging`), cached until it expires.
   - `none`: deliveries are recorded `skipped`.
 - **Configuration:** `FCM_PROJECT_ID`, and the service account's JSON key as `FCM_SERVICE_ACCOUNT`, loaded from OpenBao by Krepis's `loadOwnSecrets` (`OPENBAO_SECRETS=FCM_SERVICE_ACCOUNT=platform/services/kerykes/fcm-service-account`). Never in the database, `.env` files or Faber's descriptors: Faber passes the path only (`faber.yaml`'s `secrets`). `PUSH_POLL_INTERVAL_MS`, `PUSH_MAX_ATTEMPTS`, `PUSH_RETRY_BACKOFF_MS`, like email's.
-- **In the background:** `notify` records a `push_deliveries` row (`pending`, or `skipped` when the person turned it off) in the notification's transaction. A `PushDispatcher` claims due ones like `EmailDispatcher` (`FOR UPDATE SKIP LOCKED`, a lease), checks `mayReceive`, and sends to each of the user's subscriptions at that moment.
+- **In the background:** `notify` records a `push_deliveries` row in the notification's transaction for each recipient with a phone subscribed whose choice for the type is to push (`pending`, or `skipped` with `PUSH_DRIVER=none`); nothing for the rest, as an email turned off records nothing. A `PushDispatcher` claims due ones like `EmailDispatcher` (`FOR UPDATE SKIP LOCKED`, a lease), checks `mayReceive`, and sends to each of the user's subscriptions at that moment.
 - **Retries:** `429`, `5xx` and no answer are retried with backoff, doubled each time (FCM's `Retry-After` when it sends one), up to `PUSH_MAX_ATTEMPTS`, only for the subscriptions that failed. A dead token deletes its subscription (above) and isn't a failure. A delivery older than the TTL is dropped (`expired`).
-- **Network:** a deployment lets Kerykes reach `fcm.googleapis.com` and `oauth2.googleapis.com`. `/health` checks that the service account can get a token (`fcm`, not required: pushes wait).
+- **Network:** a deployment lets Kerykes reach `fcm.googleapis.com` and `oauth2.googleapis.com` (Faber's targets don't limit services' egress yet, so there's nothing to list; a firewall in front of a deployment must allow both). `/health` checks that the service account can get a token (`fcm`, not required: pushes wait).
 
 ## Opening a notification
 
@@ -165,8 +166,8 @@ It calls only the services' public APIs, with the person's own token: Kerykes, H
 
 ## Build order
 
-1. **Signing in:** Pistis's `aether-android` client (built in for development; `kind: mobile-app` in Faber writing it into `PISTIS_CLIENTS`), Iris's `assetlinks.json`, the app's sign-in with AppAuth, organization choice and Keystore storage.
-2. **Subscriptions in Kerykes:** the table and its migration, the three routes with their rate limit, the sweep, `user.deleted`, the single-notification route.
-3. **Sending:** `PushSender` with FCM and the log sender, `push_deliveries` and `PushDispatcher`, the FCM key through `loadOwnSecrets`, push in the preferences (contract, Kerykes, Iris's preferences page), Faber's secret path and egress hosts.
+1. **Signing in:** ~~Pistis's `aether-android` client (built in for development; `kind: mobile-app` in Faber writing it into `PISTIS_CLIENTS`), Iris's `assetlinks.json`~~ (built, 2026-12-30), the app's sign-in with AppAuth, organization choice and Keystore storage (with the app).
+2. ~~**Subscriptions in Kerykes:** the table and its migration, the three routes with their rate limit, the sweep, `user.deleted`, the single-notification route.~~ Built (2026-12-30; `../kerykes/CLAUDE.md`, Push subscriptions).
+3. ~~**Sending:** `PushSender` with FCM and the log sender, `push_deliveries` and `PushDispatcher`, the FCM key through `loadOwnSecrets`, push in the preferences (contract, Kerykes, Iris's preferences page), Faber's secret path and egress hosts.~~ Built (2026-12-30; `../kerykes/CLAUDE.md`, Push; Faber's targets limit no egress, so there were no hosts to add).
 4. **The app's inbox:** fetching and showing a pushed notification, the inbox, deep links and App Links on Iris's paths, marking read.
 5. **Approving from the app:** a task's drafts and a workflow's approvals, and a task's status.

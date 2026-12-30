@@ -38,8 +38,19 @@ process.env.PISTIS_UPSTREAM_PROVIDERS = JSON.stringify([
     secondFactor: 'pistis',
   },
 ]);
-// Iris, and Hephaestus as a platform service (client credentials).
+// Iris, the Android app (native), and Hephaestus as a platform service
+// (client credentials).
 process.env.PISTIS_CLIENTS = JSON.stringify([
+  {
+    client_id: 'aether-android',
+    application_type: 'native',
+    redirect_uris: [
+      'dev.aetheros.app:/oauth/callback',
+      'https://app.example.org/app/oauth/callback',
+    ],
+    grant_types: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_method: 'none',
+  },
   {
     client_id: 'iris',
     redirect_uris: ['http://localhost:3000/auth/callback'],

@@ -1,0 +1,10 @@
+# The Android companion app's Pistis client (../../docs/push.md, Signing in;
+# ../../faber/CLAUDE.md, The descriptor: Mobile apps). It deploys nothing:
+# `faber generate` writes its client into Pistis's PISTIS_CLIENTS, a public
+# native client whose redirect URI is an App Link on Iris's host
+# (https://app.<domain>/app/oauth/callback, verified by Iris's
+# /.well-known/assetlinks.json). Validated by `faber check`.
+service: android
+kind: mobile-app
+pistisClient: aether-android
+appLinks: iris

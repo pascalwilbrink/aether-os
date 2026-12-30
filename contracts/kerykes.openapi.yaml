@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kerykes API
-  version: 0.8.0
+  version: 0.10.0
   description: |
     Notifications (`../docs/notifications.md`): Kerykes turns other
     services' events that need people (drafts waiting for review, failed or
@@ -15,6 +15,12 @@ info:
     Notifications about a project the caller can no longer read are left
     out.
 
+    **Push subscriptions** (`../docs/push.md`) are where a person's phones
+    get push notifications: per user and installation, not per
+    organization, so their routes have no organization in the path and take
+    any of the person's own tokens (users only, never a session or task
+    token). An installation belongs to one user at a time.
+
     Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
     cursor pagination, UUIDs.
 
@@ -24,6 +30,7 @@ security:
 tags:
   - name: notifications
   - name: preferences
+  - name: push
 
 paths:
   /v1/organizations/{organizationId}/notifications:
@@ -87,6 +94,29 @@ paths:
               schema: { $ref: "#/components/schemas/ReadAllResponse" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/notifications/{notificationId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/NotificationId"
+    get:
+      tags: [notifications]
+      operationId: getNotification
+      x-permission: "`org:read`; the caller's own (users only)"
+      description: |
+        One notification, for the phone that was pushed its ID
+        (`../docs/push.md`, The payload). Another user's, or one about a
+        project the caller can no longer read, is a 404.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/organizations/{organizationId}/notifications/{notificationId}/read:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -135,7 +165,7 @@ paths:
       operationId: getNotificationPreferences
       x-permission: "`org:read`; the caller's own (users only)"
       description: |
-        How the caller is emailed about each type of notification in the
+        How the caller is emailed and pushed about each type of notification in the
         organization (`../docs/notifications.md`, Preferences). Never set:
         every type `default`, the digest at 8 in UTC.
       responses:
@@ -170,6 +200,74 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/push-subscriptions:
+    get:
+      tags: [push]
+      operationId: listPushSubscriptions
+      x-permission: "Any of the person's own tokens (users only); the caller's own"
+      description: The caller's installations, newest first (for the app's Remove).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscriptionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/push-subscriptions/{installationId}:
+    parameters:
+      - $ref: "#/components/parameters/InstallationId"
+    put:
+      tags: [push]
+      operationId: setPushSubscription
+      x-permission: "Any of the person's own tokens (users only)"
+      description: |
+        Creates or replaces the installation's subscription, and sets its
+        `lastSeenAt`. An installation registered to another user moves to
+        the caller (the phone signed in to another account); any other
+        installation with the same token is removed, so a phone never gets
+        a push twice. Rate limited (`push-subscriptions.write`, 30 an hour
+        per caller, shared with `DELETE`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPushSubscriptionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Replaced
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscriptionResponse" }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushSubscriptionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+    delete:
+      tags: [push]
+      operationId: deletePushSubscription
+      x-permission: "Any of the person's own tokens (users only); the caller's own"
+      description: |
+        Removes it (again is fine); another user's installation is a 404.
+        Rate limited (`push-subscriptions.write`).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
 components:
   parameters:
     OrganizationId:
@@ -181,6 +279,12 @@ components:
       name: notificationId
       in: path
       required: true
+      schema: { type: string, format: uuid }
+    InstallationId:
+      name: installationId
+      in: path
+      required: true
+      description: A UUID the app generates once per installation.
       schema: { type: string, format: uuid }
     Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
     Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
@@ -198,6 +302,8 @@ components:
     ValidationError:
       { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
     NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    TooManyRequests:
+      { $ref: "./common.openapi.yaml#/components/responses/TooManyRequests" }
 
   schemas:
     Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
@@ -311,6 +417,49 @@ components:
           type: [string, "null"]
           format: date-time
         createdAt: { type: string, format: date-time }
+    PushPlatform:
+      type: string
+      enum: [android]
+      description: Where the token is from (`ios` later).
+    SetPushSubscriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [platform, token, appVersion]
+      properties:
+        platform: { $ref: "#/components/schemas/PushPlatform" }
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: The FCM registration token. Never returned, never on an event.
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The app's version name.
+    PushSubscriptionResponse:
+      type: object
+      additionalProperties: false
+      required: [installationId, platform, appVersion, createdAt, lastSeenAt]
+      description: An installation, without its token.
+      properties:
+        installationId: { type: string, format: uuid }
+        platform: { $ref: "#/components/schemas/PushPlatform" }
+        appVersion: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: When Kerykes last heard from it; subscriptions unseen for 90 days are removed.
+    PushSubscriptionPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PushSubscriptionResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
     NotificationPage:
       type: object
       additionalProperties: false
@@ -355,6 +504,34 @@ components:
             What `default` means for the type: `off` for `task_succeeded`;
             for `work_assigned` only the responsible and reviewer roles are
             emailed.
+    PushDelivery:
+      type: string
+      description: |
+        Whether a type's notifications are pushed to the person's phones
+        (`../docs/push.md`, Push as a channel): `default` (as Aether-os
+        decides, `defaultDelivery`), `immediate` or `off`. No digest.
+      enum: [default, immediate, off]
+    PushPreference:
+      type: object
+      additionalProperties: false
+      required: [type, delivery]
+      properties:
+        type: { $ref: "#/components/schemas/NotificationType" }
+        delivery: { $ref: "#/components/schemas/PushDelivery" }
+    PushPreferenceResponse:
+      type: object
+      additionalProperties: false
+      required: [type, delivery, defaultDelivery]
+      properties:
+        type: { $ref: "#/components/schemas/NotificationType" }
+        delivery: { $ref: "#/components/schemas/PushDelivery" }
+        defaultDelivery:
+          type: string
+          enum: [immediate, off]
+          description: |
+            What `default` means for the type: `immediate` for what needs
+            the person soon (reviews, approvals, a council's plan, a failed
+            task, work assigned or waiting for their review), else `off`.
     SetNotificationPreferencesRequest:
       type: object
       additionalProperties: false
@@ -365,6 +542,14 @@ components:
           maxItems: 50
           description: Each type at most once.
           items: { $ref: "#/components/schemas/EmailPreference" }
+        push:
+          type: array
+          maxItems: 50
+          description: |
+            Each type at most once; a type left out is `default`. Left out
+            altogether, the push choices already set are kept (clients that
+            set only email change nothing else).
+          items: { $ref: "#/components/schemas/PushPreference" }
         digestHour:
           type: integer
           minimum: 0
@@ -380,11 +565,15 @@ components:
     NotificationPreferences:
       type: object
       additionalProperties: false
-      required: [email, digestHour, timeZone, updatedAt]
+      required: [email, push, digestHour, timeZone, updatedAt]
       properties:
         email:
           type: array
           items: { $ref: "#/components/schemas/EmailPreferenceResponse" }
+        push:
+          type: array
+          description: Every type, in the enum's order. Sent to every phone the person has subscribed.
+          items: { $ref: "#/components/schemas/PushPreferenceResponse" }
         digestHour: { type: integer, minimum: 0, maximum: 23 }
         timeZone: { type: string }
         updatedAt:

@@ -7,13 +7,14 @@ import type { NotificationPreferences } from "@/lib/api/kerykes";
 import {
   EMAIL_DELIVERIES,
   NOTIFICATION_TYPE_DESCRIPTIONS,
+  PUSH_DELIVERIES,
 } from "@/lib/notifications";
 
 import { savePreferencesAction } from "../actions";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
-/** How each type is emailed, and when the daily digest goes out. */
+/** How each type is emailed and pushed, and when the daily digest goes out. */
 export function PreferencesForm({
   organizationId,
   preferences,
@@ -23,6 +24,9 @@ export function PreferencesForm({
   preferences: NotificationPreferences;
   timeZones: string[];
 }) {
+  const pushOf = new Map(
+    preferences.push.map((choice) => [choice.type, choice]),
+  );
   const [state, action, pending] = useActionState(
     savePreferencesAction.bind(null, organizationId),
     {},
@@ -34,6 +38,7 @@ export function PreferencesForm({
           <tr>
             <th className="py-1 font-normal">When</th>
             <th className="py-1 font-normal">Email</th>
+            <th className="py-1 font-normal">Phone</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -48,6 +53,11 @@ export function PreferencesForm({
                     : choice.type === "work_assigned"
                       ? "email when you're responsible or the reviewer"
                       : "email at once"}
+                  {pushOf.get(choice.type)?.defaultDelivery === "immediate"
+                    ? choice.type === "work_assigned"
+                      ? ", pushed to your phone when you're responsible or the reviewer"
+                      : ", pushed to your phone"
+                    : ""}
                 </span>
               </td>
               <td className="py-2">
@@ -58,6 +68,20 @@ export function PreferencesForm({
                   className={inputClass}
                 >
                   {EMAIL_DELIVERIES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td className="py-2 pl-2">
+                <select
+                  name={`push:${choice.type}`}
+                  aria-label={`${NOTIFICATION_TYPE_DESCRIPTIONS[choice.type]}: phone`}
+                  defaultValue={pushOf.get(choice.type)?.delivery ?? "default"}
+                  className={inputClass}
+                >
+                  {PUSH_DELIVERIES.map((entry) => (
                     <option key={entry.value} value={entry.value}>
                       {entry.label}
                     </option>
