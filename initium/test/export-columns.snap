@@ -1,0 +1,32 @@
+{
+  "onboardings": {
+    "columns": [
+      "id",
+      "user_sub",
+      "status",
+      "organization_id",
+      "steps",
+      "created_at",
+      "updated_at",
+      "completed_at",
+      "version"
+    ]
+  },
+  "plan_applications": {
+    "columns": [
+      "id",
+      "organization_id",
+      "plan_id",
+      "status",
+      "project_ref",
+      "service_account_id",
+      "repository_id",
+      "steps",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "completed_at",
+      "version"
+    ]
+  }
+}

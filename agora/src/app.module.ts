@@ -17,6 +17,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@agora/core';
 import { AgentsModule } from '@agora/agents';
 import {
@@ -29,6 +35,15 @@ import { CouncilsModule } from '@agora/councils';
 import { SkillsModule } from '@agora/skills';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (server.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     agoraConfigModule(),
@@ -52,10 +67,18 @@ import { SkillsModule } from '@agora/skills';
     // Kriterion's comparisons for skill candidates, and asks for them.
     EventsModule.forRoot({
       service: 'agora',
-      publish: [...AGORA_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...AGORA_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       // Polis's access changes, through the inbox (AccessChangesModule).
       subscribe: {
-        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+        polis: [
+          ...ACCESS_CHANGE_EVENTS,
+          ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...TENANT_EXPORT_SUBSCRIPTIONS,
+        ],
         kriterion: [...KRITERION_SUBSCRIPTIONS, ...SIGNAL_SUBSCRIPTIONS],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
@@ -75,7 +98,15 @@ import { SkillsModule } from '@agora/skills';
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

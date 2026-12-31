@@ -1,6 +1,6 @@
 # Exporting an organization's data
 
-**Status:** design (2026-12-31); step 1 built (Krepis's `TenantExportModule`, `org:export`, Polis's exports with its own part, the schema test on Polis). It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
+**Status:** design (2026-12-31); steps 1 and 2 built (Krepis's `TenantExportModule`, `org:export`, Polis's exports with its own part; every service writing its part, each with the schema test and an e2e test). It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
 
 An organization that leaves Aether-os has to be able to take its data with it, and one that deletes itself should be able to keep a copy first. Today it can't: each service holds its part under the organization's ID, and nothing gathers it. This design gathers it the way the purge deletes it (`deletion.md`, Built so far): Polis asks, every service does its part from the same event, reports back, and Polis puts the answers together.
 
@@ -77,7 +77,7 @@ An organization that leaves Aether-os has to be able to take its data with it, a
 
 1. **Krepis and Polis:** `TenantExportModule` (discovery shared with the purge, the column rule, JSON Lines into a zip, `OrganizationFiles` to Loculus, `tenant-export.*`), `org:export`; Polis's exports, parts, manifest, timeout, expiry and download, with Polis exporting its own part; the schema test on Polis.
 2. **Every service:** the module imported, `exportExclude` written, the schema test and its snapshot on every migrated schema, an e2e test per service (a seeded organization, the event, a part whose rows match and whose columns have no secrets).
-3. **Loculus's file bytes** and Seshat's embeddings left out.
+3. **Loculus's file bytes** (Seshat's embeddings are left out already, step 2).
 4. **Atlas, Kerykes and Mnemon:** the Settings section, the download, the deletion form's pointer; the two notifications; the audit entries (nothing to build in Mnemon beyond the events).
 5. **The browser suite:** asking for an export, following it, downloading it (`e2e/browser/management.pw.ts`).
 
@@ -88,9 +88,22 @@ An organization that leaves Aether-os has to be able to take its data with it, a
 - **Polis's own token for Loculus:** a Pistis client of its own, `polis` (`files:manage`), with `LOCULUS_URL` and `PISTIS_CLIENT_SECRET`; without them its part fails `files-not-configured`.
 - **A part over Loculus's limit** (`FILE_MAX_BYTES`) fails `too-large`; Loculus being down is retried (the event stays in the queue; Polis's claim on its own part times out after an hour).
 - **Polis's part** is written by its poller (`ORGANIZATION_EXPORT_INTERVAL_MS`), not from its own event, with a `members` extra (memberships with the name and address of Polis's copy of users). Polis's own export tables and `organization_purges` aren't in it.
-- **Which services Polis waits for:** `ORGANIZATION_EXPORTING_SERVICES`, empty until step 2 brings every service in; `ORGANIZATION_EXPORT_TIMEOUT_HOURS` (24), `ORGANIZATION_EXPORT_RETENTION_DAYS` (7).
+- **Which services Polis waits for:** `ORGANIZATION_EXPORTING_SERVICES`, every service but Polis by default (step 2); `ORGANIZATION_EXPORT_TIMEOUT_HOURS` (24), `ORGANIZATION_EXPORT_RETENTION_DAYS` (7).
 - **The limit of three a day** is the rate limit `organizations.export` (`RATE_LIMITS` changes it).
 - **The download** answers the manifest (`export-<id>-manifest.json`) and each part with its checksum, size and signed URL, and the earliest of their expiries.
+
+## Decided while building step 2
+
+- **Every service imports the module** with the purge's own options (one `TENANT_ROWS` constant in each `app.module.ts`, so the export reads exactly what the purge would delete) and its `exportExclude`, subscribes to `organization-export.requested` (`TENANT_EXPORT_SUBSCRIPTIONS`; Mnemon already binds all of Polis's events) and publishes `tenant-export.*` (`TENANT_EXPORT_EVENTS`).
+- **Its own token for Loculus:** `organizationFilesFromEnv` (Krepis) makes `LoculusOrganizationFiles` from `LOCULUS_URL` (`zExportEnv`) and the service's Pistis client with `files:manage`, or `UnconfiguredOrganizationFiles` without them (the part fails `files-not-configured`). Every service's client has `files:manage` now, Initium and Mnemon have clients of their own (`initium`, `mnemon`), and every `faber.yaml` calls Loculus. Two exceptions: **Pistis** signs its own token (`SignedServiceTokens`, `sub: pistis`, `files:manage`), as it does for Polis; **Loculus** keeps its part without calling itself (`LocalOrganizationFiles`: declared, uploaded to the storage's signed `PUT` and completed as Loculus itself).
+- **Organization files in a suspended organization:** Loculus takes them (only a project's files are refused while the organization is suspended), so a suspended organization can still be exported; they're platform services' files, and each service decides for itself.
+- **What's left out, beside the name rule:**
+  - Proxenos: a webhook delivery's `payload` (GitHub's body, as sent; the delivery itself is kept).
+  - Seshat: `knowledge_embeddings` and the chunks' `tsv` (made from the text, which is exported).
+  - Pistis: API keys' `key_hash` (by the name rule); users aren't the organization's and have no `organization_id`, so they aren't in it.
+  - Pylon: nothing; a model key is its provider, scope and `hint` (the key is in OpenBao).
+  - Hephaestus: routine runs' `report_token_hash` (by the name rule); a tool server's `credential_hint`, `credential_updated_by` and `credential_updated_at` are kept against the rule (`exportInclude`): they say there is a credential, not what it is.
+- **The tests** (`test/organization-export.e2e-spec.ts` in every service): a row seeded in the service's main table for the organization and one for another (Krepis's `seedRow`, which fills the required columns with values their checks accept), Polis's event through the inbox, and the part read back (`exportOrganizationPart`: `CapturedOrganizationFiles` in every test app, Loculus's own storage in Loculus's): the organization's row and not the other's, no column named like a secret but those kept on purpose, and the schema test's snapshot (`exportColumnsSnapshot`, `test/export-columns.snap`), which also fails when an `exportExclude` or `exportInclude` names a table or column that isn't there.
 
 ## Decisions to make
 

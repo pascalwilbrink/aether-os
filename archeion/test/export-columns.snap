@@ -1,0 +1,87 @@
+{
+  "catalog_items": {
+    "columns": [
+      "id",
+      "organization_id",
+      "kind",
+      "name",
+      "type",
+      "display_name",
+      "description",
+      "category",
+      "tags",
+      "status",
+      "latest_version_id",
+      "latest_version",
+      "draft_version_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "catalog_shares": {
+    "columns": [
+      "id",
+      "item_id",
+      "kind",
+      "name",
+      "owner_organization_id",
+      "owner_organization_name",
+      "organization_id",
+      "organization_name",
+      "status",
+      "offered_by",
+      "offered_at",
+      "decided_by",
+      "decided_at",
+      "revoked_at",
+      "version",
+      "created_at"
+    ]
+  },
+  "catalog_versions": {
+    "columns": [
+      "id",
+      "item_id",
+      "organization_id",
+      "kind",
+      "version",
+      "status",
+      "manifest",
+      "parameters_schema",
+      "files",
+      "package_file_id",
+      "package_sha256",
+      "package_size_bytes",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "published_by",
+      "published_at",
+      "deprecated_at",
+      "revision"
+    ]
+  },
+  "provisioning_plans": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "source_kind",
+      "source_name",
+      "source_display_name",
+      "source_version_id",
+      "source_version",
+      "parameters",
+      "composition",
+      "steps",
+      "files",
+      "inputs_sha256",
+      "output_sha256",
+      "idempotency_key",
+      "created_by",
+      "created_at"
+    ]
+  }
+}

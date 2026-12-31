@@ -13,3 +13,13 @@ resources:
   memory: 512Mi
 database: mnemon
 bus: true
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: mnemon
+  permissions:
+    - files:manage
+calls:
+  - loculus
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/mnemon

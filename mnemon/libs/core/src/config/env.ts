@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { zAuthEnv, zRateLimitEnv } from '@aether-os/krepis';
+import { zAuthEnv, zRateLimitEnv, zExportEnv } from '@aether-os/krepis';
 
 /** Mnemon's environment, validated at startup; see `.env.example`. */
 export const zEnv = z.object({
@@ -16,6 +16,15 @@ export const zEnv = z.object({
   OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
   /** Pistis, whose access tokens every request needs. */
   ...zAuthEnv.shape,
+  /** Loculus, where its part of an organization's export is kept (docs/export.md). */
+  ...zExportEnv.shape,
+  /**
+   * Mnemon's own client at Pistis (client credentials, `files:manage`):
+   * its part of an organization's export kept in Loculus. Without a
+   * secret, the part fails `files-not-configured`.
+   */
+  PISTIS_CLIENT_ID: z.string().min(1).default('mnemon'),
+  PISTIS_CLIENT_SECRET: z.string().min(16).optional(),
   /**
    * Rate limits (`../docs/api.md`, Rate limiting): `RATE_LIMITS` changes
    * them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.

@@ -13,8 +13,15 @@ resources:
   memory: 512Mi
 database: pylon
 bus: true
-pistisClient: pylon
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: pylon
+  permissions:
+    - platform:read
+    - files:manage
 calls:
+  - loculus
   - polis
 config:
   POLICY_DRIVER: opa

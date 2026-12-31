@@ -1,0 +1,190 @@
+{
+  "concept_lookup_misses": {
+    "columns": [
+      "id",
+      "organization_id",
+      "label",
+      "term",
+      "project_id",
+      "count",
+      "first_seen_at",
+      "last_seen_at"
+    ]
+  },
+  "knowledge_attachments": {
+    "columns": [
+      "id",
+      "organization_id",
+      "resource_id",
+      "version_id",
+      "file_id",
+      "file_name",
+      "content_type",
+      "size_bytes",
+      "sha256",
+      "status",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "knowledge_audit": {
+    "columns": [
+      "id",
+      "organization_id",
+      "resource_id",
+      "version_id",
+      "action",
+      "actor",
+      "reason",
+      "changes",
+      "occurred_at"
+    ]
+  },
+  "knowledge_categories": {
+    "columns": [
+      "id",
+      "organization_id",
+      "parent_id",
+      "name",
+      "description",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "knowledge_file_deletions": {
+    "columns": [
+      "file_id",
+      "organization_id",
+      "requested_at",
+      "attempts",
+      "last_error",
+      "next_attempt_at"
+    ]
+  },
+  "knowledge_relationships": {
+    "columns": [
+      "id",
+      "organization_id",
+      "from_resource_id",
+      "to_resource_id",
+      "to_version_id",
+      "type",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "knowledge_resources": {
+    "columns": [
+      "id",
+      "organization_id",
+      "knowledge_type",
+      "title",
+      "description",
+      "tags",
+      "status",
+      "scopes",
+      "stewards",
+      "published_version_id",
+      "open_version_id",
+      "latest_version_number",
+      "published_at",
+      "archived_at",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version",
+      "project_id",
+      "department_id",
+      "review_interval_days",
+      "review_due_at",
+      "last_reviewed_at",
+      "expires_at",
+      "superseded_by",
+      "category_id",
+      "metadata",
+      "access",
+      "restricted",
+      "audience"
+    ]
+  },
+  "knowledge_review_rules": {
+    "columns": [
+      "id",
+      "organization_id",
+      "knowledge_type",
+      "approvals_required",
+      "author_may_approve",
+      "agents_may_draft",
+      "updated_by",
+      "updated_at",
+      "version"
+    ]
+  },
+  "knowledge_reviews": {
+    "columns": [
+      "id",
+      "organization_id",
+      "resource_id",
+      "version_id",
+      "round",
+      "state",
+      "checksum",
+      "comment",
+      "requested_by",
+      "requested_at",
+      "closed_at",
+      "decisions",
+      "approvals_required"
+    ]
+  },
+  "knowledge_type_schemas": {
+    "columns": [
+      "id",
+      "organization_id",
+      "knowledge_type",
+      "fields",
+      "updated_by",
+      "updated_at",
+      "version"
+    ]
+  },
+  "knowledge_versions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "resource_id",
+      "number",
+      "state",
+      "content",
+      "checksum",
+      "change_summary",
+      "based_on_version_id",
+      "authored_by",
+      "revision",
+      "created_at",
+      "updated_at",
+      "submitted_at",
+      "approved_at",
+      "published_at",
+      "indexing_status",
+      "indexing_item_id",
+      "indexing_chunk_count",
+      "indexing_error",
+      "indexing_requested_at",
+      "indexing_updated_at",
+      "fields",
+      "labels"
+    ]
+  },
+  "persons": {
+    "columns": [
+      "id",
+      "organization_id",
+      "user_id",
+      "status",
+      "version",
+      "received_at"
+    ]
+  }
+}

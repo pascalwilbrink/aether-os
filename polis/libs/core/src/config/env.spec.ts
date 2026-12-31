@@ -21,7 +21,10 @@ describe('zEnv', () => {
         'agora',
         'themis',
       ]),
-      ORGANIZATION_EXPORTING_SERVICES: [],
+      ORGANIZATION_EXPORTING_SERVICES: expect.arrayContaining([
+        'loculus',
+        'pistis',
+      ]),
       ORGANIZATION_EXPORT_TIMEOUT_HOURS: 24,
       ORGANIZATION_EXPORT_RETENTION_DAYS: 7,
       ORGANIZATION_EXPORT_INTERVAL_MS: 10_000,

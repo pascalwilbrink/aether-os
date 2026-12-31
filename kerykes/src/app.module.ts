@@ -15,6 +15,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@kerykes/core';
 import { MembershipsModule } from '@kerykes/memberships';
 import { NotificationsModule } from '@kerykes/notifications';
@@ -85,6 +91,30 @@ export const AGORA_SUBSCRIPTIONS = [
 export const SYNAXIS_SUBSCRIPTIONS = ['bot.failed'] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  references: [
+    {
+      child: 'email_deliveries',
+      childColumns: ['notification_id'],
+      parent: 'notifications',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'push_deliveries',
+      childColumns: ['notification_id'],
+      parent: 'notifications',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     kerykesConfigModule(),
@@ -104,13 +134,14 @@ export const SYNAXIS_SUBSCRIPTIONS = ['bot.failed'] as const;
     // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
-      publish: [TENANT_PURGE_COMPLETED],
+      publish: [TENANT_PURGE_COMPLETED, ...TENANT_EXPORT_EVENTS],
       subscribe: {
         polis: [
           ...new Set([
             ...POLIS_SUBSCRIPTIONS,
             ...ACCESS_CHANGE_EVENTS,
             ...TENANT_PURGE_SUBSCRIPTIONS,
+            ...TENANT_EXPORT_SUBSCRIPTIONS,
           ]),
         ],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
@@ -138,21 +169,14 @@ export const SYNAXIS_SUBSCRIPTIONS = ['bot.failed'] as const;
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      references: [
-        {
-          child: 'email_deliveries',
-          childColumns: ['notification_id'],
-          parent: 'notifications',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'push_deliveries',
-          childColumns: ['notification_id'],
-          parent: 'notifications',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

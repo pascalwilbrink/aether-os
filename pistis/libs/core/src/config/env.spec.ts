@@ -38,6 +38,8 @@ describe('zEnv', () => {
       'kriterion',
       'archeion',
       'synaxis',
+      'initium',
+      'mnemon',
       'echo',
       'opa',
       'operator',

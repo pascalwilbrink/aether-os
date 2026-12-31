@@ -17,9 +17,9 @@ export class TenancyService {
   constructor(private readonly polis: PolisClient) {}
 
   /**
-   * For a project's file (or, with `projectId` null, the organization's):
-   * 404 for an organization or project Polis doesn't know,
-   * `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`.
+   * For a project's file: 404 for an organization or project Polis doesn't
+   * know, `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`. For the
+   * organization's own (`projectId` null), only the 404.
    */
   async assertAcceptsUploads(
     organizationId: string,
@@ -29,11 +29,13 @@ export class TenancyService {
     if (!organization) {
       throw new NotFoundException(`Organization ${organizationId} not found`);
     }
+    // The organization's own files are platform services' (an export's
+    // parts, Episteme's attachments), which decide for themselves: an
+    // organization suspended can still be exported (docs/export.md).
+    if (projectId === null) return;
     if (organization.status === 'suspended') {
       throw new OrganizationSuspendedError(organizationId);
     }
-    // The organization's own file.
-    if (projectId === null) return;
     const project = await this.polis.getProject(organizationId, projectId);
     if (!project || project.organizationId !== organizationId) {
       throw new NotFoundException(`Project ${projectId} not found`);

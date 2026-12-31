@@ -18,6 +18,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@seshat/core';
 import { EPISTEME_SUBSCRIPTIONS, KnowledgeModule } from '@seshat/knowledge';
 
@@ -35,6 +41,29 @@ export const POLIS_SUBSCRIPTIONS = [
 ] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (server.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  references: [
+    {
+      child: 'knowledge_item_versions',
+      childColumns: ['item_id'],
+      parent: 'knowledge_items',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [
+  // Vectors and the search index are made from the text, which is
+  // exported; another system makes its own (docs/export.md).
+  { table: 'knowledge_embeddings' },
+  { table: 'knowledge_chunks', columns: ['tsv'] },
+];
+
 @Module({
   imports: [
     seshatConfigModule(),
@@ -63,7 +92,11 @@ export const POLIS_SUBSCRIPTIONS = [
     // inbox, retries, dead-lettering).
     EventsModule.forRoot({
       service: 'seshat',
-      publish: [...SESHAT_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...SESHAT_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       subscribe: {
         proxenos: PROXENOS_SUBSCRIPTIONS,
         polis: [
@@ -71,6 +104,7 @@ export const POLIS_SUBSCRIPTIONS = [
             ...POLIS_SUBSCRIPTIONS,
             ...ACCESS_CHANGE_EVENTS,
             ...TENANT_PURGE_SUBSCRIPTIONS,
+            ...TENANT_EXPORT_SUBSCRIPTIONS,
           ]),
         ],
         // Episteme's published knowledge (seshat.episteme-events).
@@ -88,15 +122,14 @@ export const POLIS_SUBSCRIPTIONS = [
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      references: [
-        {
-          child: 'knowledge_item_versions',
-          childColumns: ['item_id'],
-          parent: 'knowledge_items',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

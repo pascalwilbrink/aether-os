@@ -1,0 +1,136 @@
+{
+  "automation_runs": {
+    "columns": [
+      "id",
+      "automation_id",
+      "organization_id",
+      "project_id",
+      "status",
+      "source_event_id",
+      "event",
+      "task_id",
+      "rejection",
+      "created_at",
+      "updated_at",
+      "workflow_run_id"
+    ]
+  },
+  "automations": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "name",
+      "description",
+      "status",
+      "trigger",
+      "action",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version",
+      "next_fire_at",
+      "own_service_account"
+    ]
+  },
+  "organization_states": {
+    "columns": [
+      "id",
+      "status",
+      "version",
+      "synced_at"
+    ]
+  },
+  "workflow_runs": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "workflow_id",
+      "workflow_version_id",
+      "workflow_version_number",
+      "automation_id",
+      "automation_run_id",
+      "status",
+      "current_step",
+      "current_step_run_id",
+      "service_account_id",
+      "repository_link_id",
+      "context",
+      "max_active_tasks",
+      "fields",
+      "from_issue",
+      "results",
+      "step_count",
+      "failure",
+      "created_at",
+      "updated_at",
+      "ended_at",
+      "version",
+      "started_by",
+      "work_item_id",
+      "work_context"
+    ]
+  },
+  "workflow_step_runs": {
+    "columns": [
+      "id",
+      "run_id",
+      "organization_id",
+      "sequence",
+      "key",
+      "type",
+      "status",
+      "task_id",
+      "result",
+      "wake_at",
+      "started_at",
+      "ended_at",
+      "event",
+      "event_condition",
+      "parent_step_run_id",
+      "branch",
+      "branches"
+    ]
+  },
+  "workflow_task_cancellations": {
+    "columns": [
+      "task_id",
+      "organization_id",
+      "created_at"
+    ]
+  },
+  "workflow_versions": {
+    "columns": [
+      "id",
+      "workflow_id",
+      "organization_id",
+      "project_id",
+      "number",
+      "status",
+      "definition",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "published_at",
+      "version"
+    ]
+  },
+  "workflows": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "name",
+      "description",
+      "status",
+      "published_version_id",
+      "latest_version",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version",
+      "service_account_id"
+    ]
+  }
+}

@@ -1,3 +1,5 @@
+import { OrganizationFiles } from '@aether-os/krepis';
+import { CapturedOrganizationFiles } from '@aether-os/krepis/testing';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -34,6 +36,8 @@ export async function createApp(): Promise<{
     .useValue(polis)
     .overrideProvider(SecretStore)
     .useValue(secrets)
+    .overrideProvider(OrganizationFiles)
+    .useValue(new CapturedOrganizationFiles())
     .compile();
   const app = configurePylonApp(
     moduleRef.createNestApplication<NestExpressApplication>({ logger: false }),

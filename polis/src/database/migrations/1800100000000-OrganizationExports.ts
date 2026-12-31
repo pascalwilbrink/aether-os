@@ -73,4 +73,10 @@ export class OrganizationExports1800100000000 implements MigrationInterface {
             )
         `);
   }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE "organization_export_file_deletions"`);
+    await queryRunner.query(`DROP TABLE "organization_export_parts"`);
+    await queryRunner.query(`DROP TABLE "organization_exports"`);
+  }
 }

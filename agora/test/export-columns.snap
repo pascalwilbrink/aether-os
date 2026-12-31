@@ -1,0 +1,196 @@
+{
+  "agent_versions": {
+    "columns": [
+      "id",
+      "agent_id",
+      "organization_id",
+      "version",
+      "status",
+      "instructions",
+      "model",
+      "capabilities",
+      "tools",
+      "skills",
+      "runtime",
+      "created_by",
+      "created_at",
+      "published_at",
+      "policy_set_version_id",
+      "trial_opened_by",
+      "trial_opened_at",
+      "trial_closed_at"
+    ]
+  },
+  "agents": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "latest_version_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "regression_suite_id"
+    ]
+  },
+  "council_versions": {
+    "columns": [
+      "id",
+      "council_id",
+      "organization_id",
+      "version",
+      "status",
+      "facilitator_agent_id",
+      "members",
+      "settings",
+      "discussion",
+      "created_by",
+      "created_at",
+      "published_at"
+    ]
+  },
+  "councils": {
+    "columns": [
+      "id",
+      "organization_id",
+      "key",
+      "name",
+      "description",
+      "status",
+      "latest_version_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "skill_candidate_comparisons": {
+    "columns": [
+      "id",
+      "candidate_id",
+      "organization_id",
+      "revision",
+      "role",
+      "suite_id",
+      "comparison_id",
+      "status",
+      "verdicts",
+      "code",
+      "message",
+      "created_at"
+    ]
+  },
+  "skill_candidate_revisions": {
+    "columns": [
+      "id",
+      "candidate_id",
+      "organization_id",
+      "revision",
+      "description",
+      "rationale",
+      "files",
+      "file_count",
+      "size_bytes",
+      "checks",
+      "trial_agent_version_id",
+      "evaluation",
+      "review",
+      "source",
+      "proposed_by",
+      "created_at"
+    ]
+  },
+  "skill_candidates": {
+    "columns": [
+      "id",
+      "organization_id",
+      "skill_id",
+      "name",
+      "base_version",
+      "agent_id",
+      "status",
+      "latest_revision",
+      "skill_version",
+      "drafted_agent_version_ids",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "skill_evolution_settings": {
+    "columns": [
+      "organization_id",
+      "enabled",
+      "project_id",
+      "service_account_id",
+      "bar",
+      "repetitions",
+      "max_evaluation_cost_usd",
+      "max_revisions",
+      "updated_by",
+      "updated_at",
+      "curator_template_id",
+      "extract_from",
+      "max_extractions_per_week",
+      "struggling_below"
+    ]
+  },
+  "skill_extractions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "reason",
+      "status",
+      "agent_id",
+      "skill_id",
+      "candidate_id",
+      "evidence_project_id",
+      "evidence_task_ids",
+      "note",
+      "task_id",
+      "failure",
+      "requested_by",
+      "created_at",
+      "updated_at",
+      "target_suite_command_id",
+      "target_suite_id"
+    ]
+  },
+  "skill_versions": {
+    "columns": [
+      "id",
+      "skill_id",
+      "organization_id",
+      "name",
+      "version",
+      "description",
+      "files",
+      "file_count",
+      "size_bytes",
+      "created_by",
+      "created_at",
+      "status",
+      "provenance",
+      "deprecated_at"
+    ]
+  },
+  "skills": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "latest_version",
+      "revision",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "evaluation_suite_id"
+    ]
+  }
+}

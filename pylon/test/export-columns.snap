@@ -1,0 +1,80 @@
+{
+  "agent_versions": {
+    "columns": [
+      "id",
+      "agent_id",
+      "organization_id",
+      "policy_set_version_id",
+      "published_at"
+    ]
+  },
+  "agents": {
+    "columns": [
+      "id",
+      "organization_id",
+      "status",
+      "version",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "budgets": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope",
+      "scope_id",
+      "limit_usd",
+      "threshold_window",
+      "exhausted_window",
+      "version",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "model_calls": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "task_id",
+      "task_tree_id",
+      "agent_id",
+      "agent_version_id",
+      "execution_id",
+      "caller",
+      "purpose",
+      "kind",
+      "provider",
+      "model",
+      "key_source",
+      "input_tokens",
+      "output_tokens",
+      "cache_read_tokens",
+      "cache_write_tokens",
+      "cost_usd",
+      "price_id",
+      "finish_reason",
+      "created_at",
+      "session_id",
+      "api_key_id"
+    ]
+  },
+  "model_keys": {
+    "columns": [
+      "id",
+      "organization_id",
+      "scope",
+      "scope_id",
+      "provider",
+      "hint",
+      "base_url",
+      "updated_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  }
+}

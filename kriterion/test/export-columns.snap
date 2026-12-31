@@ -1,0 +1,228 @@
+{
+  "agent_version_regressions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "agent_id",
+      "agent_version_id",
+      "previous_agent_version_id",
+      "measure",
+      "hits",
+      "count",
+      "previous_hits",
+      "previous_count",
+      "same_templates",
+      "detected_at"
+    ]
+  },
+  "evaluation_comparisons": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "suite_id",
+      "suite_version_id",
+      "suite_version",
+      "agent_id",
+      "baseline_agent_version_id",
+      "candidate_agent_version_id",
+      "baseline_evaluation_id",
+      "candidate_evaluation_id",
+      "service_account_id",
+      "repetitions",
+      "status",
+      "verdicts",
+      "max_cost_usd",
+      "idempotency_key",
+      "created_by",
+      "created_at",
+      "completed_at",
+      "cancel_reason",
+      "cancelled_by",
+      "cancelled_at",
+      "held_out_case_keys"
+    ]
+  },
+  "evaluation_results": {
+    "columns": [
+      "id",
+      "evaluation_id",
+      "organization_id",
+      "ordinal",
+      "case_key",
+      "repetition",
+      "status",
+      "task_id",
+      "failure_reason",
+      "rejection",
+      "rounds",
+      "first_round_passed",
+      "judge_score",
+      "finished_at"
+    ]
+  },
+  "evaluations": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "suite_id",
+      "suite_version_id",
+      "suite_version",
+      "agent_id",
+      "agent_version_id",
+      "service_account_id",
+      "repetitions",
+      "status",
+      "summary",
+      "idempotency_key",
+      "created_by",
+      "created_at",
+      "completed_at",
+      "max_cost_usd",
+      "cost_usd",
+      "cost_checked_at",
+      "cancel_reason",
+      "cancelled_by",
+      "cancelled_at",
+      "comparison_id",
+      "left_out_case_keys"
+    ]
+  },
+  "evaluator_versions": {
+    "columns": [
+      "id",
+      "evaluator_id",
+      "organization_id",
+      "version",
+      "status",
+      "rubric",
+      "model",
+      "pass_threshold",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "published_at",
+      "revision"
+    ]
+  },
+  "evaluators": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "published_version_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "judgements": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "task_id",
+      "execution_id",
+      "round",
+      "criterion_key",
+      "evaluator_id",
+      "evaluator_version_id",
+      "idempotency_key",
+      "threshold",
+      "score",
+      "passed",
+      "reasoning",
+      "model",
+      "input_tokens",
+      "output_tokens",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "skill_signals": {
+    "columns": [
+      "id",
+      "organization_id",
+      "kind",
+      "subject",
+      "window_start",
+      "payload",
+      "detected_at"
+    ]
+  },
+  "suite_versions": {
+    "columns": [
+      "id",
+      "suite_id",
+      "organization_id",
+      "version",
+      "cases",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "suites": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "latest_version",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "source_command_id"
+    ]
+  },
+  "task_outcomes": {
+    "columns": [
+      "task_id",
+      "organization_id",
+      "project_id",
+      "top_level_task_id",
+      "parent_task_id",
+      "agent_id",
+      "agent_version_id",
+      "task_template_id",
+      "task_template_version",
+      "origin",
+      "created_at",
+      "status",
+      "failure_reason",
+      "cancelled_by",
+      "finished_at",
+      "executions",
+      "paused_seconds",
+      "review_wait_seconds",
+      "outcome_recorded_at",
+      "verification_rounds",
+      "first_verified_at",
+      "first_round_passed",
+      "checked",
+      "agent_review_rounds",
+      "agent_review_blocking_findings",
+      "approvals",
+      "rejections",
+      "changes_requested",
+      "review",
+      "delivery",
+      "delivery_at",
+      "judge_score",
+      "feedback_good",
+      "feedback_bad",
+      "skills",
+      "knowledge",
+      "version",
+      "updated_at",
+      "cost_usd",
+      "cost_checked_at",
+      "announced_at"
+    ]
+  }
+}

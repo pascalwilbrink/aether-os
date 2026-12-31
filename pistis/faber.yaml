@@ -13,7 +13,10 @@ resources:
   memory: 512Mi
 database: pistis
 bus: true
+# Loculus: its part of an organization's export (../docs/export.md), with a
+# token it signs itself (files:manage).
 calls:
+  - loculus
   - polis
 route:
   host: auth

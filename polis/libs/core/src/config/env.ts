@@ -54,12 +54,14 @@ export const zEnv = z.object({
     .default(60_000),
   /**
    * Exporting organizations (docs/export.md): the services Polis waits for
-   * besides its own part (comma-separated; none until they export, step 2),
+   * besides its own part (comma-separated; every service but Polis by default),
    * how long it waits, how long a ready export is kept, and how often the poller runs (0: never).
    */
   ORGANIZATION_EXPORTING_SERVICES: z
     .string()
-    .default('')
+    .default(
+      'agora,archeion,episteme,ergon,hephaestus,initium,kairos,kerykes,kriterion,loculus,mnemon,pistis,proxenos,pylon,seshat,synaxis,themis',
+    )
     .transform((text) =>
       text
         .split(',')

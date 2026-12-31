@@ -13,9 +13,16 @@ resources:
   memory: 512Mi
 database: proxenos
 bus: true
-pistisClient: proxenos
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: proxenos
+  permissions:
+    - platform:read
+    - files:manage
 calls:
   - atlas
+  - loculus
   - polis
 route:
   host: proxenos

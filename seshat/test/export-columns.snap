@@ -1,0 +1,123 @@
+{
+  "knowledge_chunks": {
+    "columns": [
+      "id",
+      "item_id",
+      "organization_id",
+      "project_id",
+      "version",
+      "ordinal",
+      "text",
+      "department_id"
+    ],
+    "leftOut": [
+      "tsv"
+    ]
+  },
+  "knowledge_item_versions": {
+    "columns": [
+      "id",
+      "item_id",
+      "version",
+      "title",
+      "body",
+      "tags",
+      "references",
+      "document",
+      "created_by",
+      "created_at",
+      "rationale",
+      "alternatives"
+    ]
+  },
+  "knowledge_items": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "type",
+      "title",
+      "body",
+      "status",
+      "version",
+      "revision",
+      "tags",
+      "references",
+      "source_kind",
+      "source_task_id",
+      "supersedes",
+      "superseded_by",
+      "review_by",
+      "file_id",
+      "file_name",
+      "content_type",
+      "size_bytes",
+      "sha256",
+      "indexing_status",
+      "indexing_error",
+      "chunk_count",
+      "indexing_attempts",
+      "next_index_at",
+      "indexed_at",
+      "created_by",
+      "updated_by",
+      "accepted_by",
+      "accepted_at",
+      "created_at",
+      "updated_at",
+      "embedding_status",
+      "embedding_model",
+      "embedding_attempts",
+      "next_embed_at",
+      "embedding_error",
+      "embedded_at",
+      "repository_link_id",
+      "repository_full_name",
+      "repository_path",
+      "repository_commit",
+      "repository_blob_sha",
+      "repository_url",
+      "rationale",
+      "alternatives",
+      "source_session_id",
+      "source_agent_id",
+      "department_id",
+      "episteme_resource_id",
+      "episteme_version_id",
+      "episteme_version_number",
+      "episteme_knowledge_type",
+      "episteme_resource_version",
+      "scope_id",
+      "episteme_restricted"
+    ]
+  },
+  "knowledge_repositories": {
+    "columns": [
+      "link_id",
+      "organization_id",
+      "project_id",
+      "full_name",
+      "paths",
+      "status",
+      "commit",
+      "document_count",
+      "skipped_count",
+      "error",
+      "revision",
+      "sync_attempts",
+      "next_sync_at",
+      "synced_at",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "project_departments": {
+    "columns": [
+      "project_id",
+      "organization_id",
+      "department_id",
+      "version",
+      "updated_at"
+    ]
+  }
+}

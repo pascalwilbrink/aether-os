@@ -61,12 +61,17 @@ export class TokenSigner {
   }
 }
 
-/** Pistis's own service token: `sub: pistis`, `platform:read`, for calls to Polis. */
-@Injectable()
-export class PistisServiceTokens extends ServiceTokens {
+/**
+ * Pistis's own service tokens, signed here (it can't ask itself for client
+ * credentials): `sub: pistis` with these platform permissions.
+ */
+export class SignedServiceTokens extends ServiceTokens {
   private cached: { token: string; expiresAt: number } | undefined;
 
-  constructor(private readonly signer: TokenSigner) {
+  constructor(
+    private readonly signer: TokenSigner,
+    private readonly scope: string,
+  ) {
     super();
   }
 
@@ -75,12 +80,20 @@ export class PistisServiceTokens extends ServiceTokens {
       const ttl = 300;
       this.cached = {
         token: await this.signer.sign(
-          { sub: 'pistis', sub_type: 'service', scope: 'platform:read' },
+          { sub: 'pistis', sub_type: 'service', scope: this.scope },
           ttl,
         ),
         expiresAt: Date.now() + ttl * 1000,
       };
     }
     return this.cached.token;
+  }
+}
+
+/** Pistis's own service token: `sub: pistis`, `platform:read`, for calls to Polis. */
+@Injectable()
+export class PistisServiceTokens extends SignedServiceTokens {
+  constructor(signer: TokenSigner) {
+    super(signer, 'platform:read');
   }
 }

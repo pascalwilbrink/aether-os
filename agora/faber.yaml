@@ -18,9 +18,16 @@ resources:
   memory: 512Mi
 database: agora
 bus: true
-pistisClient: agora
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: agora
+  permissions:
+    - platform:read
+    - files:manage
 calls:
   - hephaestus
+  - loculus
   - polis
   - pylon
   - themis

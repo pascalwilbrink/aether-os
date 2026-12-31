@@ -1,0 +1,104 @@
+{
+  "email_deliveries": {
+    "columns": [
+      "notification_id",
+      "status",
+      "attempts",
+      "next_attempt_at",
+      "reason",
+      "sent_at",
+      "created_at",
+      "updated_at",
+      "digest"
+    ]
+  },
+  "invitation_emails": {
+    "columns": [
+      "invitation_id",
+      "organization_id",
+      "person_id",
+      "role",
+      "expires_at",
+      "status",
+      "attempts",
+      "next_attempt_at",
+      "reason",
+      "sent_at",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "notification_preferences": {
+    "columns": [
+      "organization_id",
+      "user_id",
+      "email",
+      "digest_hour",
+      "time_zone",
+      "updated_at",
+      "push"
+    ]
+  },
+  "notifications": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope_id",
+      "recipient",
+      "type",
+      "title",
+      "body",
+      "link",
+      "task_id",
+      "group_key",
+      "event_id",
+      "read",
+      "read_at",
+      "created_at"
+    ]
+  },
+  "organization_members": {
+    "columns": [
+      "membership_id",
+      "organization_id",
+      "sub",
+      "roles",
+      "status",
+      "version",
+      "updated_at"
+    ]
+  },
+  "organization_syncs": {
+    "columns": [
+      "organization_id",
+      "synced_at"
+    ]
+  },
+  "project_members": {
+    "columns": [
+      "membership_id",
+      "organization_id",
+      "project_id",
+      "sub",
+      "role",
+      "status",
+      "version",
+      "updated_at"
+    ]
+  },
+  "push_deliveries": {
+    "columns": [
+      "notification_id",
+      "status",
+      "priority",
+      "attempts",
+      "next_attempt_at",
+      "remaining",
+      "reason",
+      "sent_at",
+      "created_at",
+      "updated_at"
+    ]
+  }
+}
