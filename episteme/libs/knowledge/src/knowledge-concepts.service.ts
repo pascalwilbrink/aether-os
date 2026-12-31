@@ -79,7 +79,7 @@ export class KnowledgeConceptsService {
     organizationId: string,
     query: ConceptQuery,
   ): Promise<Page<ApiTypes.ConceptSummary>> {
-    const readable = this.readable();
+    const readable = await this.readable(organizationId);
     const context = {
       projectId: query.projectId,
       departmentId: query.departmentId,
@@ -141,16 +141,20 @@ export class KnowledgeConceptsService {
     if (!concept) {
       throw new NotFoundException(`Concept ${resourceId} not found`);
     }
-    this.access.assertCan(concept.resource, 'read');
+    await this.access.assertOn(concept.resource, 'read');
     const fields = concept.version.fields!;
-    const neighbours = new Map(
+    const found = await this.store.publishedConcepts(organizationId, [
+      ...fields.broader,
+      ...fields.related,
+    ]);
+    const open = new Set(
       (
-        await this.store.publishedConcepts(organizationId, [
-          ...fields.broader,
-          ...fields.related,
-        ])
-      )
-        .filter(({ resource }) => this.access.can(resource, 'read'))
+        await this.access.filterReadable(found.map(({ resource }) => resource))
+      ).map((resource) => resource.id),
+    );
+    const neighbours = new Map(
+      found
+        .filter(({ resource }) => open.has(resource.id))
         .map((neighbour) => [neighbour.resource.id, neighbour]),
     );
     const refs = (ids: readonly string[]) =>
@@ -162,7 +166,7 @@ export class KnowledgeConceptsService {
       organizationId,
       resourceId,
       'broader',
-      this.readable(),
+      await this.readable(organizationId),
     );
     return this.mapper.toConceptResponse(concept, {
       broader: refs(fields.broader),
@@ -239,7 +243,7 @@ export class KnowledgeConceptsService {
   ): Promise<ApiTypes.ConceptGraph> {
     const concepts = await this.store.readableConcepts(
       organizationId,
-      this.readable(),
+      await this.readable(organizationId),
       MAX_EXPORTED,
     );
     const graph = neighbourhood(
@@ -264,7 +268,7 @@ export class KnowledgeConceptsService {
   ): Promise<{ contentType: string; body: string }> {
     const concepts = await this.store.readableConcepts(
       organizationId,
-      this.readable(),
+      await this.readable(organizationId),
       MAX_EXPORTED,
     );
     const document = toJsonLd(
@@ -293,7 +297,7 @@ export class KnowledgeConceptsService {
   ): Promise<ApiTypes.ConceptMissList> {
     const misses = await this.store.conceptMisses(
       organizationId,
-      this.readable(),
+      await this.readable(organizationId),
       {
         projectId: query.projectId,
         since: new Date(Date.now() - MISSES_SINCE_MS),
@@ -333,10 +337,7 @@ export class KnowledgeConceptsService {
     });
   }
 
-  private readable(): Readable {
-    return {
-      projects: this.access.readableProjects(),
-      organization: this.access.readsOrganization(),
-    };
+  private readable(organizationId: string): Promise<Readable> {
+    return this.access.readable(organizationId);
   }
 }

@@ -13,9 +13,11 @@ import {
 } from '@episteme/core';
 
 import {
+  audienceOf,
   canonicalContent,
   AUTHORITATIVE,
   checksumOf,
+  OPEN_ACCESS,
   nextResourceStatus,
   normalizeScopes,
   normalizeTags,
@@ -93,6 +95,10 @@ export class KnowledgeResourcesService {
       departmentId: request.departmentId ?? null,
     };
     this.access.assertCan(owner, 'draft');
+    await this.stewardship.assertMayDraft(
+      organizationId,
+      request.knowledgeType,
+    );
     await this.access.assertOwnerWritable(organizationId, owner);
     const scopes = await this.stewardship.checkScopes(
       organizationId,
@@ -101,6 +107,10 @@ export class KnowledgeResourcesService {
     const stewards = await this.stewardship.checkStewards(
       organizationId,
       request.stewards,
+    );
+    const access = await this.stewardship.checkAccess(
+      organizationId,
+      request.access ?? OPEN_ACCESS,
     );
     const categoryId = request.categoryId ?? null;
     await this.taxonomy.assertCategory(organizationId, categoryId);
@@ -131,6 +141,9 @@ export class KnowledgeResourcesService {
       status: 'draft',
       scopes,
       stewards,
+      access,
+      restricted: access.mode === 'restricted',
+      audience: audienceOf(access, stewards),
       publishedVersionId: null,
       openVersionId: null,
       latestVersionNumber: 1,
@@ -216,10 +229,7 @@ export class KnowledgeResourcesService {
     }
     const filters: ResourceFilters = {
       ...rest,
-      readable: {
-        projects: this.access.readableProjects(),
-        organization: this.access.readsOrganization(),
-      },
+      readable: await this.access.readable(organizationId),
       ...(scopeType && scopeId
         ? { scope: { type: scopeType, id: scopeId } }
         : {}),
@@ -234,7 +244,7 @@ export class KnowledgeResourcesService {
 
   async get(organizationId: string, resourceId: string): Promise<Response> {
     const resource = await this.store.resource(organizationId, resourceId);
-    this.access.assertCan(resource, 'read');
+    await this.access.assertOn(resource, 'read');
     return this.presentOne(resource);
   }
 
@@ -366,6 +376,7 @@ export class KnowledgeResourcesService {
     }
     const from = resource.stewards;
     resource.stewards = stewards;
+    resource.audience = audienceOf(resource.access, stewards);
     const now = this.touch(resource);
     await this.store.saveResource(resource);
     await this.audit.record({
@@ -380,6 +391,54 @@ export class KnowledgeResourcesService {
       resourceEvent(resource, 'knowledge-resource.updated', {
         resource: this.mapper.toResourceSnapshot(resource),
         changedFields: ['stewards'],
+      }),
+    );
+    return this.presentOne(resource);
+  }
+
+  /**
+   * Who may read it: open to the organization, or restricted to its
+   * stewards and whoever the list names. New persons, teams and
+   * departments must be active ones of the organization.
+   */
+  @Transactional()
+  async setAccess(
+    organizationId: string,
+    resourceId: string,
+    request: ApiTypes.KnowledgeResourceAccess,
+    ifMatch: string | undefined,
+  ): Promise<Response> {
+    const resource = await this.lockForGovern(
+      organizationId,
+      resourceId,
+      ifMatch,
+    );
+    const access = await this.stewardship.checkAccess(
+      organizationId,
+      request,
+      resource.access,
+    );
+    if (JSON.stringify(access) === JSON.stringify(resource.access)) {
+      return this.presentOne(resource);
+    }
+    const from = resource.access;
+    resource.access = access;
+    resource.restricted = access.mode === 'restricted';
+    resource.audience = audienceOf(access, resource.stewards);
+    const now = this.touch(resource);
+    await this.store.saveResource(resource);
+    await this.audit.record({
+      organizationId,
+      resourceId,
+      action: 'access_changed',
+      actor: this.access.actor(),
+      changes: { access: { from, to: access } },
+      at: now,
+    });
+    await this.events.emit(
+      resourceEvent(resource, 'knowledge-resource.updated', {
+        resource: this.mapper.toResourceSnapshot(resource),
+        changedFields: ['access'],
       }),
     );
     return this.presentOne(resource);
@@ -516,12 +575,29 @@ export class KnowledgeResourcesService {
     resourceId: string,
     page: PageRequest,
   ): Promise<Page<ApiTypes.KnowledgeAuditEntry>> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );
     const entries = await this.audit.page(organizationId, resourceId, page);
     return mapPage(entries, (entry) => this.mapper.toAuditEntry(entry));
+  }
+
+  /** Which of these resources the caller may read, restricted ones included only where they're open to it. */
+  async readableIds(
+    organizationId: string,
+    resourceIds: readonly string[],
+  ): Promise<ApiTypes.KnowledgeReadableResponse> {
+    const resources = await this.store.resourcesByIds(
+      organizationId,
+      resourceIds,
+    );
+    const readable = new Set(
+      (await this.access.filterReadable(resources)).map((r) => r.id),
+    );
+    return {
+      resourceIds: [...new Set(resourceIds)].filter((id) => readable.has(id)),
+    };
   }
 
   /** The resource with its published and open versions, for responses. */

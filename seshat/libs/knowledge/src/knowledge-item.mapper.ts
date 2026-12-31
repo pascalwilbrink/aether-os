@@ -164,5 +164,6 @@ function epistemeOf(
     versionId: entity.epistemeVersionId,
     versionNumber: entity.epistemeVersionNumber,
     knowledgeType: entity.epistemeKnowledgeType ?? '',
+    restricted: entity.epistemeRestricted,
   };
 }

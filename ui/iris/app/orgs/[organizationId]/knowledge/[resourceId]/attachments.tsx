@@ -32,7 +32,10 @@ export function Attachments({
       {attachments.length ? (
         <ul className="space-y-1 text-sm">
           {attachments.map((attachment) => (
-            <li key={attachment.id} className="flex flex-wrap items-center gap-2">
+            <li
+              key={attachment.id}
+              className="flex flex-wrap items-center gap-2"
+            >
               {attachment.status === "ready" ? (
                 <a href={href(attachment.id)} className="underline">
                   {attachment.fileName}

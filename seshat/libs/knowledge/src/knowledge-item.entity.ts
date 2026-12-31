@@ -221,6 +221,13 @@ export class KnowledgeItemEntity {
   @Column({ type: 'text', nullable: true })
   epistemeKnowledgeType: string | null;
 
+  /**
+   * Its access is restricted in Episteme: returned only to whoever Episteme
+   * says may read it (`EpistemeRestrictions`).
+   */
+  @Column({ type: 'boolean', default: false })
+  epistemeRestricted: boolean;
+
   /** The resource's `version` last read: an older read changes nothing. */
   @Column({ type: 'integer', nullable: true })
   epistemeResourceVersion: number | null;

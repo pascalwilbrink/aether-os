@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  NotFoundException,
   PreconditionFailedException,
 } from '@nestjs/common';
 
@@ -13,13 +14,30 @@ import {
 import { PersonDirectory } from '@episteme/persons';
 import { TenancyService, type Owner } from '@episteme/tenancy';
 
-import { personsIn, type StewardRole } from './domain/index.js';
+import {
+  callerKeys,
+  isOpenTo,
+  personsIn,
+  type StewardRole,
+} from './domain/index.js';
 import type {
   Actor,
   KnowledgeResourceEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
 import { resourceArchived } from './knowledge.errors.js';
+
+/** What lists may show the caller (`KnowledgeStore`'s filters). */
+export interface Readable {
+  /** The projects whose resources the caller may read. */
+  projects: 'all' | string[];
+  /** Whether the caller reads the organization's and departments' resources. */
+  organization: boolean;
+  /** The keys restricted resources must be open to (`audience`), or `all` for whoever sees them all. */
+  audience: 'all' | string[];
+  /** Projects whose restricted resources the caller sees all of (they may govern them). */
+  governedProjects: string[];
+}
 
 /** What a caller does with a resource; the permission follows its owner. */
 export type KnowledgeAction =
@@ -48,7 +66,8 @@ const PROJECT: Record<KnowledgeAction, ProjectPermission> = {
  * and departments: `org:knowledge:*`; a project: its `knowledge:*`), and
  * stewardship decides where the contract says "as one of its owners".
  * Stewards are Polis persons; the caller is one when Polis links them to
- * the caller's user.
+ * the caller's user. A restricted resource is, besides, a 404 to anyone it
+ * isn't open to (its stewards, its access list, whoever may govern it).
  */
 @Injectable()
 export class KnowledgeAccess {
@@ -105,6 +124,83 @@ export class KnowledgeAccess {
     return this.access.readableProjects();
   }
 
+  /** What lists may show the caller, restricted resources included. */
+  async readable(organizationId: string): Promise<Readable> {
+    const principal = this.access.principal();
+    const all =
+      this.isPlatformReader() ||
+      this.access.hasOrganizationPermission('org:knowledge:govern');
+    return {
+      projects: this.readableProjects(),
+      organization: this.readsOrganization(),
+      audience: all ? 'all' : await this.keys(organizationId),
+      governedProjects: all
+        ? []
+        : Object.keys(principal.projectRoles).filter((projectId) =>
+            this.can({ projectId, departmentId: null }, 'govern'),
+          ),
+    };
+  }
+
+  /**
+   * Whether a restricted resource is open to the caller: those who may
+   * govern it, platform readers, and its audience (its stewards and access
+   * list). Unrestricted ones are.
+   */
+  async isOpen(resource: KnowledgeResourceEntity): Promise<boolean> {
+    if (!resource.restricted) return true;
+    if (this.isPlatformReader() || this.can(resource, 'govern')) return true;
+    return isOpenTo(
+      true,
+      resource.audience,
+      await this.keys(resource.organizationId),
+    );
+  }
+
+  /**
+   * 404 unless the resource is open to the caller, then `assertCan`: what
+   * every call on a resource checks first.
+   */
+  async assertOn(
+    resource: KnowledgeResourceEntity,
+    action: KnowledgeAction,
+  ): Promise<void> {
+    this.assertCan(resource, 'read');
+    if (!(await this.isOpen(resource))) {
+      throw new NotFoundException(`Resource ${resource.id} not found`);
+    }
+    if (action !== 'read') this.assertCan(resource, action);
+  }
+
+  /** The resources the caller may read, in order. */
+  async filterReadable<T extends KnowledgeResourceEntity>(
+    resources: readonly T[],
+  ): Promise<T[]> {
+    const readable: T[] = [];
+    for (const resource of resources) {
+      if (this.can(resource, 'read') && (await this.isOpen(resource))) {
+        readable.push(resource);
+      }
+    }
+    return readable;
+  }
+
+  /** The keys the caller matches in audiences: its subject, its persons and their teams and departments. */
+  private async keys(organizationId: string): Promise<string[]> {
+    const principal = this.access.principal();
+    const persons = await this.callerPersons(organizationId);
+    const groups =
+      persons.size > 0
+        ? await this.tenancy.groupsOf(organizationId, persons)
+        : { departmentIds: [], teamIds: [] };
+    return callerKeys({
+      sub: principal.sub,
+      persons,
+      teams: groups.teamIds,
+      departments: groups.departmentIds,
+    });
+  }
+
   /** Whether the caller may read the organization's and departments' resources. */
   readsOrganization(): boolean {
     return (
@@ -143,7 +239,7 @@ export class KnowledgeAccess {
     resource: KnowledgeResourceEntity,
     action: KnowledgeAction,
   ): Promise<void> {
-    this.assertCan(resource, 'read');
+    await this.assertOn(resource, 'read');
     if (this.can(resource, action)) return;
     if (
       this.can(resource, 'draft') &&
@@ -165,7 +261,7 @@ export class KnowledgeAccess {
     version: KnowledgeVersionEntity,
     author: Actor = version.authoredBy,
   ): Promise<void> {
-    this.assertCan(resource, 'draft');
+    await this.assertOn(resource, 'draft');
     if (author.sub === this.access.principal().sub) return;
     if (await this.isSteward(resource, ['owner', 'maintainer'])) return;
     throw new ForbiddenException(

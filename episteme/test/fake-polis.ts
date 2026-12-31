@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   GroupState,
   OrganizationState,
+  PersonGroups,
   PolisClient,
   ProjectState,
 } from '@episteme/tenancy';
@@ -13,6 +14,8 @@ export class FakePolis implements PolisClient {
   readonly projects = new Map<string, ProjectState>();
   readonly departments = new Map<string, GroupState>();
   readonly teams = new Map<string, GroupState>();
+  /** Persons' departments and teams, by person ID. */
+  readonly personGroups = new Map<string, PersonGroups>();
 
   department(
     organizationId: string,
@@ -75,6 +78,15 @@ export class FakePolis implements PolisClient {
     const project = this.projects.get(projectId);
     return Promise.resolve(
       project?.organizationId === organizationId ? project : null,
+    );
+  }
+
+  getPersonGroups(
+    _organizationId: string,
+    personId: string,
+  ): Promise<PersonGroups | null> {
+    return Promise.resolve(
+      this.personGroups.get(personId) ?? { departmentIds: [], teamIds: [] },
     );
   }
 }

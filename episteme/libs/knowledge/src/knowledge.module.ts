@@ -17,6 +17,7 @@ import {
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeTypeSchemaEntity,
+  KnowledgeReviewRulesEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
 import { KnowledgeAccess } from './knowledge-access.service.js';
@@ -51,6 +52,7 @@ import { KnowledgeIndexingService } from './knowledge-indexing.service.js';
 import { KnowledgeStewardship } from './knowledge-stewardship.service.js';
 import { KnowledgeTaxonomyController } from './knowledge-taxonomy.controller.js';
 import { KnowledgeTaxonomyService } from './knowledge-taxonomy.service.js';
+import { KnowledgeReviewRulesService } from './knowledge-review-rules.service.js';
 import { KnowledgeTaxonomyStore } from './knowledge-taxonomy.store.js';
 import { KnowledgeRelationshipStore } from './knowledge-relationship.store.js';
 import { KnowledgeRelationshipsService } from './knowledge-relationships.service.js';
@@ -74,6 +76,7 @@ import {
       KnowledgeFileDeletionEntity,
       KnowledgeCategoryEntity,
       KnowledgeTypeSchemaEntity,
+      KnowledgeReviewRulesEntity,
     ]),
     PersonsModule,
     TenancyModule,
@@ -94,6 +97,7 @@ import {
     KnowledgeStewardship,
     KnowledgeTaxonomyStore,
     KnowledgeTaxonomyService,
+    KnowledgeReviewRulesService,
     KnowledgeIndexingService,
     KnowledgeConversionService,
     KnowledgeResourcesService,

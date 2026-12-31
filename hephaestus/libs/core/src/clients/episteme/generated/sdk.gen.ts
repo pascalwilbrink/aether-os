@@ -48,6 +48,9 @@ import type {
   DeleteKnowledgeResourceData,
   DeleteKnowledgeResourceErrors,
   DeleteKnowledgeResourceResponses,
+  DeleteKnowledgeReviewRulesData,
+  DeleteKnowledgeReviewRulesErrors,
+  DeleteKnowledgeReviewRulesResponses,
   DeleteKnowledgeTypeSchemaData,
   DeleteKnowledgeTypeSchemaErrors,
   DeleteKnowledgeTypeSchemaResponses,
@@ -57,6 +60,9 @@ import type {
   ExportConceptsData,
   ExportConceptsErrors,
   ExportConceptsResponses,
+  FilterReadableKnowledgeResourcesData,
+  FilterReadableKnowledgeResourcesErrors,
+  FilterReadableKnowledgeResourcesResponses,
   GetConceptData,
   GetConceptErrors,
   GetConceptGraphData,
@@ -99,6 +105,9 @@ import type {
   ListKnowledgeResourcesData,
   ListKnowledgeResourcesErrors,
   ListKnowledgeResourcesResponses,
+  ListKnowledgeReviewRulesData,
+  ListKnowledgeReviewRulesErrors,
+  ListKnowledgeReviewRulesResponses,
   ListKnowledgeReviewsData,
   ListKnowledgeReviewsErrors,
   ListKnowledgeReviewsResponses,
@@ -120,12 +129,18 @@ import type {
   RemoveKnowledgeRelationshipData,
   RemoveKnowledgeRelationshipErrors,
   RemoveKnowledgeRelationshipResponses,
+  SetKnowledgeResourceAccessData,
+  SetKnowledgeResourceAccessErrors,
+  SetKnowledgeResourceAccessResponses,
   SetKnowledgeResourceScopesData,
   SetKnowledgeResourceScopesErrors,
   SetKnowledgeResourceScopesResponses,
   SetKnowledgeResourceStewardsData,
   SetKnowledgeResourceStewardsErrors,
   SetKnowledgeResourceStewardsResponses,
+  SetKnowledgeReviewRulesData,
+  SetKnowledgeReviewRulesErrors,
+  SetKnowledgeReviewRulesResponses,
   SetKnowledgeReviewScheduleData,
   SetKnowledgeReviewScheduleErrors,
   SetKnowledgeReviewScheduleResponses,
@@ -378,6 +393,140 @@ export const setKnowledgeResourceStewards = <
     },
   });
 
+/**
+ * Who may read it. `organization` (the default): everyone with the
+ * owner's read permission. `restricted`: of those, only its stewards,
+ * the persons, teams and departments named (Polis's, active ones when
+ * named; ones archived since may stay) and the service accounts named
+ * (Pistis's), and whoever may govern it. Everyone else gets a 404 for
+ * it, its versions and everything under it, and doesn't see it in
+ * lists, lookups or relationships. Seshat gets the list with every
+ * version it indexes and serves its passages to the same people
+ * (`POST …/knowledge/readable`).
+ *
+ */
+export const setKnowledgeResourceAccess = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<SetKnowledgeResourceAccessData, ThrowOnError>,
+): RequestResult<
+  SetKnowledgeResourceAccessResponses,
+  SetKnowledgeResourceAccessErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetKnowledgeResourceAccessResponses,
+    SetKnowledgeResourceAccessErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/access',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Which of these resources the caller may read: the ones it names that
+ * exist, belong to the organization and that the caller may read
+ * (restricted ones included only for those they're open to). Seshat
+ * asks it with the caller's token before serving passages of
+ * restricted resources.
+ *
+ */
+export const filterReadableKnowledgeResources = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<FilterReadableKnowledgeResourcesData, ThrowOnError>,
+): RequestResult<
+  FilterReadableKnowledgeResourcesResponses,
+  FilterReadableKnowledgeResourcesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    FilterReadableKnowledgeResourcesResponses,
+    FilterReadableKnowledgeResourcesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/readable',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * How each knowledge type is reviewed, one entry per type (the defaults where the organization set none).
+ */
+export const listKnowledgeReviewRules = <ThrowOnError extends boolean = false>(
+  options: Options<ListKnowledgeReviewRulesData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeReviewRulesResponses,
+  ListKnowledgeReviewRulesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeReviewRulesResponses,
+    ListKnowledgeReviewRulesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/review-rules',
+    ...options,
+  });
+
+/**
+ * Back to the defaults (one approval, the author may approve, agents may draft). Deleting rules that aren't there is a 204.
+ */
+export const deleteKnowledgeReviewRules = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<DeleteKnowledgeReviewRulesData, ThrowOnError>,
+): RequestResult<
+  DeleteKnowledgeReviewRulesResponses,
+  DeleteKnowledgeReviewRulesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteKnowledgeReviewRulesResponses,
+    DeleteKnowledgeReviewRulesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}',
+    ...options,
+  });
+
+/**
+ * How versions of this type are reviewed from now on. A review already
+ * open keeps the number of approvals it was opened with.
+ *
+ */
+export const setKnowledgeReviewRules = <ThrowOnError extends boolean = false>(
+  options: Options<SetKnowledgeReviewRulesData, ThrowOnError>,
+): RequestResult<
+  SetKnowledgeReviewRulesResponses,
+  SetKnowledgeReviewRulesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetKnowledgeReviewRulesResponses,
+    SetKnowledgeReviewRulesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
 export const listKnowledgeVersions = <ThrowOnError extends boolean = false>(
   options: Options<ListKnowledgeVersionsData, ThrowOnError>,
 ): RequestResult<
@@ -488,6 +637,8 @@ export const diffKnowledgeVersions = <ThrowOnError extends boolean = false>(
 /**
  * `draft` → `in_review`: frozen from now on, and a review is opened for
  * its checksum. Submitting a version in review returns it unchanged.
+ * When the type's review rules ask for no approvals it's `approved`
+ * at once, and published too when the submitter may publish it.
  *
  */
 export const submitKnowledgeVersion = <ThrowOnError extends boolean = false>(
@@ -537,12 +688,16 @@ export const withdrawKnowledgeVersion = <ThrowOnError extends boolean = false>(
 
 /**
  * A decision on the version's open review (`NOT_IN_REVIEW` otherwise).
- * One approval is enough: `approve` → `approved` (recorded against the
- * version's checksum); `reject` → `rejected`, closed (a comment is
- * required); `request_changes` → `draft` again (a comment is
- * required). Reviewers and approvers are the resource's stewards with
- * those roles; anyone holding the permission may reject or ask for
- * changes. Approving a version you wrote is allowed.
+ * `approve` is recorded against the version's checksum; once the review
+ * has the approvals its type's review rules ask for (`review-rules`,
+ * one by default) from different persons, the version is `approved`
+ * and the review closed (approving twice: `ALREADY_APPROVED`).
+ * `reject` → `rejected`, closed (a comment is required);
+ * `request_changes` → `draft` again (a comment is required). Reviewers
+ * and approvers are the resource's stewards with those roles; anyone
+ * holding the permission may reject or ask for changes. Approving a
+ * version you wrote is allowed unless the type's rules say otherwise
+ * (`SELF_APPROVAL`).
  *
  */
 export const decideKnowledgeVersion = <ThrowOnError extends boolean = false>(

@@ -164,6 +164,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/image-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Reads the text in an image (a scanned page) with a chat model that
+         *     takes images, charged to the project like every call: the same
+         *     model, policy and budget checks, keys and metering. Seshat reads
+         *     scanned PDFs' pages with it (`../seshat/CLAUDE.md`, Scanned PDFs).
+         *     Pylon asks the model to transcribe the page as Markdown, nothing
+         *     else, and returns its answer; the image is never kept or logged.
+         *     Providers: `anthropic`, and `openai`, `mistral` and `ollama`
+         *     (OpenAI's chat completions with an image); others are
+         *     `MODEL_NOT_AVAILABLE`, like a model that isn't a `chat` model of the
+         *     catalogue. `X-Aether-Purpose` is `knowledge` when absent.
+         */
+        post: operations["readImageText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/budget-checks": {
         parameters: {
             query?: never;
@@ -816,6 +847,29 @@ export interface components {
                 costUsd: components["schemas"]["Usd"] | null;
             };
         };
+        ImageTextRequest: {
+            provider: components["schemas"]["ModelProvider"];
+            model: string;
+            image: {
+                /** @enum {string} */
+                mediaType: "image/png" | "image/jpeg";
+                /** @description The image, base64 (no `data:` prefix); at most about 7.5 MB of image. */
+                data: string;
+            };
+            /** @description A hint for the page's language (`nl`, `German`), when known. */
+            language?: string;
+        };
+        ImageTextResponse: {
+            provider: string;
+            model: string;
+            /** @description The page's text as Markdown; empty when the image has none. */
+            text: string;
+            usage: {
+                inputTokens: number | null;
+                outputTokens: number | null;
+                costUsd: components["schemas"]["Usd"] | null;
+            };
+        };
         ModelPolicyCheckRequest: {
             provider: string;
             model: string;
@@ -1261,6 +1315,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbeddingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["BudgetExhausted"];
+            403: components["responses"]["ModelForbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            502: components["responses"]["ProviderUnavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    readImageText: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Why the call is made (`agent`, `judge`, `summary`, `knowledge`, …), recorded with it; `agent` when absent (`knowledge` for embeddings). */
+                "X-Aether-Purpose"?: components["parameters"]["PurposeHeader"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageTextRequest"];
+            };
+        };
+        responses: {
+            /** @description The text in the image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageTextResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

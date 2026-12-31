@@ -6,3 +6,4 @@ export * from './stewardship.js';
 export * from './version-lifecycle.js';
 export * from './skos.js';
 export * from './taxonomy.js';
+export * from './access.js';

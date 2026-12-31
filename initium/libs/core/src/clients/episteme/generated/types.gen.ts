@@ -30,7 +30,10 @@ export type Problem = CommonOpenapiProblem;
  * `NOT_PUBLISHED` (re-indexing a resource with no authoritative
  * published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
  * `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
- * `FILE_TOO_LARGE` (converting an attachment).
+ * `FILE_TOO_LARGE` (converting an attachment); `ALREADY_APPROVED` (approving a version again);
+ * `SELF_APPROVAL` (its author approving it where the type's review
+ * rules don't allow it); `AGENTS_MAY_NOT_DRAFT` (an agent drafting a
+ * type the review rules keep to people).
  *
  */
 export type DomainErrorCode =
@@ -64,7 +67,10 @@ export type DomainErrorCode =
   | 'CATEGORY_TOO_DEEP'
   | 'CATEGORY_IN_USE'
   | 'UNSUPPORTED_FORMAT'
-  | 'FILE_TOO_LARGE';
+  | 'FILE_TOO_LARGE'
+  | 'ALREADY_APPROVED'
+  | 'SELF_APPROVAL'
+  | 'AGENTS_MAY_NOT_DRAFT';
 
 /**
  * Problem details for a business-rule violation.
@@ -159,6 +165,84 @@ export type KnowledgeSteward = {
   personId: string;
 };
 
+/**
+ * `organization`: everyone with the owner's read permission;
+ * `restricted`: of those, only its stewards, whoever is named and
+ * whoever may govern it.
+ *
+ */
+export type KnowledgeAccessMode = 'organization' | 'restricted';
+
+/**
+ * Who may read the resource (`PUT …/access`). The lists are kept, and ignored, while it's `organization`.
+ */
+export type KnowledgeResourceAccess = {
+  mode: KnowledgeAccessMode;
+  /**
+   * Persons of Polis.
+   */
+  persons?: Array<string>;
+  /**
+   * Teams of Polis; their members.
+   */
+  teams?: Array<string>;
+  /**
+   * Departments of Polis; the persons in them.
+   */
+  departments?: Array<string>;
+  /**
+   * Service accounts of Pistis (agents' tasks run as one), by their subject.
+   */
+  serviceAccounts?: Array<string>;
+};
+
+export type KnowledgeReadableRequest = {
+  resourceIds: Array<string>;
+};
+
+export type KnowledgeReadableResponse = {
+  resourceIds: Array<string>;
+};
+
+export type KnowledgeReviewRulesRequest = {
+  /**
+   * Approvals from different persons a version needs. 0: submitting
+   * approves it at once, and publishes it when the submitter may
+   * publish (an agent's waits for a person to publish it).
+   *
+   */
+  approvalsRequired: number;
+  /**
+   * Whether the person who wrote the version may approve it.
+   */
+  authorMayApprove: boolean;
+  /**
+   * Whether agents may create resources of the type and draft their versions.
+   */
+  agentsMayDraft: boolean;
+};
+
+export type KnowledgeReviewRules = {
+  knowledgeType: KnowledgeType;
+  approvalsRequired: number;
+  authorMayApprove: boolean;
+  agentsMayDraft: boolean;
+  /**
+   * True when the organization set none for the type.
+   */
+  isDefault: boolean;
+  updatedBy: null | Actor;
+  updatedAt: string | null;
+  /**
+   * 0 for the defaults; `If-Match`.
+   */
+  version: number;
+};
+
+export type KnowledgeReviewRulesList = {
+  items: Array<KnowledgeReviewRules>;
+};
+
 export type KnowledgeScopesRequest = {
   /**
    * Empty for the whole organization.
@@ -192,6 +276,10 @@ export type KnowledgeResourceCreateRequest = {
    * One of the organization's categories (`UNKNOWN_CATEGORY`).
    */
   categoryId?: string | null;
+  /**
+   * Left out, `organization`.
+   */
+  access?: KnowledgeResourceAccess;
   metadata?: KnowledgeMetadata;
   content: MarkdownContent;
   fields?: VersionFields;
@@ -232,6 +320,7 @@ export type KnowledgeResourceResponse = {
   status: KnowledgeResourceStatus;
   scopes: Array<KnowledgeScope>;
   stewards: Array<KnowledgeSteward>;
+  access: KnowledgeResourceAccess;
   /**
    * Its published version, authoritative while the resource is `active` or `under_review` (still readable, not authoritative, when it is `expired` or `superseded`); null when never published or archived.
    */
@@ -444,6 +533,10 @@ export type KnowledgeReviewResponse = {
   requestedBy: Actor;
   requestedAt: string;
   closedAt: string | null;
+  /**
+   * Approvals from different persons it needs, from the type's review rules when it was opened. It stays open until it has them, or someone rejects or asks for changes.
+   */
+  approvalsRequired: number;
   decisions: Array<KnowledgeReviewDecision>;
 };
 
@@ -457,6 +550,7 @@ export type KnowledgeAuditAction =
   | 'resource_updated'
   | 'scopes_changed'
   | 'stewards_changed'
+  | 'access_changed'
   | 'resource_archived'
   | 'resource_deleted'
   | 'version_created'
@@ -1586,6 +1680,261 @@ export type SetKnowledgeResourceStewardsResponses = {
 
 export type SetKnowledgeResourceStewardsResponse =
   SetKnowledgeResourceStewardsResponses[keyof SetKnowledgeResourceStewardsResponses];
+
+export type SetKnowledgeResourceAccessData = {
+  body: KnowledgeResourceAccess;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    resourceId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/access';
+};
+
+export type SetKnowledgeResourceAccessErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type SetKnowledgeResourceAccessError =
+  SetKnowledgeResourceAccessErrors[keyof SetKnowledgeResourceAccessErrors];
+
+export type SetKnowledgeResourceAccessResponses = {
+  /**
+   * Updated
+   */
+  200: KnowledgeResourceResponse;
+};
+
+export type SetKnowledgeResourceAccessResponse =
+  SetKnowledgeResourceAccessResponses[keyof SetKnowledgeResourceAccessResponses];
+
+export type FilterReadableKnowledgeResourcesData = {
+  body: KnowledgeReadableRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/readable';
+};
+
+export type FilterReadableKnowledgeResourcesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type FilterReadableKnowledgeResourcesError =
+  FilterReadableKnowledgeResourcesErrors[keyof FilterReadableKnowledgeResourcesErrors];
+
+export type FilterReadableKnowledgeResourcesResponses = {
+  /**
+   * The readable ones
+   */
+  200: KnowledgeReadableResponse;
+};
+
+export type FilterReadableKnowledgeResourcesResponse =
+  FilterReadableKnowledgeResourcesResponses[keyof FilterReadableKnowledgeResourcesResponses];
+
+export type ListKnowledgeReviewRulesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/review-rules';
+};
+
+export type ListKnowledgeReviewRulesErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListKnowledgeReviewRulesError =
+  ListKnowledgeReviewRulesErrors[keyof ListKnowledgeReviewRulesErrors];
+
+export type ListKnowledgeReviewRulesResponses = {
+  /**
+   * The rules
+   */
+  200: KnowledgeReviewRulesList;
+};
+
+export type ListKnowledgeReviewRulesResponse =
+  ListKnowledgeReviewRulesResponses[keyof ListKnowledgeReviewRulesResponses];
+
+export type DeleteKnowledgeReviewRulesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    knowledgeType: KnowledgeType;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}';
+};
+
+export type DeleteKnowledgeReviewRulesErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type DeleteKnowledgeReviewRulesError =
+  DeleteKnowledgeReviewRulesErrors[keyof DeleteKnowledgeReviewRulesErrors];
+
+export type DeleteKnowledgeReviewRulesResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteKnowledgeReviewRulesResponse =
+  DeleteKnowledgeReviewRulesResponses[keyof DeleteKnowledgeReviewRulesResponses];
+
+export type SetKnowledgeReviewRulesData = {
+  body: KnowledgeReviewRulesRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    knowledgeType: KnowledgeType;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/review-rules/{knowledgeType}';
+};
+
+export type SetKnowledgeReviewRulesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type SetKnowledgeReviewRulesError =
+  SetKnowledgeReviewRulesErrors[keyof SetKnowledgeReviewRulesErrors];
+
+export type SetKnowledgeReviewRulesResponses = {
+  /**
+   * Set
+   */
+  200: KnowledgeReviewRules;
+};
+
+export type SetKnowledgeReviewRulesResponse =
+  SetKnowledgeReviewRulesResponses[keyof SetKnowledgeReviewRulesResponses];
 
 export type ListKnowledgeVersionsData = {
   body?: never;

@@ -82,6 +82,19 @@ X-Aether-Purpose: knowledge
 
 Up to 256 inputs per request, sent in one call; the vectors come back in input order. Checked against the budgets that apply and metered like any call; a provider's refusal is `502 PROVIDER_REFUSED`, saying what it answered.
 
+### Reading an image's text
+
+```
+POST /v1/organizations/{organizationId}/projects/{projectId}/image-texts
+X-Aether-Purpose: knowledge
+{ "provider": "openai", "model": "gpt-4o", "image": { "mediaType": "image/png", "data": "<base64>" }, "language": "nl" }
+→ { "provider": "openai", "model": "…", "text": "…", "usage": { "inputTokens": 1200, "outputTokens": 340, "costUsd": "0.0063" } }
+```
+
+- A vision chat model reads one image (a scanned page) and answers with its text alone, in reading order. Seshat uses it for scanned PDFs (`../seshat/CLAUDE.md`, Scanned PDFs, `OCR_MODEL`).
+- Anthropic through its Messages API, `openai`, `mistral` and `ollama` through Chat Completions; others are `409 MODEL_NOT_AVAILABLE`.
+- The same callers as embeddings (a project's task or service account token, a platform service's own with `model:invoke`), checked against the budgets and metered as a chat call.
+
 ### Catalogue, keys, budgets and usage
 
 The routes Hephaestus serves today, moved unchanged. Iris calls Pylon for them (`PYLON_URL`).

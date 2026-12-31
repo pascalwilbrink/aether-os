@@ -11,6 +11,7 @@ import {
   PolisClient,
   type GroupState,
   type OrganizationState,
+  type PersonGroups,
   type ProjectState,
 } from './polis-client.js';
 import { PolisUnavailableError } from './tenancy.errors.js';
@@ -126,6 +127,36 @@ export class HttpPolisClient extends PolisClient {
           status: result.status,
         }
       : null;
+  }
+
+  async getPersonGroups(
+    organizationId: string,
+    personId: string,
+  ): Promise<PersonGroups | null> {
+    const person = await this.call(() =>
+      PolisApi.getPerson({
+        client: this.client,
+        path: { organizationId, personId },
+      }),
+    );
+    if (!person) return null;
+    const teamIds: string[] = [];
+    let cursor: string | undefined;
+    // A person is in few teams; a page or two at most.
+    for (let page = 0; page < 5; page++) {
+      const teams = await this.call(() =>
+        PolisApi.listTeams({
+          client: this.client,
+          path: { organizationId },
+          query: { personId, status: 'active', limit: 100, cursor },
+        }),
+      );
+      if (!teams) break;
+      teamIds.push(...teams.items.map((team) => team.id));
+      if (!teams.nextCursor) break;
+      cursor = teams.nextCursor;
+    }
+    return { departmentIds: person.departmentIds, teamIds };
   }
 
   /**

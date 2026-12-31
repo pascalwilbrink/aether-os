@@ -17,6 +17,11 @@ export class FakeEpisteme extends EpistemeSource {
   private readonly resources = new Map<string, EpistemeResourceState>();
   readonly reads: string[] = [];
   failure: EpistemeSourceError | null = null;
+  /** Who may read a restricted resource: the `sub`s of the tokens Episteme lets through. */
+  readonly readers = new Map<string, Set<string>>();
+  /** Makes `readable` throw, as when Episteme doesn't answer. */
+  readableFailure: EpistemeSourceError | null = null;
+  readonly readableAsks: string[][] = [];
 
   get configured(): boolean {
     return true;
@@ -36,6 +41,7 @@ export class FakeEpisteme extends EpistemeSource {
       knowledgeType: 'policy',
       title: 'Travel policy',
       tags: [],
+      restricted: false,
       content: '# Travel\n\nBook trains for trips under five hours.',
       ...previous,
       ...resource,
@@ -67,6 +73,23 @@ export class FakeEpisteme extends EpistemeSource {
       return Promise.reject(this.failure);
     }
     return Promise.resolve(this.resources.get(resourceId) ?? { kind: 'gone' });
+  }
+
+  readable(
+    _organizationId: string,
+    resourceIds: string[],
+    token: string,
+  ): Promise<string[]> {
+    this.readableAsks.push(resourceIds);
+    if (this.readableFailure) {
+      return Promise.reject(this.readableFailure);
+    }
+    const payload = JSON.parse(
+      Buffer.from(token.split('.')[1], 'base64url').toString(),
+    ) as { sub: string };
+    return Promise.resolve(
+      resourceIds.filter((id) => this.readers.get(id)?.has(payload.sub)),
+    );
   }
 
   private versionOf(state: EpistemeResourceState | undefined): number {

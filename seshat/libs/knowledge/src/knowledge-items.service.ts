@@ -1253,6 +1253,7 @@ const NO_EPISTEME = {
   epistemeVersionNumber: null,
   epistemeKnowledgeType: null,
   epistemeResourceVersion: null,
+  epistemeRestricted: false,
 } satisfies Partial<KnowledgeItemEntity>;
 
 /** The published version an Episteme item holds now. */
@@ -1269,6 +1270,7 @@ function setEpistemeVersion(
     epistemeVersionNumber: published.versionNumber,
     epistemeKnowledgeType: published.knowledgeType,
     epistemeResourceVersion: published.resourceVersion,
+    epistemeRestricted: published.restricted,
   } satisfies Partial<KnowledgeItemEntity>);
 }
 

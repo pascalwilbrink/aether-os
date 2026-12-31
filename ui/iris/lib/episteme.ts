@@ -446,6 +446,7 @@ const AUDIT_SENTENCES: Record<AuditEntry["action"], string> = {
   resource_updated: "changed its title, description, tags, category or details",
   scopes_changed: "changed where it applies",
   stewards_changed: "changed its stewards",
+  access_changed: "changed who may read it",
   resource_archived: "archived it",
   resource_deleted: "deleted it",
   version_created: "started a version",
@@ -647,7 +648,8 @@ export function scheduleFromForm(
       return { error: "Give the expiry as a date." };
     // The end of that day, UTC: it applies through the date given.
     const at = new Date(`${date}T23:59:59.000Z`);
-    if (Number.isNaN(at.getTime())) return { error: "Give the expiry as a date." };
+    if (Number.isNaN(at.getTime()))
+      return { error: "Give the expiry as a date." };
     if (at <= now) return { error: "The expiry has to be in the future." };
     expiresAt = at.toISOString();
   }
@@ -670,12 +672,19 @@ export function fileSize(bytes: number): string {
 export const META_PREFIX = "meta:";
 
 /** Categories for a select, parents first, children as "Parent › Child". */
-export function categoryChoices(categories: Category[]): { id: string; name: string }[] {
+export function categoryChoices(
+  categories: Category[],
+): { id: string; name: string }[] {
   const byId = new Map(categories.map((category) => [category.id, category]));
   return categories
     .map((category) => {
-      const parent = category.parentId ? byId.get(category.parentId) : undefined;
-      return { id: category.id, name: parent ? `${parent.name} › ${category.name}` : category.name };
+      const parent = category.parentId
+        ? byId.get(category.parentId)
+        : undefined;
+      return {
+        id: category.id,
+        name: parent ? `${parent.name} › ${category.name}` : category.name,
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -699,7 +708,8 @@ export function metadataFromForm(
     if (!raw) continue;
     if (field.type === "number") {
       const number = Number(raw);
-      if (!Number.isFinite(number)) return { error: `${field.label} must be a number.` };
+      if (!Number.isFinite(number))
+        return { error: `${field.label} must be a number.` };
       metadata[field.key] = number;
     } else {
       metadata[field.key] = raw;
@@ -709,7 +719,12 @@ export function metadataFromForm(
 }
 
 /** What a resource's metadata puts in the form, by input name. */
-export const metadataStart = (metadata: Metadata | undefined): Record<string, string> =>
+export const metadataStart = (
+  metadata: Metadata | undefined,
+): Record<string, string> =>
   Object.fromEntries(
-    Object.entries(metadata ?? {}).map(([key, entry]) => [`${META_PREFIX}${key}`, String(entry)]),
+    Object.entries(metadata ?? {}).map(([key, entry]) => [
+      `${META_PREFIX}${key}`,
+      String(entry),
+    ]),
   );

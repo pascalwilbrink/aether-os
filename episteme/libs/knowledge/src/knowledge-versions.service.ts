@@ -26,6 +26,7 @@ import {
   unknownVersion,
 } from './knowledge.errors.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
+import { KnowledgeReviewRulesService } from './knowledge-review-rules.service.js';
 import { KnowledgeStore } from './knowledge.store.js';
 
 type Response = ApiTypes.KnowledgeVersionResponse;
@@ -43,6 +44,7 @@ export class KnowledgeVersionsService {
     private readonly events: EpistemeEvents,
     private readonly access: KnowledgeAccess,
     private readonly mapper: KnowledgeMapper,
+    private readonly reviewRules: KnowledgeReviewRulesService,
   ) {}
 
   async list(
@@ -50,7 +52,7 @@ export class KnowledgeVersionsService {
     resourceId: string,
     page: PageRequest,
   ): Promise<Page<ApiTypes.KnowledgeVersionSummary>> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );
@@ -69,7 +71,7 @@ export class KnowledgeVersionsService {
     resourceId: string,
     versionId: string,
   ): Promise<Response> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );
@@ -93,7 +95,11 @@ export class KnowledgeVersionsService {
       resourceId,
       true,
     );
-    this.access.assertCan(resource, 'draft');
+    await this.access.assertOn(resource, 'draft');
+    await this.reviewRules.assertMayDraft(
+      organizationId,
+      resource.knowledgeType,
+    );
     await this.access.assertWritable(resource);
     if (resource.openVersionId) throw draftExists();
     // A superseded resource can only be archived.
@@ -200,6 +206,10 @@ export class KnowledgeVersionsService {
       versionId,
     );
     await this.access.assertCanEdit(resource, version);
+    await this.reviewRules.assertMayDraft(
+      organizationId,
+      resource.knowledgeType,
+    );
     if (ifMatch !== undefined)
       assertMatches(ifMatch, version.revision, 'Version');
     await this.access.assertWritable(resource);
@@ -262,7 +272,7 @@ export class KnowledgeVersionsService {
     versionId: string,
     against: string,
   ): Promise<ApiTypes.KnowledgeVersionDiff> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );

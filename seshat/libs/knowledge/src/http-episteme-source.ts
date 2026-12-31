@@ -87,12 +87,51 @@ export class HttpEpistemeSource extends EpistemeSource {
         knowledgeType: resource.knowledgeType,
         title: resource.title,
         tags: resource.tags,
+        restricted: resource.access.mode === 'restricted',
         resourceVersion: resource.version,
         versionId: version.id,
         versionNumber: version.number,
         content: withFields(version.content, version.fields),
       },
     };
+  }
+
+  async readable(
+    organizationId: string,
+    resourceIds: string[],
+    token: string,
+  ): Promise<string[]> {
+    if (resourceIds.length === 0) {
+      return [];
+    }
+    let result;
+    try {
+      result = await EpistemeApi.filterReadableKnowledgeResources({
+        client: this.client,
+        auth: () => token,
+        path: { organizationId },
+        body: { resourceIds: resourceIds.slice(0, 200) },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      throw new EpistemeSourceError(
+        `Episteme didn't answer: ${fetchFailure(error)}`,
+        true,
+      );
+    }
+    if (!result.response) {
+      throw new EpistemeSourceError(
+        `Episteme didn't answer: ${fetchFailure(result.error)}`,
+        true,
+      );
+    }
+    if (!result.response.ok || !result.data) {
+      throw new EpistemeSourceError(
+        `Episteme answered ${result.response.status}`,
+        result.response.status >= 500,
+      );
+    }
+    return result.data.resourceIds;
   }
 
   /** The body of a 2xx, null for a 404 (deleted, or not the organization's). */

@@ -119,6 +119,10 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
     - Providers: OpenAI's embeddings API, from `openai`, `mistral` and `ollama`.
     - The vectors come back in input order.
     - A provider's refusal is `502 PROVIDER_REFUSED`.
+  - **`ImageTextsService` and `ImageTextsController`** (`POST …/projects/{projectId}/image-texts`; `../docs/pylon.md`, Reading an image's text): a page image (PNG or JPEG, base64) read by a vision chat model of the catalogue, as plain text in reading order; Seshat's OCR of scanned PDFs.
+    - Access as for embeddings (`model:invoke`, Seshat's own token; people refused), its rate limit the embeddings' one.
+    - Providers: Anthropic (Messages, an image block) and `openai`, `mistral`, `ollama` (Chat Completions, a `data:` URL); any other is `409 MODEL_NOT_AVAILABLE`, as is a model that isn't a chat model.
+    - Checked against the budgets and metered like a chat call (`gateway.prepare(…, 'chat', …)`, then `finish`), at most 4,096 output tokens; the caller's `X-Aether-Purpose` is recorded.
 - **Import** (`src/database/import-from-hephaestus.ts`, `pnpm import:hephaestus`): one transaction, the same IDs, safe to run again. It reads Hephaestus's model tables, which its migration `DropModelTables` removes: on a Hephaestus database migrated past it there's nothing to import.
   - It copies Hephaestus's agents, catalogue (replacing the models Pylon seeded, so imported calls keep their price), key records, budgets and calls (`top_level_task_id` becomes `task_tree_id`; `caller` is `hephaestus`, `purpose` is `agent`).
   - Keys stay in OpenBao at the same paths.

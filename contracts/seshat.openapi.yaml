@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Seshat API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Project knowledge (`../docs/knowledge.md`): what agents know about the
     project they work in. Typed items (decisions, facts, conventions,
@@ -945,8 +945,13 @@ components:
             - type: "null"
     EpistemeVersionRef:
       type: object
-      required: [resourceId, versionId, versionNumber, knowledgeType]
-      description: The Episteme resource and its published version the item holds.
+      required: [resourceId, versionId, versionNumber, knowledgeType, restricted]
+      description: |
+        The Episteme resource and its published version the item holds.
+        A restricted resource (its access list in Episteme) is only returned
+        to whoever Episteme says may read it: Seshat asks Episteme with the
+        caller's token, and leaves it out (or answers 404) when Episteme
+        can't answer.
       properties:
         resourceId: { type: string, format: uuid }
         versionId: { type: string, format: uuid }
@@ -955,6 +960,11 @@ components:
           {
             type: string,
             description: "Episteme's `KnowledgeType` (policy, procedure, runbook, …).",
+          }
+        restricted:
+          {
+            type: boolean,
+            description: "Only the people, teams, departments and service accounts on the resource's access list (and its stewards and governors) may read it.",
           }
     KnowledgeRepositoryFile:
       type: object

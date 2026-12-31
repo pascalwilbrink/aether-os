@@ -173,3 +173,21 @@ export const unreadableFile = (reason: string) =>
     `The file couldn't be turned into Markdown: ${reason}`,
     'UNSUPPORTED_FORMAT',
   );
+
+export const alreadyApproved = () =>
+  new KnowledgeError(
+    'You have already approved this version; it needs approvals from other people.',
+    'ALREADY_APPROVED',
+  );
+
+export const selfApproval = () =>
+  new KnowledgeError(
+    "The type's review rules don't let a version's author approve it.",
+    'SELF_APPROVAL',
+  );
+
+export const agentsMayNotDraft = (knowledgeType: string) =>
+  new KnowledgeError(
+    `The organization's review rules keep drafting ${knowledgeType} resources to people.`,
+    'AGENTS_MAY_NOT_DRAFT',
+  );

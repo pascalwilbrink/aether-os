@@ -27,6 +27,7 @@ import {
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
+import type { Readable } from './knowledge-access.service.js';
 
 export interface ResourceFilters {
   /** The projects whose resources the caller may read, and whether the organization's and departments'. */
@@ -44,11 +45,7 @@ export interface ResourceFilters {
   q?: string;
 }
 
-/** Which resources a caller may read: the projects', and whether the organization's and departments'. */
-export interface Readable {
-  projects: 'all' | string[];
-  organization: boolean;
-}
+export type { Readable };
 
 /** A published concept: its resource and its published version. */
 export interface PublishedConcept {
@@ -955,4 +952,16 @@ function onlyReadable(
     `(${projectClause}${readable.organization ? ' OR resource.project_id IS NULL' : ''})`,
     projects === 'all' ? {} : { readableProjects: projects },
   );
+  // Restricted resources: only those open to the caller, or in projects it governs.
+  if (readable.audience !== 'all') {
+    const governed = readable.governedProjects;
+    query.andWhere(
+      `(NOT resource.restricted OR resource.audience && :audience::text[]${
+        governed.length > 0
+          ? ' OR resource.project_id IN (:...governedProjects)'
+          : ''
+      })`,
+      { audience: readable.audience, governedProjects: governed },
+    );
+  }
 }

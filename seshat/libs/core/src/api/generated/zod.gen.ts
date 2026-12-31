@@ -72,12 +72,18 @@ export const zKnowledgeReference = z.object({
 
 /**
  * The Episteme resource and its published version the item holds.
+ * A restricted resource (its access list in Episteme) is only returned
+ * to whoever Episteme says may read it: Seshat asks Episteme with the
+ * caller's token, and leaves it out (or answers 404) when Episteme
+ * can't answer.
+ *
  */
 export const zEpistemeVersionRef = z.object({
   resourceId: z.uuid(),
   versionId: z.uuid(),
   versionNumber: z.int().gte(1),
   knowledgeType: z.string(),
+  restricted: z.boolean(),
 });
 
 /**

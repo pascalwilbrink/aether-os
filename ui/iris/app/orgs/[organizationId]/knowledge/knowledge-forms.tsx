@@ -16,6 +16,7 @@ import {
   type Steward,
   type StewardRole,
 } from "@/lib/episteme";
+import type { KnowledgeResource } from "@/lib/api";
 
 import {
   type FormState,
@@ -32,6 +33,7 @@ import {
   decideVersionAction,
   publishVersionAction,
   saveDraftAction,
+  setAccessAction,
   setScopesAction,
   setStewardsAction,
   submitVersionAction,
@@ -434,7 +436,15 @@ export function ClassificationFields({
             {label}
             <input
               name={name}
-              type={field.type === "url" ? "url" : field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+              type={
+                field.type === "url"
+                  ? "url"
+                  : field.type === "date"
+                    ? "date"
+                    : field.type === "number"
+                      ? "number"
+                      : "text"
+              }
               step={field.type === "number" ? "any" : undefined}
               required={field.required}
               maxLength={field.type === "text" ? 2000 : undefined}
@@ -510,7 +520,9 @@ export function NewResourceForm({
     {},
   );
   const start = state.values ?? initial;
-  const [kind, setKind] = useState(concepts ? "concept" : (start.knowledgeType ?? ""));
+  const [kind, setKind] = useState(
+    concepts ? "concept" : (start.knowledgeType ?? ""),
+  );
   const metadataFields =
     schemas.find((schema) => schema.knowledgeType === kind)?.fields ?? [];
   let stewards = initialStewards;
@@ -928,6 +940,107 @@ export function ScopesForm({
       />
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : "Save where it applies"}
+      </button>
+    </form>
+  );
+}
+
+export function AccessForm({
+  resource,
+  persons,
+  teams,
+  departments,
+  access,
+}: {
+  resource: ResourceRef;
+  persons: { id: string; name: string; email: string }[];
+  teams: Choice[];
+  departments: Choice[];
+  access: KnowledgeResource["access"];
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    setAccessAction.bind(null, resource),
+    {},
+  );
+  const [mode, setMode] = useState(access.mode);
+  const accounts = access.serviceAccounts ?? [];
+  const groups: [
+    string,
+    "person" | "team" | "department",
+    Choice[],
+    string[],
+  ][] = [
+    ["Persons", "person", persons, access.persons ?? []],
+    ["Teams", "team", teams, access.teams ?? []],
+    ["Departments", "department", departments, access.departments ?? []],
+  ];
+  return (
+    <form action={action} className="space-y-3 text-sm">
+      <Notice state={state} />
+      <fieldset className="space-y-1">
+        <legend className="sr-only">Who may read it</legend>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="access:mode"
+            value="organization"
+            checked={mode === "organization"}
+            onChange={() => setMode("organization")}
+          />
+          Everyone who may read the organization&apos;s knowledge
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="access:mode"
+            value="restricted"
+            checked={mode === "restricted"}
+            onChange={() => setMode("restricted")}
+          />
+          Only its stewards, those named here, and whoever governs it
+        </label>
+      </fieldset>
+      <div
+        className={
+          mode === "restricted" ? "grid gap-3 sm:grid-cols-3" : "hidden"
+        }
+      >
+        {groups.map(([label, kind, choices, named]) => (
+          <div key={kind}>
+            <p className="text-xs text-zinc-500">{label}</p>
+            {choices.length === 0 ? (
+              <p className="text-xs text-zinc-500">None</p>
+            ) : (
+              choices.map((choice) => (
+                <label key={choice.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name={`access:${kind}:${choice.id}`}
+                    defaultChecked={named.includes(choice.id)}
+                  />
+                  {choice.name}
+                </label>
+              ))
+            )}
+          </div>
+        ))}
+      </div>
+      {accounts.map((id) => (
+        <input
+          key={id}
+          type="hidden"
+          name={`access:account:${id}`}
+          value="on"
+        />
+      ))}
+      {mode === "restricted" && accounts.length ? (
+        <p className="text-xs text-zinc-500">
+          And {accounts.length} service account
+          {accounts.length === 1 ? "" : "s"}, kept as they are.
+        </p>
+      ) : null}
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save who may read it"}
       </button>
     </form>
   );

@@ -30,6 +30,7 @@ interface Item {
       versionId: string;
       versionNumber: number;
       knowledgeType: string;
+      restricted: boolean;
     } | null;
   };
 }
@@ -94,6 +95,15 @@ describe("Episteme's knowledge (e2e)", () => {
     categoryId: null,
     scopes: [],
     stewards: [],
+    access: {
+      mode: published.restricted
+        ? ('restricted' as const)
+        : ('organization' as const),
+      persons: [],
+      teams: [],
+      departments: [],
+      serviceAccounts: [],
+    },
     publishedVersionId: published.versionId,
     latestVersionNumber: published.versionNumber,
   });
@@ -324,6 +334,88 @@ describe("Episteme's knowledge (e2e)", () => {
       .get(`${project}/items/${projectItem.id}`)
       .expect(200);
     expect(gone.body.status).toBe('retired');
+  });
+
+  it('returns a restricted resource only to whoever Episteme lets read it', async () => {
+    const published = episteme.publish({
+      organizationId: orgId,
+      title: 'Salary bands',
+      content: 'Engineers start at band four.',
+      restricted: true,
+    });
+    await publishedEvent(published);
+    const open = episteme.publish({ organizationId: orgId });
+    await publishedEvent(open);
+    // Episteme lets governors read it too: the admin.
+    episteme.readers.set(
+      published.resourceId,
+      new Set(['reader-1', 'admin-1']),
+    );
+    const reader = await asMember(app, orgId, ['member'], {
+      sub: 'reader-1',
+      projectRoles: { [projectId]: 'viewer' },
+    });
+    const other = await asMember(app, orgId, ['member'], {
+      sub: 'other-1',
+      projectRoles: { [projectId]: 'viewer' },
+    });
+
+    const titlesOf = async (as: Client) =>
+      ((await as.get(`${project}/items`).expect(200)).body.items as Item[]).map(
+        (i) => i.title,
+      );
+    expect((await titlesOf(reader)).sort()).toEqual([
+      'Salary bands',
+      'Travel policy',
+    ]);
+    expect(await titlesOf(other)).toEqual(['Travel policy']);
+    const [item] = (await items(project)).filter(
+      (i) => i.title === 'Salary bands',
+    );
+    expect(item.source.episteme).toMatchObject({ restricted: true });
+
+    const found = async (as: Client) =>
+      (
+        (
+          await as
+            .post(`${project}/search`)
+            .send({ query: 'band four' })
+            .expect(200)
+        ).body.results as { item: Item }[]
+      ).map((r) => r.item.title);
+    expect(await found(reader)).toEqual(['Salary bands']);
+    expect(await found(other)).toEqual([]);
+    await reader.get(`${project}/items/${item.id}`).expect(200);
+    await other.get(`${project}/items/${item.id}`).expect(404);
+    await other.get(`${project}/items/${item.id}/passages`).expect(404);
+    await other.get(`${project}/items/${item.id}/versions`).expect(404);
+
+    // Episteme not answering: left out, never let through.
+    episteme.readableFailure = new EpistemeSourceError('down', true);
+    expect(await found(reader)).toEqual([]);
+    await reader.get(`${project}/items/${item.id}`).expect(404);
+    episteme.readableFailure = null;
+
+    // Opened to the organization: no question asked any more.
+    episteme.publish({
+      resourceId: published.resourceId,
+      organizationId: orgId,
+      versionId: published.versionId,
+      restricted: false,
+    });
+    await deliver(
+      event<EpistemeEvents.KnowledgeResourceUpdated>(
+        'knowledge-resource.updated',
+        published.resourceId,
+        {
+          resource: snapshot({ ...published, restricted: false }),
+          changedFields: ['access'],
+        },
+      ),
+    );
+    const asked = episteme.readableAsks.length;
+    await other.get(`${project}/items/${item.id}`).expect(200);
+    expect(episteme.readableAsks.length).toBe(asked);
   });
 
   it('answers failed when Episteme refuses, and leaves the inbox to retry when it doesnt answer', async () => {

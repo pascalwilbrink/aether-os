@@ -1,17 +1,23 @@
 import mammoth from 'mammoth';
 import { getDocumentProxy, extractText as pdfText } from 'unpdf';
 
+import { OFFICE_TYPES, officeFormatOf, officeText } from './office-text.js';
+
 /**
  * The text Seshat can search in a document, by its content type (or, for
  * a generic one, its file name): Markdown, plain text, CSV, JSON and HTML
  * as they are; PDF (its text layer, page by page, with pdf.js through
- * `unpdf`) and Word `.docx` (with `mammoth`). Anything else (older `.doc`,
- * spreadsheets, images) is `unsupported`: kept, but searchable by its title
- * only. A file of a supported type that can't be read (damaged, encrypted,
- * or a scanned PDF without a text layer) is `unreadable`, with why.
+ * `unpdf`), Word `.docx` (with `mammoth`), PowerPoint `.pptx`, Excel
+ * `.xlsx` and OpenDocument `.odt`, `.ods` and `.odp` (`office-text.ts`).
+ * Anything else (older `.doc`, images) is `unsupported`: kept, but
+ * searchable by its title only. A PDF without a text layer (a scanned
+ * document) is `scanned`: its pages can be read as images (`PageReader`).
+ * A file of a supported type that can't be read (damaged, encrypted) is
+ * `unreadable`, with why.
  */
 export type ExtractedText =
   | { kind: 'text'; text: string }
+  | { kind: 'scanned'; reason: string }
   | { kind: 'unsupported' }
   | { kind: 'unreadable'; reason: string };
 
@@ -43,6 +49,21 @@ export async function extractText(
   }
   if (type === DOCX_TYPE || (generic && /\.docx$/i.test(fileName))) {
     return fromDocx(bytes);
+  }
+  const office =
+    OFFICE_TYPES[type] ?? (generic ? officeFormatOf(fileName) : null);
+  if (office) {
+    try {
+      const text = normalize(officeText(bytes, office));
+      return text
+        ? { kind: 'text', text }
+        : { kind: 'unreadable', reason: `The ${office} file has no text.` };
+    } catch (error) {
+      return {
+        kind: 'unreadable',
+        reason: `The ${office} file can't be read (${reasonOf(error)}).`,
+      };
+    }
   }
   const html =
     type === 'text/html' || (generic && HTML_EXTENSIONS.test(fileName));
@@ -84,9 +105,9 @@ async function fromPdf(bytes: Uint8Array): Promise<ExtractedText> {
   return text
     ? { kind: 'text', text }
     : {
-        kind: 'unreadable',
+        kind: 'scanned',
         reason:
-          "The PDF has no text layer (a scanned document?): Seshat can't read text from images yet.",
+          'The PDF has no text layer (a scanned document?), and no model is set to read its pages (OCR_MODEL).',
       };
 }
 

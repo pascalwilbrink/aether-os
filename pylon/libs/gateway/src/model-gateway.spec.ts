@@ -35,6 +35,7 @@ const context: CallContext = {
   agentId: 'agent-1',
   agentVersionId: 'version-1',
   sessionId: null,
+  apiKeyId: null,
   executionId: 'execution-1',
   caller: 'sa-1',
   purpose: 'agent',

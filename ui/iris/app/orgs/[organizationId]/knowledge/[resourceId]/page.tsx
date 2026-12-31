@@ -79,45 +79,45 @@ async function Resource({ params }: Props) {
     dependents,
     others,
   ] = await Promise.all([
-      loadDirectory(token, organizationId),
-      listKnowledgeVersions(token, organizationId, resourceId),
-      resource.publishedVersion
-        ? getKnowledgeVersion(
-            token,
-            organizationId,
-            resourceId,
-            resource.publishedVersion.id,
-          )
-        : null,
-      resource.openVersion
-        ? getKnowledgeVersion(
-            token,
-            organizationId,
-            resourceId,
-            resource.openVersion.id,
-          )
-        : null,
-      resource.openVersion
-        ? listKnowledgeReviews(
-            token,
-            organizationId,
-            resourceId,
-            resource.openVersion.id,
-          )
-        : null,
-      // A published concept's neighbours; without them when Episteme can't say.
-      isConcept && resource.publishedVersion
-        ? getConcept(token, organizationId, resourceId).catch(() => null)
-        : null,
-      listKnowledgeRelationships(token, organizationId, resourceId),
-      listKnowledgeDependents(token, organizationId, resourceId).catch(
-        () => null,
-      ),
-      // What a link can point at: the organization's other resources (first 50).
-      resource.status === "archived" || resource.status === "superseded"
-        ? null
-        : listKnowledgeResources(token, organizationId),
-    ]);
+    loadDirectory(token, organizationId),
+    listKnowledgeVersions(token, organizationId, resourceId),
+    resource.publishedVersion
+      ? getKnowledgeVersion(
+          token,
+          organizationId,
+          resourceId,
+          resource.publishedVersion.id,
+        )
+      : null,
+    resource.openVersion
+      ? getKnowledgeVersion(
+          token,
+          organizationId,
+          resourceId,
+          resource.openVersion.id,
+        )
+      : null,
+    resource.openVersion
+      ? listKnowledgeReviews(
+          token,
+          organizationId,
+          resourceId,
+          resource.openVersion.id,
+        )
+      : null,
+    // A published concept's neighbours; without them when Episteme can't say.
+    isConcept && resource.publishedVersion
+      ? getConcept(token, organizationId, resourceId).catch(() => null)
+      : null,
+    listKnowledgeRelationships(token, organizationId, resourceId),
+    listKnowledgeDependents(token, organizationId, resourceId).catch(
+      () => null,
+    ),
+    // What a link can point at: the organization's other resources (first 50).
+    resource.status === "archived" || resource.status === "superseded"
+      ? null
+      : listKnowledgeResources(token, organizationId),
+  ]);
   const ref = (versionId: string, revision?: number) => ({
     organizationId,
     resourceId,

@@ -224,6 +224,27 @@ export const zEmbeddingsResponse = z.object({
   }),
 });
 
+export const zImageTextRequest = z.object({
+  provider: zModelProvider,
+  model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/),
+  image: z.object({
+    mediaType: z.enum(['image/png', 'image/jpeg']),
+    data: z.string().min(1).max(10000000),
+  }),
+  language: z.string().max(40).optional(),
+});
+
+export const zImageTextResponse = z.object({
+  provider: z.string(),
+  model: z.string(),
+  text: z.string(),
+  usage: z.object({
+    inputTokens: z.int().gte(0).nullable(),
+    outputTokens: z.int().gte(0).nullable(),
+    costUsd: zUsd.nullable(),
+  }),
+});
+
 export const zModelPolicyCheckRequest = z.object({
   provider: z.string().min(1),
   model: z.string().min(1),
@@ -572,6 +593,25 @@ export const zCreateEmbeddingsPath = z.object({
  * One embedding per input, in order
  */
 export const zCreateEmbeddingsResponse = zEmbeddingsResponse;
+
+export const zReadImageTextBody = zImageTextRequest;
+
+export const zReadImageTextHeaders = z.object({
+  'X-Aether-Purpose': z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,31}$/)
+    .optional(),
+});
+
+export const zReadImageTextPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * The text in the image
+ */
+export const zReadImageTextResponse = zImageTextResponse;
 
 export const zCheckBudgetsBody = zBudgetCheckRequest;
 

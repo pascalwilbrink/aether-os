@@ -22,17 +22,21 @@ import type {
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
+  StoredDecision,
 } from './entities/index.js';
 import { assertMatches, KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
 import { resourceEvent } from './knowledge-events.js';
 import {
+  alreadyApproved,
   attachmentsPending,
   invalidTransition,
   notApproved,
   notInReview,
   resourceArchived,
+  selfApproval,
 } from './knowledge.errors.js';
+import { KnowledgeReviewRulesService } from './knowledge-review-rules.service.js';
 import { KnowledgeConceptsService } from './knowledge-concepts.service.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeStore } from './knowledge.store.js';
@@ -58,9 +62,11 @@ const DECISIONS: Record<
 
 /**
  * Review and publication (episteme/CLAUDE.md, Review and approval):
- * submitting a draft, withdrawing it, deciding (one approval is enough),
- * and publishing an approved version as the resource's authoritative one.
- * People decide and publish (Krepis gives the permissions to people only).
+ * submitting a draft, withdrawing it, deciding (as many approvals from
+ * different persons as the type's review rules ask, none submitting it
+ * straight to approved), and publishing an approved version as the
+ * resource's authoritative one. People decide and publish (Krepis gives
+ * the permissions to people only).
  */
 @Injectable()
 export class KnowledgeReviewsService {
@@ -71,6 +77,7 @@ export class KnowledgeReviewsService {
     private readonly access: KnowledgeAccess,
     private readonly mapper: KnowledgeMapper,
     private readonly concepts: KnowledgeConceptsService,
+    private readonly reviewRules: KnowledgeReviewRulesService,
   ) {}
 
   async list(
@@ -79,7 +86,7 @@ export class KnowledgeReviewsService {
     versionId: string,
     page: PageRequest,
   ): Promise<Page<ApiTypes.KnowledgeReviewResponse>> {
-    this.access.assertCan(
+    await this.access.assertOn(
       await this.store.resource(organizationId, resourceId),
       'read',
     );
@@ -118,6 +125,10 @@ export class KnowledgeReviewsService {
         throw attachmentsPending();
       }
     }
+    const rules = await this.reviewRules.rulesFor(
+      organizationId,
+      resource.knowledgeType,
+    );
     const now = this.transition(resource, version, 'submit');
     version.submittedAt = now;
     const review: KnowledgeReviewEntity = {
@@ -132,6 +143,7 @@ export class KnowledgeReviewsService {
       requestedBy: this.access.actor(),
       requestedAt: now,
       closedAt: null,
+      approvalsRequired: rules.approvalsRequired,
       decisions: [],
     };
     await this.store.insertReview(review);
@@ -152,6 +164,48 @@ export class KnowledgeReviewsService {
         reviewId: review.id,
       }),
     );
+    if (review.approvalsRequired === 0) {
+      return this.approveWithoutReview(resource, version, review);
+    }
+    return this.respond(version);
+  }
+
+  /**
+   * A type that needs no approvals: the review closes approved at once,
+   * and the version is published when the submitter may publish it (an
+   * agent's waits for a person).
+   */
+  private async approveWithoutReview(
+    resource: KnowledgeResourceEntity,
+    version: KnowledgeVersionEntity,
+    review: KnowledgeReviewEntity,
+  ): Promise<Response> {
+    const actor = this.access.actor();
+    const now = this.transition(resource, version, 'approve');
+    version.approvedAt = now;
+    review.state = 'approved';
+    review.closedAt = now;
+    await this.store.saveReview(review);
+    await this.save(resource, version);
+    await this.audit.record({
+      organizationId: resource.organizationId,
+      resourceId: resource.id,
+      versionId: version.id,
+      action: 'version_approved',
+      actor,
+      reason: 'The type needs no approvals.',
+      at: now,
+    });
+    await this.events.emit(
+      resourceEvent(resource, 'knowledge-version.approved', {
+        resourceId: resource.id,
+        version: this.mapper.toVersionSnapshot(version),
+        reviewId: review.id,
+      }),
+    );
+    if (actor.subType === 'user' && this.access.can(resource, 'publish')) {
+      return this.publishApproved(resource, version, null);
+    }
     return this.respond(version);
   }
 
@@ -225,12 +279,25 @@ export class KnowledgeReviewsService {
       resourceId,
       versionId,
     );
-    this.access.assertCan(resource, 'review');
+    await this.access.assertOn(resource, 'review');
     const review = await this.store.openReview(versionId);
     if (!review) throw notInReview();
     await this.access.assertWritable(resource);
     const persons = await this.access.callerPersons(organizationId);
+    const actor = this.access.actor();
     if (request.decision === 'approve') {
+      const rules = await this.reviewRules.rulesFor(
+        organizationId,
+        resource.knowledgeType,
+      );
+      if (!rules.authorMayApprove && version.authoredBy.sub === actor.sub) {
+        throw selfApproval();
+      }
+      const approvedBy = (decision: StoredDecision) =>
+        decision.decision === 'approve' &&
+        (decision.decidedBy.sub === actor.sub ||
+          (decision.personId !== null && persons.has(decision.personId)));
+      if (review.decisions.some(approvedBy)) throw alreadyApproved();
       const approvers = personsIn(resource.stewards, ['approver']);
       const allowed =
         approvers.size > 0
@@ -245,11 +312,7 @@ export class KnowledgeReviewsService {
       }
     }
     const rule = DECISIONS[request.decision];
-    const actor = this.access.actor();
-    const now = this.transition(resource, version, rule.action);
-    if (request.decision === 'approve') version.approvedAt = now;
-    review.state = rule.review;
-    review.closedAt = now;
+    const decidedAt = new Date();
     review.decisions = [
       ...review.decisions,
       {
@@ -258,9 +321,39 @@ export class KnowledgeReviewsService {
         comment,
         personId: [...persons][0] ?? null,
         decidedBy: actor,
-        decidedAt: now.toISOString(),
+        decidedAt: decidedAt.toISOString(),
       },
     ];
+    const approvals = review.decisions.filter(
+      (decision) => decision.decision === 'approve',
+    ).length;
+    if (
+      request.decision === 'approve' &&
+      approvals < review.approvalsRequired
+    ) {
+      // Not enough yet: the review stays open, the version in review.
+      resource.version += 1;
+      resource.updatedAt = decidedAt;
+      await this.store.saveReview(review);
+      await this.store.saveResource(resource);
+      await this.audit.record({
+        organizationId,
+        resourceId,
+        versionId,
+        action: 'version_approved',
+        actor,
+        reason: comment,
+        changes: {
+          approvals: { from: approvals - 1, to: approvals },
+        },
+        at: decidedAt,
+      });
+      return this.respond(version);
+    }
+    const now = this.transition(resource, version, rule.action);
+    if (request.decision === 'approve') version.approvedAt = now;
+    review.state = rule.review;
+    review.closedAt = now;
     await this.store.saveReview(review);
     await this.save(resource, version);
     await this.audit.record({
@@ -307,11 +400,22 @@ export class KnowledgeReviewsService {
       resourceId,
       versionId,
     );
-    this.access.assertCan(resource, 'publish');
+    await this.access.assertOn(resource, 'publish');
     if (version.state === 'published') return this.respond(version);
     if (resource.status === 'archived') throw resourceArchived();
     if (version.state !== 'approved') throw notApproved();
     await this.access.assertWritable(resource);
+    return this.publishApproved(resource, version, request?.comment ?? null);
+  }
+
+  /** An approved version becomes the resource's authoritative one. */
+  private async publishApproved(
+    resource: KnowledgeResourceEntity,
+    version: KnowledgeVersionEntity,
+    comment: string | null,
+  ): Promise<Response> {
+    const { organizationId, id: resourceId } = resource;
+    const versionId = version.id;
     const status = nextResourceStatus(resource.status, 'publish');
     if (!status) throw invalidTransition('Publishing', resource.status);
     const actor = this.access.actor();
@@ -371,7 +475,7 @@ export class KnowledgeReviewsService {
       versionId,
       action: 'version_published',
       actor,
-      reason: request?.comment ?? null,
+      reason: comment,
       ...(retitled ? { changes: retitled } : {}),
       at: now,
     });

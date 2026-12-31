@@ -60,7 +60,9 @@ export function ImportConceptsForm({
           </label>
           <label className="block text-sm">
             Owned by{" "}
-            <span className="text-zinc-500">(every concept; can&apos;t change later)</span>
+            <span className="text-zinc-500">
+              (every concept; can&apos;t change later)
+            </span>
             <select
               key={`owner:${start.owner}`}
               name="owner"
@@ -92,7 +94,11 @@ export function ImportConceptsForm({
             The file
             <input
               type="file"
-              accept={format === "csv" ? ".csv,text/csv" : ".jsonld,.json,application/ld+json"}
+              accept={
+                format === "csv"
+                  ? ".csv,text/csv"
+                  : ".jsonld,.json,application/ld+json"
+              }
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
@@ -125,11 +131,22 @@ export function ImportConceptsForm({
           </label>
           <label className="block text-sm sm:col-span-2">
             Tags{" "}
-            <span className="text-zinc-500">(comma-separated; “imported” is added)</span>
-            <input name="tags" defaultValue={start.tags} className={inputClass} />
+            <span className="text-zinc-500">
+              (comma-separated; “imported” is added)
+            </span>
+            <input
+              name="tags"
+              defaultValue={start.tags}
+              className={inputClass}
+            />
           </label>
         </div>
-        <ScopeFields departments={departments} teams={teams} projects={projects} checked={start} />
+        <ScopeFields
+          departments={departments}
+          teams={teams}
+          projects={projects}
+          checked={start}
+        />
         <StewardsEditor persons={persons} initial={stewards} />
         <button type="submit" disabled={pending} className={buttonClass}>
           {pending ? "Importing…" : "Import as drafts"}
@@ -138,12 +155,17 @@ export function ImportConceptsForm({
 
       {state.notice ? (
         <section role="status" className="space-y-3 text-sm">
-          <p className="text-emerald-700 dark:text-emerald-300">{state.notice}</p>
+          <p className="text-emerald-700 dark:text-emerald-300">
+            {state.notice}
+          </p>
           {state.created?.length ? (
             <ul className="list-disc space-y-1 pl-5">
               {state.created.map((entry) => (
                 <li key={entry.resourceId}>
-                  <Link href={`${base}/${entry.resourceId}`} className="underline">
+                  <Link
+                    href={`${base}/${entry.resourceId}`}
+                    className="underline"
+                  >
                     {entry.prefLabel}
                   </Link>{" "}
                   <span className="text-zinc-500">({entry.source})</span>

@@ -15,6 +15,8 @@ import { UsageModule } from '@pylon/usage';
 
 import { EmbeddingsController } from './embeddings.controller.js';
 import { EmbeddingsService } from './embeddings.service.js';
+import { ImageTextsController } from './image-texts.controller.js';
+import { ImageTextsService } from './image-texts.service.js';
 import { ModelGateway } from './model-gateway.js';
 import {
   ModelPolicies,
@@ -38,12 +40,14 @@ import { ProvidersController } from './providers.controller.js';
   controllers: [
     ProvidersController,
     EmbeddingsController,
+    ImageTextsController,
     ModelPolicyChecksController,
   ],
   providers: [
     ModelGateway,
     PassThroughService,
     EmbeddingsService,
+    ImageTextsService,
     ProviderClient,
     {
       // POLICY_DRIVER (docs/policies.md, Models).

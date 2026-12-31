@@ -14,6 +14,7 @@ import {
   KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
+  KnowledgeReviewRulesEntity,
   KnowledgeTypeSchemaEntity,
   KnowledgeVersionEntity,
 } from '../../libs/knowledge/src/entities/index.js';
@@ -31,6 +32,7 @@ export const entities = [
   KnowledgeFileDeletionEntity,
   KnowledgeCategoryEntity,
   KnowledgeTypeSchemaEntity,
+  KnowledgeReviewRulesEntity,
   PersonEntity,
   OutboxMessageEntity,
   InboxMessageEntity,

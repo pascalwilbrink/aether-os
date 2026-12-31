@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ApiTypes } from '@seshat/core';
 
 import { Embeddings } from './embeddings.js';
+import { EpistemeRestrictions } from './episteme-restrictions.js';
 import {
   type ChunkMatch,
   KnowledgeChunksService,
@@ -46,6 +47,7 @@ export class KnowledgeSearchService {
     private readonly chunks: KnowledgeChunksService,
     private readonly items: KnowledgeItemsService,
     private readonly embeddings: Embeddings,
+    private readonly restrictions: EpistemeRestrictions,
     @Inject(KNOWLEDGE_OPTIONS) private readonly options: KnowledgeOptions,
   ) {}
 
@@ -84,9 +86,12 @@ export class KnowledgeSearchService {
     );
     const items = new Map(
       (
-        await this.items.findMany(
-          knowledge,
-          ranked.map((match) => match.itemId),
+        await this.restrictions.filter(
+          organizationId,
+          await this.items.findMany(
+            knowledge,
+            ranked.map((match) => match.itemId),
+          ),
         )
       ).map((item) => [item.id, item]),
     );

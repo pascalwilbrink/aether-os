@@ -306,6 +306,36 @@ export type EmbeddingsResponse = {
   };
 };
 
+export type ImageTextRequest = {
+  provider: ModelProvider;
+  model: string;
+  image: {
+    mediaType: 'image/png' | 'image/jpeg';
+    /**
+     * The image, base64 (no `data:` prefix); at most about 7.5 MB of image.
+     */
+    data: string;
+  };
+  /**
+   * A hint for the page's language (`nl`, `German`), when known.
+   */
+  language?: string;
+};
+
+export type ImageTextResponse = {
+  provider: string;
+  model: string;
+  /**
+   * The page's text as Markdown; empty when the image has none.
+   */
+  text: string;
+  usage: {
+    inputTokens: number | null;
+    outputTokens: number | null;
+    costUsd: Usd | null;
+  };
+};
+
 export type ModelPolicyCheckRequest = {
   provider: string;
   model: string;
@@ -1052,6 +1082,79 @@ export type CreateEmbeddingsResponses = {
 
 export type CreateEmbeddingsResponse =
   CreateEmbeddingsResponses[keyof CreateEmbeddingsResponses];
+
+export type ReadImageTextData = {
+  body: ImageTextRequest;
+  headers?: {
+    /**
+     * Why the call is made (`agent`, `judge`, `summary`, `knowledge`, …), recorded with it; `agent` when absent (`knowledge` for embeddings).
+     */
+    'X-Aether-Purpose'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/image-texts';
+};
+
+export type ReadImageTextErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * A budget that applies to the call has no room (402, `BUDGET_EXHAUSTED`); a task pauses on it.
+   */
+  402: BudgetProblem;
+  /**
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
+   *
+   */
+  403: ModelPolicyProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * The provider didn't answer (after Pylon's retries), or its server isn't one Pylon will call.
+   */
+  502: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ReadImageTextError = ReadImageTextErrors[keyof ReadImageTextErrors];
+
+export type ReadImageTextResponses = {
+  /**
+   * The text in the image
+   */
+  200: ImageTextResponse;
+};
+
+export type ReadImageTextResponse =
+  ReadImageTextResponses[keyof ReadImageTextResponses];
 
 export type CheckBudgetsData = {
   body: BudgetCheckRequest;
