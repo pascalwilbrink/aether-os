@@ -2,7 +2,7 @@
 
 A review of the whole repository (services, UIs, contracts, infrastructure, design documents): what isn't built yet, ordered by what blocks Aether-os most. It replaces nothing: each item points to the document that owns it. Keep it current: strike items as they're built, and add new ones.
 
-Reviewed on 2026-12-04, on the branch that added Initium, policy checks and the Faber and invitations designs.
+Reviewed on 2026-12-04, on the branch that added Initium, policy checks and the Faber and invitations designs. Kept current since; last brought in step with the exports (2026-12-31).
 
 ## 1. Running it anywhere but a laptop
 
@@ -33,7 +33,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Chat action tokens** (Kairos's delegation done, 2026-12-10: automation tokens) | `identity.md` (Not yet) | Proxenos answering reviews from Slack or Teams as the linked person. |
 | ~~**`ETag` / `If-Match` on every API**~~ | `api.md` (Optimistic concurrency) | Done (2026-12-09): Krepis's `@ETag` and `assertIfMatch` (Express's own content ETags off), on every resource that changes, in every service; what isn't versioned, and why, is in `api.md`. |
 | ~~**Loculus refusing tokens older than an access change**~~ | `identity.md` (Revocation) | Done (2026-12-09): Loculus consumes Polis's access changes over RabbitMQ (its inbox) and refuses older tokens with `403 ACCESS_CHANGED`, like every other service. |
-| **Deletion: what's left** | `deletion.md` (Built so far) | Owners delete an organization from Atlas's Settings (a grace period, keeping it, its tasks cancelled, its automations held and workflow runs cancelled, its owners emailed, every service's purge), and archived projects from Atlas's project page. Proxenos uninstalls the GitHub App from the organization's installations, and an erased person's routine tokens are deleted (Hephaestus). Export the organization's data first: built (`export.md`, steps 1 to 5: Krepis's module, Polis's exports, every service's part, Loculus's file bytes, Atlas's Settings section, Kerykes's notifications and the browser suite's steps). Nothing left. |
+| ~~**Deletion: what's left**~~ | `deletion.md` (Built so far), `export.md` | Done (2026-12-31). Owners delete an organization from Atlas's Settings (a grace period, keeping it, its tasks cancelled, its automations held and workflow runs cancelled, its owners emailed, every service's purge), and archived projects from Atlas's project page. Proxenos uninstalls the GitHub App from the organization's installations, and an erased person's routine tokens are deleted (Hephaestus). Owners export the organization's data first (`export.md`, steps 1 to 5: Krepis's module, Polis's exports, every service's part, Loculus's file bytes, Atlas's Settings section, Kerykes's notifications and the browser suite's steps). Not yet: an import, exporting one project, a stable format per resource (`export.md`, Decisions to make). |
 
 ## 3. Services that don't exist yet
 
@@ -111,7 +111,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Push notifications and a mobile app** | `push.md` (Proposal, 2026-12-30). Step 1's platform side built (2026-12-30: Pistis's `aether-android` client, Faber's `kind: mobile-app`, Iris's `assetlinks.json`) step 2 (Kerykes's push subscriptions) and step 3 (pushes sent through FCM, IDs only in the payload, a push choice per type in the preferences); still to come: an Android companion app signing in through Pistis, the app's inbox and approvals; iOS later. |
 | ~~**The copilot outside projects**~~ | Done (2026-12-25): cancelling, retrying and deciding on drafts from the copilot (cards the person confirms), the copilot on the organization's pages (its session held in a project the person picks) and inline on the task page (`interaction.md`). |
 | ~~**Knowledge an execution used**~~ | Done (2026-12-25): Hephaestus keeps what each execution's knowledge and concept tools returned, and the task page lists it per execution (`knowledge.md`). |
-| ~~**End-to-end tests of the UIs**~~ | Built (2026-12-24): the browser suite (`e2e/browser`, Playwright, run by the Flow workflow): signing in, Atlas's onboarding and its Members, Models & providers, Capabilities, Councils and Settings pages, Iris's organization and project pages and its redirects to Atlas. Most pages (Iris's tasks, work, knowledge, sessions; Atlas's people, teams, knowledge) aren't driven yet. |
+| ~~**End-to-end tests of the UIs**~~ | Built (2026-12-24): the browser suite (`e2e/browser`, Playwright, run by the Flow workflow): signing in, Atlas's onboarding and its Members, Models & providers, Capabilities, Councils and Settings pages, Iris's organization and project pages and its redirects to Atlas. Since then: writing a workflow step by step, second factors (an app and a passkey on Pistis's Security page, signing in with a TOTP and with a passkey alone) and exporting the organization's data (asking, following, downloading; 2026-12-31). Most pages (Iris's tasks, work, knowledge, sessions; Atlas's people, teams, knowledge) aren't driven yet. |
 
 ## 6. Documents that no longer matched the code
 

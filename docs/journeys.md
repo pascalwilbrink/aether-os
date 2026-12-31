@@ -2,7 +2,7 @@
 
 What people do with Aether-os, and what each service does along the way. Each journey has a short description, a sequence diagram, and what isn't built yet. The diagrams leave out what every call does anyway: Krepis checks every token and permission, every change is published as an event through an outbox, and every request is traced.
 
-Status: documentation of what's built (2026-12-26). Each journey links to the design that owns it; when a journey changes, change it here too. The parts not built yet are marked in each journey.
+Status: documentation of what's built (2026-12-26; journey 13 added 2026-12-31). Each journey links to the design that owns it; when a journey changes, change it here too. The parts not built yet are marked in each journey.
 
 | # | Journey | Who | Services |
 |---|---|---|---|
@@ -18,6 +18,7 @@ Status: documentation of what's built (2026-12-26). Each journey links to the de
 | 10 | [Evaluating an agent version](#10-evaluating-an-agent-version) | A developer comparing versions | Kriterion, Hephaestus, Pylon |
 | 11 | [A task that starts from a scaffold](#11-a-task-that-starts-from-a-scaffold) | A project member | Iris, Hephaestus, Archeion, Loculus |
 | 12 | [A new project from a starter kit](#12-a-new-project-from-a-starter-kit) | An organization's owner or admin | Atlas, Archeion, Initium, Polis, Agora, Proxenos, Hephaestus |
+| 13 | [Exporting, then deleting an organization](#13-exporting-then-deleting-an-organization) | An organization's owner | Atlas, Pistis, Polis, every service, Loculus, Kerykes, Mnemon |
 
 ## 1. Starting an organization
 
@@ -481,3 +482,49 @@ sequenceDiagram
 ```
 
 **Since built:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits (with a GitHub step before the project, so its kit can have a repository), repositories created by Proxenos. The whole flow in `../e2e/` covers it without a repository.
+
+## 13. Exporting, then deleting an organization
+
+An organization that leaves Aether-os takes a copy of its data first, then deletes itself (`export.md`, `deletion.md`). Both are for its owners only, people only, and both ask for a fresh sign-in.
+
+1. **Asking for the export.** In Atlas's **Settings**, an owner chooses **Export the organization's data**. If they signed in more than 5 minutes ago, Atlas first sends them through **Confirm it's you** (Pistis's `/auth/reauthenticate`). Polis creates the export (`requested`, at most one running and three a day) and publishes `organization-export.requested`.
+2. **Every service writes its part.** Each exporting service reads its rows for the organization in one snapshot (Krepis's `TenantExportModule`: the purge's tables, columns named like secrets and those in `exportExclude` left out) and writes them as JSON Lines into a zip. It uploads the zip to Loculus as an organization file with its own `files:manage` token, then publishes `tenant-export.completed`. Loculus also adds the bytes of the organization's files, in zips of at most 2 GiB.
+3. **Putting it together.** Polis follows the parts as they report, and Atlas shows "Being written: N of M services". Once every service in `ORGANIZATION_EXPORTING_SERVICES` has reported, Polis writes the manifest, marks the export `ready` and publishes `organization-export.ready`. Kerykes tells whoever asked, in the inbox and by email (no links to the files). A service that fails, or doesn't answer within 24 hours, fails the whole export, and its parts are deleted.
+4. **Downloading.** **Download** (with a fresh sign-in again) gives the manifest and every part as signed links from Loculus, valid for 15 minutes. Each download is recorded in the audit log (Mnemon). The files are deleted after 7 days.
+5. **Deleting the organization.** Under **Delete this organization**, which points to the export as the organization's only copy, the owner types the slug. The organization becomes `deleting`: writes are refused, its tasks are cancelled, its automations are held and its workflow runs are cancelled, and every owner is emailed. During the 30-day grace period an owner can **keep** it, which cancels the deletion.
+6. **The purge.** After the grace period Polis publishes `organization.deleted`. Every service deletes what it keeps for the organization (Krepis's `TenantPurgeModule`; Proxenos first uninstalls the GitHub App) and reports `tenant-purge.completed`. Polis deletes its own rows last and keeps a tombstone.
+
+```mermaid
+sequenceDiagram
+    actor O as Owner
+    participant Atlas
+    participant Pistis
+    participant Polis
+    participant S as Every exporting service
+    participant Loculus
+    participant Kerykes
+
+    O->>Atlas: Export the organization's data
+    Atlas->>Pistis: Confirm it's you (when the sign-in is older than 5 minutes)
+    Atlas->>Polis: POST …/organizations/{id}/exports
+    Polis-->>S: organization-export.requested
+    S->>Loculus: POST …/organizations/{id}/files, signed PUT, complete (its own token)
+    S-->>Polis: tenant-export.completed (file, sha256, rows)
+    Note over Loculus: Loculus adds the files' bytes too
+    Polis->>Loculus: the manifest, as one more file
+    Polis-->>Kerykes: organization-export.ready
+    Kerykes->>O: Your export is ready (inbox and email)
+    O->>Atlas: Download
+    Atlas->>Polis: GET …/exports/{exportId}/download
+    Polis->>Loculus: signed download URLs (15 minutes)
+    Atlas-->>O: the manifest and parts
+    O->>Atlas: Delete this organization (its slug)
+    Atlas->>Polis: POST …/organizations/{id}/delete
+    Polis-->>Kerykes: organization.deletion-requested (owners emailed)
+    Note over Polis: 30 days to keep it
+    Polis-->>S: organization.deleted
+    S-->>Polis: tenant-purge.completed
+    Note over Polis: its own rows last, a tombstone kept
+```
+
+**Not built:** an import, exporting one project on its own, and a stable format per resource rather than each service's tables (`export.md`, Decisions to make). A single file over about 4 GiB fails Loculus's part (no ZIP64). The browser suite asks for an export, follows it and downloads it; the deletion itself is covered by Polis's and every service's tests.
