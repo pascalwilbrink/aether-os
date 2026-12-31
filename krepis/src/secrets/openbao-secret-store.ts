@@ -19,7 +19,7 @@ export interface OpenBaoOptions {
 
 /**
  * Secrets in an OpenBao KV version 2 engine: read and written at
- * `/v1/<mount>/data/<path>`, deleted with every version at
+ * `/v1/<mount>/data/<path>`, deleted with every version and listed at
  * `/v1/<mount>/metadata/<path>`.
  */
 export class OpenBaoSecretStore extends SecretStore {
@@ -65,16 +65,42 @@ export class OpenBaoSecretStore extends SecretStore {
     }
   }
 
+  /** OpenBao's LIST on the folder's metadata (`?list=true`). */
+  async list(folder: string): Promise<string[]> {
+    const response = await this.request(
+      'GET',
+      'metadata',
+      folder.replace(/\/+$/, ''),
+      undefined,
+      '?list=true',
+    );
+    if (response.status === 404) {
+      return [];
+    }
+    if (!response.ok) {
+      throw failed(
+        response.status,
+        `OpenBao answered ${response.status} listing ${folder}`,
+      );
+    }
+    const body = (await response.json()) as { data?: { keys?: unknown } };
+    const keys = body.data?.keys;
+    return Array.isArray(keys)
+      ? keys.filter((key): key is string => typeof key === 'string')
+      : [];
+  }
+
   private async request(
     method: string,
     kind: 'data' | 'metadata',
     path: string,
     body?: unknown,
+    query = '',
   ): Promise<Response> {
     const url = `${this.options.address.replace(/\/$/, '')}/v1/${this.options.mount}/${kind}/${path
       .split('/')
       .map(encodeURIComponent)
-      .join('/')}`;
+      .join('/')}${query}`;
     try {
       return await fetch(url, {
         method,

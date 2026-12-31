@@ -53,6 +53,11 @@ describe('OpenBaoSecretStore', () => {
         written.delete(req.url.replace('/metadata/', '/data/'));
         res.statusCode = 204;
         res.end();
+      } else if (
+        req.method === 'GET' &&
+        req.url === '/v1/secret/metadata/users/u-1/claude-routines?list=true'
+      ) {
+        res.end(JSON.stringify({ data: { keys: ['trig-a', 'trig-b'] } }));
       } else if (req.method === 'GET' && req.url && written.has(req.url)) {
         res.end(JSON.stringify({ data: { data: written.get(req.url) } }));
       } else if (req.url === '/v1/secret/data/orgs/org-1/llm/anthropic') {
@@ -143,5 +148,22 @@ describe('OpenBaoSecretStore', () => {
     await expect(
       store('wrong').write('orgs/org-2/llm/openai', { apiKey: 'x' }),
     ).rejects.toBeInstanceOf(SecretStoreUnavailableError);
+  });
+
+  it('lists the names under a folder, none when there is nothing', async () => {
+    await expect(store().list('users/u-1/claude-routines/')).resolves.toEqual([
+      'trig-a',
+      'trig-b',
+    ]);
+    expect(requests.at(-1)).toMatchObject({
+      method: 'GET',
+      url: '/v1/secret/metadata/users/u-1/claude-routines?list=true',
+    });
+    await expect(store().list('users/u-2/claude-routines/')).resolves.toEqual(
+      [],
+    );
+    await expect(store('wrong').list('users/u-1/')).rejects.toMatchObject({
+      reason: 'refused',
+    });
   });
 });

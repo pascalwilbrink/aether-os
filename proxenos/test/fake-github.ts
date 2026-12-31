@@ -59,6 +59,8 @@ export class FakeGitHub {
   }[] = [];
   /** The next repository created answers 502, as if the answer were lost. */
   loseNextCreation = false;
+  /** Installations uninstalled through the App API, in order. */
+  readonly uninstalled: string[] = [];
   /** Every blob read, by SHA. */
   readonly blobReads: string[] = [];
   /** Every installation token asked for. */
@@ -115,6 +117,7 @@ export class FakeGitHub {
     this.withoutAdministration.clear();
     this.createdRepositories.length = 0;
     this.loseNextCreation = false;
+    this.uninstalled.length = 0;
   }
 
   /** The repository's files at a new head commit (its SHA, returned). */
@@ -413,6 +416,11 @@ export class FakeGitHub {
       }
       const installation = this.installations.get(match[1]);
       if (!installation) return { status: 404, body: { message: 'Not Found' } };
+      if (!match[2] && request.method === 'DELETE') {
+        this.installations.delete(installation.id);
+        this.uninstalled.push(installation.id);
+        return { status: 204, body: null };
+      }
       if (!match[2]) {
         return {
           status: 200,
