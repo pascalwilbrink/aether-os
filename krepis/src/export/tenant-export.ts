@@ -1,0 +1,97 @@
+import type { TenantPurgeOptions } from '../purge/tenant-purge.js';
+
+/**
+ * Exporting an organization's data (docs/export.md): when Polis asks
+ * (`organization-export.requested`), every service writes what it keeps for
+ * the organization into a zip in Loculus and says so with
+ * `tenant-export.completed` (or `tenant-export.failed`); Polis puts the
+ * parts together.
+ */
+
+/** What a service subscribes to from Polis: `subscribe: { polis: [...TENANT_EXPORT_SUBSCRIPTIONS] }`. */
+export const TENANT_EXPORT_SUBSCRIPTIONS = [
+  'organization-export.requested',
+] as const;
+
+/** What a service publishes for its part: add both to `publish`. */
+export const TENANT_EXPORT_COMPLETED = 'tenant-export.completed';
+export const TENANT_EXPORT_FAILED = 'tenant-export.failed';
+export const TENANT_EXPORT_EVENTS = [
+  TENANT_EXPORT_COMPLETED,
+  TENANT_EXPORT_FAILED,
+] as const;
+
+/**
+ * The local event a service handles (`@OnDomainEvent(TENANT_EXPORT)`) to
+ * add what isn't rows of its own (`TenantExportRun.add`): Polis's members'
+ * names and addresses, Loculus's file bytes.
+ */
+export const TENANT_EXPORT = 'krepis.tenant-export';
+
+/** `organization-export.requested`'s payload. */
+export interface OrganizationExportRequestedPayload {
+  exportId: string;
+  organizationId: string;
+  requestedBy: string;
+}
+
+/** One table of a part: its columns, those left out and its rows. */
+export interface ExportedTable {
+  table: string;
+  columns: string[];
+  leftOut: string[];
+  rows: number;
+}
+
+/** `tenant-export.completed`'s payload. */
+export interface TenantExportCompletedPayload {
+  exportId: string;
+  organizationId: string;
+  service: string;
+  fileId: string;
+  fileName: string;
+  sha256: string;
+  sizeBytes: number;
+  tables: { table: string; rows: number }[];
+}
+
+/** `tenant-export.failed`'s payload. */
+export interface TenantExportFailedPayload {
+  exportId: string;
+  organizationId: string;
+  service: string;
+  /** Why, without the data: `files-not-configured`, `too-large`, `failed`. */
+  reason: string;
+}
+
+/** Lines a service adds to its part, beside its tables (`TENANT_EXPORT`). */
+export interface TenantExportRun {
+  organizationId: string;
+  exportId: string;
+  /** Adds `<name>.jsonl` with these objects, one a line. */
+  add(name: string, rows: Iterable<object> | AsyncIterable<object>): void;
+}
+
+export const TENANT_EXPORT_OPTIONS = Symbol('TENANT_EXPORT_OPTIONS');
+
+/**
+ * Which rows: the purge's (the same tables, columns and references), so
+ * pass the service's purge options here too. Which columns: all but those
+ * named like secrets (`SECRET_COLUMN`) and `exportExclude`.
+ */
+export interface TenantExportOptions extends Pick<
+  TenantPurgeOptions,
+  'exclude' | 'organizationColumns' | 'tableColumns' | 'references'
+> {
+  /** Columns, or a whole table (no `columns`), never exported. */
+  exportExclude?: readonly { table: string; columns?: readonly string[] }[];
+  /** Columns named like secrets that aren't (`token_count`): exported anyway. */
+  exportInclude?: readonly { table: string; column: string }[];
+}
+
+/**
+ * Column names left out of every export: hashes, secrets, tokens,
+ * passwords and credentials (docs/export.md, Security).
+ */
+export const SECRET_COLUMN =
+  /(^|_)(hash|secret|token|password|credential|credentials|private_key)(_|$)|^(password|credential)/;

@@ -1,0 +1,137 @@
+{
+  "agent_placements": [
+    "organization_id",
+    "agent_id",
+    "department_id",
+    "team_ids",
+    "responsibilities",
+    "updated_at",
+    "version"
+  ],
+  "departments": [
+    "id",
+    "organization_id",
+    "name",
+    "slug",
+    "description",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version"
+  ],
+  "memberships": [
+    "id",
+    "organization_id",
+    "subject_type",
+    "subject",
+    "roles",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version"
+  ],
+  "organizations": [
+    "id",
+    "name",
+    "slug",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version",
+    "settings",
+    "deletion_requested_at",
+    "deletion_requested_by",
+    "delete_after",
+    "deleted_at",
+    "purged_at"
+  ],
+  "person_departments": [
+    "person_id",
+    "department_id",
+    "organization_id",
+    "created_at"
+  ],
+  "person_invitations": [
+    "id",
+    "organization_id",
+    "person_id",
+    "role",
+    "status",
+    "invited_by",
+    "invited_by_type",
+    "created_at",
+    "expires_at",
+    "decided_at",
+    "revoked_by",
+    "revoke_reason",
+    "membership_id",
+    "version"
+  ],
+  "persons": [
+    "id",
+    "organization_id",
+    "name",
+    "email",
+    "description",
+    "role",
+    "gender",
+    "user_id",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version"
+  ],
+  "project_memberships": [
+    "id",
+    "organization_id",
+    "project_id",
+    "subject_type",
+    "subject",
+    "role",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version"
+  ],
+  "projects": [
+    "id",
+    "organization_id",
+    "name",
+    "slug",
+    "description",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version",
+    "department_id"
+  ],
+  "team_departments": [
+    "team_id",
+    "department_id",
+    "organization_id",
+    "created_at"
+  ],
+  "team_members": [
+    "id",
+    "organization_id",
+    "team_id",
+    "person_id",
+    "added_by",
+    "added_at"
+  ],
+  "teams": [
+    "id",
+    "organization_id",
+    "name",
+    "slug",
+    "description",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "version"
+  ]
+}

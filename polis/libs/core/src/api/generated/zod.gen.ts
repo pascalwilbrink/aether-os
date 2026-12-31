@@ -38,7 +38,9 @@ export const zDomainErrorCode = z.enum([
     'PERSON_HAS_ACCESS',
     'ORGANIZATION_DELETED',
     'CONFIRMATION_MISMATCH',
-    'PROJECT_NOT_ARCHIVED'
+    'PROJECT_NOT_ARCHIVED',
+    'EXPORT_IN_PROGRESS',
+    'EXPORT_NOT_READY'
 ]);
 
 /**
@@ -83,6 +85,64 @@ export const zOrganizationDeletionResponse = z.object({
         purgedAt: zTimestamp.nullable(),
         deletedRows: z.int().nullable()
     }))
+});
+
+/**
+ * `requested`: services are writing their parts; `ready`: every part is kept, with the manifest; `failed`: a service failed or didn't answer in time (its parts deleted); `expired`: its files deleted after the retention; `cancelled`: the organization was deleted meanwhile.
+ */
+export const zOrganizationExportStatus = z.enum([
+    'requested',
+    'ready',
+    'failed',
+    'expired',
+    'cancelled'
+]);
+
+export const zOrganizationExportPart = z.object({
+    service: z.string(),
+    status: z.enum([
+        'pending',
+        'completed',
+        'failed'
+    ]),
+    fileName: z.string().nullable(),
+    sha256: z.string().nullable(),
+    sizeBytes: z.int().gte(0).nullable(),
+    tables: z.array(z.object({
+        table: z.string(),
+        rows: z.int().gte(0)
+    })),
+    reason: z.string().nullable(),
+    reportedAt: zTimestamp.nullable()
+});
+
+export const zOrganizationExportResponse = z.object({
+    id: z.uuid(),
+    organizationId: z.uuid(),
+    status: zOrganizationExportStatus,
+    requestedBy: z.string(),
+    requestedAt: zTimestamp,
+    readyAt: zTimestamp.nullable(),
+    failedAt: zTimestamp.nullable(),
+    expiresAt: zTimestamp.nullable(),
+    failureReason: z.string().nullable(),
+    sizeBytes: z.int().gte(0),
+    parts: z.array(zOrganizationExportPart)
+});
+
+export const zOrganizationExportFile = z.object({
+    service: z.string().nullable(),
+    fileName: z.string(),
+    sha256: z.string(),
+    sizeBytes: z.int().gte(0),
+    url: z.url()
+});
+
+export const zOrganizationExportDownload = z.object({
+    exportId: z.uuid(),
+    expiresAt: zTimestamp,
+    manifest: zOrganizationExportFile,
+    parts: z.array(zOrganizationExportFile)
 });
 
 export const zCreateOrganizationRequest = z.object({
@@ -438,6 +498,10 @@ export const zPageMeta = z.object({
     nextCursor: zNextCursor
 });
 
+export const zOrganizationExportPage = zPageMeta.and(z.object({
+    items: z.array(zOrganizationExportResponse)
+}));
+
 export const zOrganizationPage = zPageMeta.and(z.object({
     items: z.array(zOrganizationResponse)
 }));
@@ -519,6 +583,8 @@ export const zDomainProblem = zCommonOpenapiProblem.and(z.object({
 }));
 
 export const zOrganizationId = z.uuid();
+
+export const zExportId = z.uuid();
 
 export const zProjectId = z.uuid();
 
@@ -662,6 +728,53 @@ export const zGetOrganizationDeletionPath = z.object({
  * The deletion
  */
 export const zGetOrganizationDeletionResponse = zOrganizationDeletionResponse;
+
+export const zListOrganizationExportsPath = z.object({
+    organizationId: z.uuid()
+});
+
+export const zListOrganizationExportsQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    cursor: z.string().min(1).max(1024).optional()
+});
+
+/**
+ * Newest first
+ */
+export const zListOrganizationExportsResponse = zOrganizationExportPage;
+
+export const zCreateOrganizationExportHeaders = z.object({
+    'Idempotency-Key': z.string().min(1).max(200)
+});
+
+export const zCreateOrganizationExportPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * The export this key asked for already
+ */
+export const zCreateOrganizationExportResponse = zOrganizationExportResponse;
+
+export const zGetOrganizationExportPath = z.object({
+    organizationId: z.uuid(),
+    exportId: z.uuid()
+});
+
+/**
+ * The export
+ */
+export const zGetOrganizationExportResponse = zOrganizationExportResponse;
+
+export const zDownloadOrganizationExportPath = z.object({
+    organizationId: z.uuid(),
+    exportId: z.uuid()
+});
+
+/**
+ * Where to download it
+ */
+export const zDownloadOrganizationExportResponse = zOrganizationExportDownload;
 
 export const zGetOrganizationSettingsPath = z.object({
     organizationId: z.uuid()

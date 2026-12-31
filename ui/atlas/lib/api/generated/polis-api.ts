@@ -165,6 +165,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listOrganizationExports"];
+        put?: never;
+        /**
+         * Export everything the organization keeps
+         * @description Asks every service for its part of the organization's data
+         *     (`docs/export.md`): `organization-export.requested`, each service's
+         *     zip kept in Loculus as the organization's file, and once every
+         *     service in `ORGANIZATION_EXPORTING_SERVICES` has answered, a
+         *     manifest and `ready`. While the organization is `active`,
+         *     `suspended` or `deleting`. One running at a time
+         *     (`EXPORT_IN_PROGRESS`), three a day (`429`). The person must have
+         *     signed in within 5 minutes (`401 REAUTHENTICATION_REQUIRED`), as for
+         *     deleting it. `Idempotency-Key` makes a retried request return the
+         *     same export (`200`).
+         */
+        post: operations["createOrganizationExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        /** @description Its status and each service's part as it reports. */
+        get: operations["getOrganizationExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/exports/{exportId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A ready export's manifest and parts, each with a fresh signed
+         *     download URL from Loculus (never stored, minutes long). Needs a
+         *     sign-in within 5 minutes, as asking does. Each download is
+         *     published (`organization-export.downloaded`) for the audit log.
+         *     `EXPORT_NOT_READY` while it runs, after it failed or once it
+         *     expired.
+         */
+        get: operations["downloadOrganizationExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/settings": {
         parameters: {
             query?: never;
@@ -946,7 +1024,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS" | "ORGANIZATION_DELETED" | "CONFIRMATION_MISMATCH" | "PROJECT_NOT_ARCHIVED";
+        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS" | "ORGANIZATION_DELETED" | "CONFIRMATION_MISMATCH" | "PROJECT_NOT_ARCHIVED" | "EXPORT_IN_PROGRESS" | "EXPORT_NOT_READY";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -986,6 +1064,69 @@ export interface components {
                 purgedAt: components["schemas"]["Timestamp"] | null;
                 deletedRows: number | null;
             }[];
+        };
+        /**
+         * @description `requested`: services are writing their parts; `ready`: every part is kept, with the manifest; `failed`: a service failed or didn't answer in time (its parts deleted); `expired`: its files deleted after the retention; `cancelled`: the organization was deleted meanwhile.
+         * @enum {string}
+         */
+        OrganizationExportStatus: "requested" | "ready" | "failed" | "expired" | "cancelled";
+        OrganizationExportPart: {
+            service: string;
+            /** @enum {string} */
+            status: "pending" | "completed" | "failed";
+            fileName: string | null;
+            sha256: string | null;
+            sizeBytes: number | null;
+            /** @description Rows per table (and per file a service added). */
+            tables: {
+                table: string;
+                rows: number;
+            }[];
+            /** @description Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`). */
+            reason: string | null;
+            reportedAt: components["schemas"]["Timestamp"] | null;
+        };
+        OrganizationExportResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            status: components["schemas"]["OrganizationExportStatus"];
+            requestedBy: string;
+            requestedAt: components["schemas"]["Timestamp"];
+            readyAt: components["schemas"]["Timestamp"] | null;
+            failedAt: components["schemas"]["Timestamp"] | null;
+            /** @description When its files are deleted (set once it's ready). */
+            expiresAt: components["schemas"]["Timestamp"] | null;
+            /** @description `part-failed`, `timed-out` or `organization-deleted`. */
+            failureReason: string | null;
+            /** @description The parts' sizes so far. */
+            sizeBytes: number;
+            /** @description Every service it waits for, and any other that answered, by name. */
+            parts: components["schemas"]["OrganizationExportPart"][];
+        };
+        OrganizationExportPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OrganizationExportResponse"][];
+        };
+        OrganizationExportFile: {
+            /** @description Null for the manifest. */
+            service: string | null;
+            fileName: string;
+            sha256: string;
+            sizeBytes: number;
+            /**
+             * Format: uri
+             * @description Signed; download it soon and don't keep it.
+             */
+            url: string;
+        };
+        OrganizationExportDownload: {
+            /** Format: uuid */
+            exportId: string;
+            /** @description When these URLs stop working. */
+            expiresAt: components["schemas"]["Timestamp"];
+            manifest: components["schemas"]["OrganizationExportFile"];
+            parts: components["schemas"]["OrganizationExportFile"][];
         };
         CreateOrganizationRequest: {
             name: string;
@@ -1474,9 +1615,36 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description `RATE_LIMITED`: past one of the operation's rate limits
+         *     (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+         */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `UNAVAILABLE`: a service this request depends on can't be reached
+         *     right now. Safe to retry, after `Retry-After`.
+         */
+        Unavailable: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         OrganizationId: string;
+        ExportId: string;
         ProjectId: string;
         TeamId: string;
         DepartmentId: string;
@@ -1511,6 +1679,11 @@ export interface components {
          *     every `201` that created a resource a client can read back.
          */
         Location: string;
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
     };
     pathItems: never;
 }
@@ -1819,6 +1992,153 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listOrganizationExports: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createOrganizationExport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export this key asked for already */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportResponse"];
+                };
+            };
+            /** @description Requested */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["ReauthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `EXPORT_IN_PROGRESS`: one is running; `ORGANIZATION_DELETED`: it's gone */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DomainProblem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getOrganizationExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadOrganizationExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to download it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportDownload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["ReauthenticationRequired"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `EXPORT_NOT_READY` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DomainProblem"];
+                };
+            };
+            503: components["responses"]["Unavailable"];
         };
     };
     getOrganizationSettings: {

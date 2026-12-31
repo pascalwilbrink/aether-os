@@ -1,6 +1,6 @@
 # Exporting an organization's data
 
-**Status:** design (2026-12-31), nothing built. It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
+**Status:** design (2026-12-31); step 1 built (Krepis's `TenantExportModule`, `org:export`, Polis's exports with its own part, the schema test on Polis). It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
 
 An organization that leaves Aether-os has to be able to take its data with it, and one that deletes itself should be able to keep a copy first. Today it can't: each service holds its part under the organization's ID, and nothing gathers it. This design gathers it the way the purge deletes it (`deletion.md`, Built so far): Polis asks, every service does its part from the same event, reports back, and Polis puts the answers together.
 
@@ -80,6 +80,17 @@ An organization that leaves Aether-os has to be able to take its data with it, a
 3. **Loculus's file bytes** and Seshat's embeddings left out.
 4. **Atlas, Kerykes and Mnemon:** the Settings section, the download, the deletion form's pointer; the two notifications; the audit entries (nothing to build in Mnemon beyond the events).
 5. **The browser suite:** asking for an export, following it, downloading it (`e2e/browser/management.pw.ts`).
+
+## Decided while building step 1
+
+- **Rows:** read in storage order (`ctid`, 1,000 at a time) in one `REPEATABLE READ`, `READ ONLY` transaction with the time zone set to UTC, so a part is one point in time; `bytea` comes out as `\x` hex. Left out by the column rule (`SECRET_COLUMN`: `hash`, `secret`, `token`, `password`, `credential(s)` and `private_key` as words of a column's name), by `exportExclude` (tables, or a table's columns) and kept against the rule only by `exportInclude`.
+- **Files Loculus can't list:** a part reported twice (a redelivered request written again), late for a stopped export, or the files of an export that failed, was cancelled or expired, go to a queue (`organization_export_file_deletions`) that Polis's poller works through, backing off up to 6 hours.
+- **Polis's own token for Loculus:** a Pistis client of its own, `polis` (`files:manage`), with `LOCULUS_URL` and `PISTIS_CLIENT_SECRET`; without them its part fails `files-not-configured`.
+- **A part over Loculus's limit** (`FILE_MAX_BYTES`) fails `too-large`; Loculus being down is retried (the event stays in the queue; Polis's claim on its own part times out after an hour).
+- **Polis's part** is written by its poller (`ORGANIZATION_EXPORT_INTERVAL_MS`), not from its own event, with a `members` extra (memberships with the name and address of Polis's copy of users). Polis's own export tables and `organization_purges` aren't in it.
+- **Which services Polis waits for:** `ORGANIZATION_EXPORTING_SERVICES`, empty until step 2 brings every service in; `ORGANIZATION_EXPORT_TIMEOUT_HOURS` (24), `ORGANIZATION_EXPORT_RETENTION_DAYS` (7).
+- **The limit of three a day** is the rate limit `organizations.export` (`RATE_LIMITS` changes it).
+- **The download** answers the manifest (`export-<id>-manifest.json`) and each part with its checksum, size and signed URL, and the earliest of their expiries.
 
 ## Decisions to make
 

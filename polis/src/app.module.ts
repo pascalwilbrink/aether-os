@@ -14,6 +14,7 @@ import {
   serviceCheck,
   type Env,
   AccessChangesModule,
+  TENANT_EXPORT_EVENTS,
   TENANT_PURGE_COMPLETED,
 } from '@polis/core';
 import { DepartmentsModule } from '@polis/departments';
@@ -73,10 +74,19 @@ export const PURGING_SERVICES = [
       publish: POLIS_PUBLISHED_EVENTS,
       // Through the inbox (deduplicated), from polis.pistis-events.
       subscribe: {
-        pistis: [...PISTIS_SUBSCRIPTIONS, TENANT_PURGE_COMPLETED],
+        // Every service's purges (docs/deletion.md) and export parts
+        // (docs/export.md), recorded through EVENT_RECEIVED.
+        pistis: [
+          ...PISTIS_SUBSCRIPTIONS,
+          TENANT_PURGE_COMPLETED,
+          ...TENANT_EXPORT_EVENTS,
+        ],
         ...Object.fromEntries(
           PURGING_SERVICES.filter((service) => service !== 'pistis').map(
-            (service) => [service, [TENANT_PURGE_COMPLETED]],
+            (service) => [
+              service,
+              [TENANT_PURGE_COMPLETED, ...TENANT_EXPORT_EVENTS],
+            ],
           ),
         ),
       },

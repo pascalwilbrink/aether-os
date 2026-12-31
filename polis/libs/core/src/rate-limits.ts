@@ -15,4 +15,16 @@ export const RATE_LIMITS = {
       per: 'principal',
     },
   ],
+  /**
+   * Exporting an organization (docs/export.md): everything it keeps, so a
+   * few a day per organization (`ORGANIZATION_EXPORTS_PER_DAY` sets it).
+   */
+  organizationsExport: [
+    {
+      name: 'organizations.export',
+      limit: 3,
+      windowSeconds: 86_400,
+      per: 'organization',
+    },
+  ],
 } satisfies Record<string, RateLimitRule[]>;

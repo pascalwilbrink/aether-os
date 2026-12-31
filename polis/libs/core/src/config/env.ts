@@ -52,6 +52,32 @@ export const zEnv = z.object({
     .int()
     .min(0)
     .default(60_000),
+  /**
+   * Exporting organizations (docs/export.md): the services Polis waits for
+   * besides its own part (comma-separated; none until they export, step 2),
+   * how long it waits, how long a ready export is kept, and how often the poller runs (0: never).
+   */
+  ORGANIZATION_EXPORTING_SERVICES: z
+    .string()
+    .default('')
+    .transform((text) =>
+      text
+        .split(',')
+        .map((service) => service.trim())
+        .filter((service) => service && service !== 'polis'),
+    ),
+  ORGANIZATION_EXPORT_TIMEOUT_HOURS: z.coerce.number().positive().default(24),
+  ORGANIZATION_EXPORT_RETENTION_DAYS: z.coerce.number().positive().default(7),
+  ORGANIZATION_EXPORT_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(10_000),
+  /** Loculus, where export parts are kept as the organization's files; without it exports fail. */
+  LOCULUS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Polis's own client at Pistis (client credentials, `files:manage`). */
+  PISTIS_CLIENT_ID: z.string().min(1).default('polis'),
+  PISTIS_CLIENT_SECRET: z.string().min(16).optional(),
   /** Requests per caller and minute on routes without a limit of their own; 0 turns it off. */
   RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(1200),
 });

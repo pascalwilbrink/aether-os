@@ -13,6 +13,16 @@ resources:
   memory: 512Mi
 database: polis
 bus: true
+# Its own token: an organization's export, organization files in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: polis
+  permissions:
+    - files:manage
+calls:
+  - loculus
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/polis
 # Public for the Android app, which reads the person's organizations with their
 # own token (../docs/push.md, What the app does first).
 route:

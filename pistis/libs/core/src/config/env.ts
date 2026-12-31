@@ -271,6 +271,17 @@ const DEV_CLIENTS = [
     // files:manage: its attachments, organization files in Loculus.
     platform_permissions: ['platform:read', 'files:manage'],
   },
+  // Polis's own token (client credentials): an organization's export parts,
+  // organization files in Loculus (docs/export.md).
+  {
+    client_id: 'polis',
+    client_secret: 'polis-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['files:manage'],
+  },
   // Themis's own token (client credentials): organizations and projects
   // from Polis.
   {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.16.0
+  version: 0.17.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -273,6 +273,125 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/exports:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [organizations]
+      operationId: createOrganizationExport
+      x-permission: "`org:export` (owners, people only)"
+      summary: Export everything the organization keeps
+      description: |
+        Asks every service for its part of the organization's data
+        (`docs/export.md`): `organization-export.requested`, each service's
+        zip kept in Loculus as the organization's file, and once every
+        service in `ORGANIZATION_EXPORTING_SERVICES` has answered, a
+        manifest and `ready`. While the organization is `active`,
+        `suspended` or `deleting`. One running at a time
+        (`EXPORT_IN_PROGRESS`), three a day (`429`). The person must have
+        signed in within 5 minutes (`401 REAUTHENTICATION_REQUIRED`), as for
+        deleting it. `Idempotency-Key` makes a retried request return the
+        same export (`200`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "201":
+          description: Requested
+          headers:
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationExportResponse" }
+        "200":
+          description: The export this key asked for already
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationExportResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/ReauthenticationRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`EXPORT_IN_PROGRESS`: one is running; `ORGANIZATION_DELETED`: it's gone"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/DomainProblem" }
+        "429":
+          { $ref: "./common.openapi.yaml#/components/responses/TooManyRequests" }
+    get:
+      tags: [organizations]
+      operationId: listOrganizationExports
+      x-permission: "`org:export` (owners)"
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationExportPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/exports/{exportId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ExportId"
+    get:
+      tags: [organizations]
+      operationId: getOrganizationExport
+      x-permission: "`org:export` (owners)"
+      description: Its status and each service's part as it reports.
+      responses:
+        "200":
+          description: The export
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationExportResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/exports/{exportId}/download:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ExportId"
+    get:
+      tags: [organizations]
+      operationId: downloadOrganizationExport
+      x-permission: "`org:export` (owners, people only)"
+      description: |
+        A ready export's manifest and parts, each with a fresh signed
+        download URL from Loculus (never stored, minutes long). Needs a
+        sign-in within 5 minutes, as asking does. Each download is
+        published (`organization-export.downloaded`) for the audit log.
+        `EXPORT_NOT_READY` while it runs, after it failed or once it
+        expired.
+      responses:
+        "200":
+          description: Where to download it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationExportDownload" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/ReauthenticationRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`EXPORT_NOT_READY`"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/DomainProblem" }
+        "503": { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/settings:
     parameters:
@@ -1578,6 +1697,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ExportId:
+      name: exportId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ProjectId:
       name: projectId
       in: path
@@ -1718,6 +1842,8 @@ components:
         - ORGANIZATION_DELETED
         - CONFIRMATION_MISMATCH
         - PROJECT_NOT_ARCHIVED
+        - EXPORT_IN_PROGRESS
+        - EXPORT_NOT_READY
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1789,6 +1915,110 @@ components:
                   - { $ref: "#/components/schemas/Timestamp" }
                   - { type: "null" }
               deletedRows: { type: [integer, "null"] }
+    OrganizationExportStatus:
+      type: string
+      description: "`requested`: services are writing their parts; `ready`: every part is kept, with the manifest; `failed`: a service failed or didn't answer in time (its parts deleted); `expired`: its files deleted after the retention; `cancelled`: the organization was deleted meanwhile."
+      enum: [requested, ready, failed, expired, cancelled]
+    OrganizationExportPart:
+      type: object
+      additionalProperties: false
+      required: [service, status, fileName, sha256, sizeBytes, tables, reason, reportedAt]
+      properties:
+        service: { type: string }
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        fileName: { type: [string, "null"] }
+        sha256: { type: [string, "null"] }
+        sizeBytes: { type: [integer, "null"], minimum: 0 }
+        tables:
+          type: array
+          description: Rows per table (and per file a service added).
+          items:
+            type: object
+            additionalProperties: false
+            required: [table, rows]
+            properties:
+              table: { type: string }
+              rows: { type: integer, minimum: 0 }
+        reason:
+          type: [string, "null"]
+          description: Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`).
+        reportedAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+    OrganizationExportResponse:
+      type: object
+      additionalProperties: false
+      required: [id, organizationId, status, requestedBy, requestedAt, readyAt, failedAt, expiresAt, failureReason, sizeBytes, parts]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/OrganizationExportStatus" }
+        requestedBy: { type: string }
+        requestedAt: { $ref: "#/components/schemas/Timestamp" }
+        readyAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        failedAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        expiresAt:
+          description: When its files are deleted (set once it's ready).
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        failureReason:
+          type: [string, "null"]
+          description: "`part-failed`, `timed-out` or `organization-deleted`."
+        sizeBytes:
+          type: integer
+          minimum: 0
+          description: The parts' sizes so far.
+        parts:
+          type: array
+          description: Every service it waits for, and any other that answered, by name.
+          items: { $ref: "#/components/schemas/OrganizationExportPart" }
+    OrganizationExportPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/OrganizationExportResponse" }
+    OrganizationExportFile:
+      type: object
+      additionalProperties: false
+      required: [service, fileName, sha256, sizeBytes, url]
+      properties:
+        service:
+          type: [string, "null"]
+          description: Null for the manifest.
+        fileName: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        url:
+          type: string
+          format: uri
+          description: Signed; download it soon and don't keep it.
+    OrganizationExportDownload:
+      type: object
+      additionalProperties: false
+      required: [exportId, expiresAt, manifest, parts]
+      properties:
+        exportId: { type: string, format: uuid }
+        expiresAt:
+          description: When these URLs stop working.
+          $ref: "#/components/schemas/Timestamp"
+        manifest: { $ref: "#/components/schemas/OrganizationExportFile" }
+        parts:
+          type: array
+          items: { $ref: "#/components/schemas/OrganizationExportFile" }
     CreateOrganizationRequest:
       type: object
       additionalProperties: false

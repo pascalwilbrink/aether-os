@@ -38,6 +38,9 @@ import type {
   CreateMembershipResponses,
   CreateOrganizationData,
   CreateOrganizationErrors,
+  CreateOrganizationExportData,
+  CreateOrganizationExportErrors,
+  CreateOrganizationExportResponses,
   CreateOrganizationResponses,
   CreatePersonData,
   CreatePersonErrors,
@@ -66,6 +69,9 @@ import type {
   DeleteProjectMembershipErrors,
   DeleteProjectMembershipResponses,
   DeleteProjectResponses,
+  DownloadOrganizationExportData,
+  DownloadOrganizationExportErrors,
+  DownloadOrganizationExportResponses,
   GetAgentPlacementData,
   GetAgentPlacementErrors,
   GetAgentPlacementResponses,
@@ -83,6 +89,9 @@ import type {
   GetOrganizationDeletionErrors,
   GetOrganizationDeletionResponses,
   GetOrganizationErrors,
+  GetOrganizationExportData,
+  GetOrganizationExportErrors,
+  GetOrganizationExportResponses,
   GetOrganizationResponses,
   GetOrganizationSettingsData,
   GetOrganizationSettingsErrors,
@@ -117,6 +126,9 @@ import type {
   ListMembershipsOfSubjectErrors,
   ListMembershipsOfSubjectResponses,
   ListMembershipsResponses,
+  ListOrganizationExportsData,
+  ListOrganizationExportsErrors,
+  ListOrganizationExportsResponses,
   ListOrganizationsData,
   ListOrganizationsErrors,
   ListOrganizationsResponses,
@@ -382,6 +394,103 @@ export const getOrganizationDeletion = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/deletion',
+    ...options,
+  });
+
+export const listOrganizationExports = <ThrowOnError extends boolean = false>(
+  options: Options<ListOrganizationExportsData, ThrowOnError>,
+): RequestResult<
+  ListOrganizationExportsResponses,
+  ListOrganizationExportsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListOrganizationExportsResponses,
+    ListOrganizationExportsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/exports',
+    ...options,
+  });
+
+/**
+ * Export everything the organization keeps
+ *
+ * Asks every service for its part of the organization's data
+ * (`docs/export.md`): `organization-export.requested`, each service's
+ * zip kept in Loculus as the organization's file, and once every
+ * service in `ORGANIZATION_EXPORTING_SERVICES` has answered, a
+ * manifest and `ready`. While the organization is `active`,
+ * `suspended` or `deleting`. One running at a time
+ * (`EXPORT_IN_PROGRESS`), three a day (`429`). The person must have
+ * signed in within 5 minutes (`401 REAUTHENTICATION_REQUIRED`), as for
+ * deleting it. `Idempotency-Key` makes a retried request return the
+ * same export (`200`).
+ *
+ */
+export const createOrganizationExport = <ThrowOnError extends boolean = false>(
+  options: Options<CreateOrganizationExportData, ThrowOnError>,
+): RequestResult<
+  CreateOrganizationExportResponses,
+  CreateOrganizationExportErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateOrganizationExportResponses,
+    CreateOrganizationExportErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/exports',
+    ...options,
+  });
+
+/**
+ * Its status and each service's part as it reports.
+ */
+export const getOrganizationExport = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrganizationExportData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationExportResponses,
+  GetOrganizationExportErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationExportResponses,
+    GetOrganizationExportErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/exports/{exportId}',
+    ...options,
+  });
+
+/**
+ * A ready export's manifest and parts, each with a fresh signed
+ * download URL from Loculus (never stored, minutes long). Needs a
+ * sign-in within 5 minutes, as asking does. Each download is
+ * published (`organization-export.downloaded`) for the audit log.
+ * `EXPORT_NOT_READY` while it runs, after it failed or once it
+ * expired.
+ *
+ */
+export const downloadOrganizationExport = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<DownloadOrganizationExportData, ThrowOnError>,
+): RequestResult<
+  DownloadOrganizationExportResponses,
+  DownloadOrganizationExportErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    DownloadOrganizationExportResponses,
+    DownloadOrganizationExportErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/exports/{exportId}/download',
     ...options,
   });
 

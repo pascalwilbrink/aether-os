@@ -24,6 +24,9 @@ import { TeamEntity } from '../libs/teams/src/team.entity.js';
 import { TeamDepartmentEntity } from '../libs/teams/src/team-department.entity.js';
 import { TeamMemberEntity } from '../libs/teams/src/team-member.entity.js';
 import { AgentPlacementEntity } from '../libs/agent-placements/src/agent-placement.entity.js';
+import { OrganizationExportEntity } from '../libs/organizations/src/exports/organization-export.entity.js';
+import { OrganizationExportPartEntity } from '../libs/organizations/src/exports/organization-export-part.entity.js';
+import { OrganizationExportFileDeletionEntity } from '../libs/organizations/src/exports/organization-export-file-deletion.entity.js';
 import { migrations } from '../src/database/migrations/index.js';
 
 declare module 'vitest' {
@@ -62,6 +65,9 @@ export default async function setup(project: TestProject) {
         TeamDepartmentEntity,
         TeamMemberEntity,
         AgentPlacementEntity,
+        OrganizationExportEntity,
+        OrganizationExportPartEntity,
+        OrganizationExportFileDeletionEntity,
         InboxMessageEntity,
       ],
     }),

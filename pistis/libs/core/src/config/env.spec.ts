@@ -33,6 +33,7 @@ describe('zEnv', () => {
       'pylon',
       'ergon',
       'episteme',
+      'polis',
       'themis',
       'kriterion',
       'archeion',

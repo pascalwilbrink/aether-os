@@ -114,6 +114,12 @@ export const { url } = await deployService({
       secretPath: 'platform/pistis-clients/opa',
     },
     {
+      id: 'polis',
+      kind: 'service',
+      permissions: ['files:manage'],
+      secretPath: 'platform/pistis-clients/polis',
+    },
+    {
       id: 'proxenos',
       kind: 'service',
       permissions: ['platform:read'],
