@@ -970,7 +970,7 @@ export interface components {
                 [key: string]: components["schemas"]["WorkflowStep"];
             };
         };
-        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["EventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"] | components["schemas"]["WorkStep"];
+        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["EventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"] | components["schemas"]["WorkStep"] | components["schemas"]["ParallelStep"];
         /**
          * @description Starts a task in Hephaestus: exactly one of `task` and `template`.
          *     It runs as the run's service account (the starting automation's, or
@@ -1075,6 +1075,32 @@ export interface components {
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             message?: string;
+        };
+        /**
+         * @description Runs its branches at once (`../docs/workflows.md`, Running steps in
+         *     parallel): each branch starts at the step it names and goes on by
+         *     its steps' own `next`, a step with no `next` ending the branch,
+         *     succeeded, and a failure that would fail the run failing the
+         *     branch. A branch's steps are its own: no step is reached from two
+         *     branches, or from a branch and outside it. With `join: all` (the
+         *     default) it goes on to `next` once every branch succeeded, to
+         *     `onFailure` as soon as one fails; with `any`, to `next` as soon as
+         *     one succeeds, to `onFailure` once all failed. Whatever still runs
+         *     in the other branches is then cancelled. At most 3 deep.
+         */
+        ParallelStep: {
+            /** @constant */
+            type: "parallel";
+            branches: components["schemas"]["StepKey"][];
+            /**
+             * @default all
+             * @enum {string}
+             */
+            join: "all" | "any";
+            /** @description When it's joined; none ends the run (or the branch it's in), succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+            /** @description When it failed; none fails the run (or the branch it's in) with the branch's failure. */
+            onFailure?: null | components["schemas"]["StepKey"];
         };
         /**
          * @description Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
@@ -1197,7 +1223,7 @@ export interface components {
              */
             workItemId: string | null;
             status: components["schemas"]["WorkflowRunStatus"];
-            /** @description The step running or waiting; null once it ended. */
+            /** @description The step running or waiting (a parallel step while its branches run); null once it ended. */
             currentStep: string | null;
             /** Format: uuid */
             serviceAccountId: string;
@@ -1217,7 +1243,7 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         /**
-         * @description `running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run.
+         * @description `running`: its task is; `waiting`: a wait, an approval, an event step or a parallel step's branches; `completed`; `cancelled` with the run, or with its branch.
          * @enum {string}
          */
         WorkflowStepRunStatus: "running" | "waiting" | "completed" | "cancelled";
@@ -1229,8 +1255,21 @@ export interface components {
             id: string;
             key: string;
             /** @enum {string} */
-            type: "task" | "wait" | "approval" | "event" | "branch" | "end" | "work";
+            type: "task" | "wait" | "approval" | "event" | "branch" | "end" | "work" | "parallel";
             status: components["schemas"]["WorkflowStepRunStatus"];
+            /**
+             * Format: uuid
+             * @description The parallel step's run whose branch it's in; null outside any branch.
+             */
+            parentStepRunId: string | null;
+            /** @description The branch it's in (the step the branch starts at); null outside any branch. */
+            branch: string | null;
+            /** @description A parallel step's branches and how each went; null for other steps. */
+            branches: null | {
+                key: string;
+                /** @enum {string} */
+                status: "running" | "succeeded" | "failed" | "cancelled";
+            }[];
             /** Format: uuid */
             taskId: string | null;
             /** @description An event step's event, and the condition it waits for with the run's fields filled in; null for other steps. */

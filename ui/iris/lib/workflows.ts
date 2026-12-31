@@ -61,6 +61,7 @@ export const STEP_TYPES: { type: StepType; label: string; hint: string }[] = [
   { type: "wait", label: "Wait", hint: "for a while" },
   { type: "event", label: "Event", hint: "until something happens" },
   { type: "branch", label: "Branch", hint: "go one way or another" },
+  { type: "parallel", label: "Parallel", hint: "several paths at once" },
   { type: "work", label: "Work", hint: "create or move a work item" },
   { type: "end", label: "End", hint: "succeeded or failed" },
 ];
@@ -124,7 +125,36 @@ export function newStep(type: StepType, agentId?: string): WorkflowStep {
       };
     case "end":
       return { type, outcome: "succeeded", message: "Done" };
+    case "parallel":
+      return { type, branches: [], join: "all" };
   }
+}
+
+/**
+ * A new step under a fresh key, with what it needs: a parallel step gets
+ * two new task steps as its branches (each a path of its own).
+ */
+function withNewStep(
+  definition: WorkflowDefinition,
+  type: StepType,
+  agentId?: string,
+): { steps: WorkflowDefinition["steps"]; key: string; step: WorkflowStep } {
+  const key = freshStepKey(definition, type);
+  const steps = { ...definition.steps };
+  let step = newStep(type, agentId);
+  if (step.type === "parallel") {
+    const branches: string[] = [];
+    for (let n = 0; n < 2; n++) {
+      const branch = freshStepKey(
+        { start: definition.start, steps: { ...steps, [key]: step } },
+        "task",
+      );
+      steps[branch] = newStep("task", agentId);
+      branches.push(branch);
+    }
+    step = { ...step, branches };
+  }
+  return { steps, key, step };
 }
 
 /** A key not used yet: the type, then `-2`, `-3`, … */
@@ -150,10 +180,10 @@ export function addStepToText(
   const parsed = definitionFromText(text);
   if ("error" in parsed) return parsed;
   const definition = parsed.definition;
-  const key = freshStepKey(definition, type);
+  const { steps, key, step } = withNewStep(definition, type, agentId);
   const next: WorkflowDefinition = {
     start: definition.start || key,
-    steps: { ...definition.steps, [key]: newStep(type, agentId) },
+    steps: { ...steps, [key]: step },
   };
   return { text: definitionText(next), key };
 }
@@ -319,7 +349,8 @@ export type ExitField =
   | "onRejected"
   | "onTimeout"
   | "otherwise"
-  | `case:${number}`;
+  | `case:${number}`
+  | `branch:${number}`;
 
 export interface StepExit {
   label: string;
@@ -379,6 +410,20 @@ export function stepExits(step: WorkflowStep): StepExit[] {
         { label: "done", field: "next", to: or(step.next) },
         { label: "refused", field: "onFailure", to: or(step.onFailure) },
       ];
+    case "parallel":
+      return [
+        {
+          label: step.join === "any" ? "one succeeded" : "all succeeded",
+          field: "next",
+          to: or(step.next),
+        },
+        { label: "failed", field: "onFailure", to: or(step.onFailure) },
+        ...step.branches.map((branch, index) => ({
+          label: `branch ${index + 1}`,
+          field: `branch:${index}` as const,
+          to: branch,
+        })),
+      ];
     case "end":
       return [];
   }
@@ -396,6 +441,17 @@ export function withExit(
   field: ExitField,
   to: string | null,
 ): WorkflowStep {
+  if (field.startsWith("branch:")) {
+    // A parallel step's branch: another step to start at, or none (removed).
+    if (step.type !== "parallel") return step;
+    const index = Number(field.slice(7));
+    return {
+      ...step,
+      branches: to
+        ? step.branches.map((branch, at) => (at === index ? to : branch))
+        : step.branches.filter((_, at) => at !== index),
+    };
+  }
   if (field.startsWith("case:")) {
     if (step.type !== "branch") return step;
     const index = Number(field.slice(5));
@@ -497,9 +553,9 @@ export function addStepAfter(
   after: string | null,
   agentId?: string,
 ): { definition: WorkflowDefinition; key: string } {
-  const key = freshStepKey(definition, type);
-  let step = newStep(type, agentId);
-  const steps = { ...definition.steps };
+  const created = withNewStep(definition, type, agentId);
+  const { key, steps } = created;
+  let step = created.step;
   const before = after ? steps[after] : undefined;
   if (after && before) {
     const exit =
@@ -576,6 +632,7 @@ export const RESULT_FIELDS: Record<StepType, string[]> = {
   event: ["outcome", "eventId", "<the event's fields>"],
   branch: ["outcome"],
   work: ["outcome", "workItemId", "status", "failureReason"],
+  parallel: ["outcome", "branch"],
   end: [],
 };
 
@@ -605,6 +662,8 @@ export function stepSummary(step: WorkflowStep): string {
       return "Acts on work.";
     case "end":
       return `Ends the run, ${step.outcome}${step.message ? `: “${step.message}”` : ""}.`;
+    case "parallel":
+      return `Runs ${step.branches.length} branches at once (${step.branches.join(", ")}), going on when ${step.join === "any" ? "the first one succeeds" : "every one succeeded"}.`;
   }
 }
 
@@ -746,4 +805,40 @@ export function editorStart(versions: WorkflowVersion[]): {
     draft: latest.status === "draft" ? latest : null,
     definition: latest.definition,
   };
+}
+
+/**
+ * How deep each step run is in parallel steps' branches: 0 on the main
+ * path, 1 in a branch, 2 in a branch's parallel step's branch, …
+ */
+export function stepDepths(steps: WorkflowStepRun[]): Map<string, number> {
+  const parents = new Map(steps.map((step) => [step.id, step.parentStepRunId]));
+  const depths = new Map<string, number>();
+  const depthOf = (id: string, seen = 0): number => {
+    const known = depths.get(id);
+    if (known !== undefined) return known;
+    const parent = parents.get(id) ?? null;
+    const depth = parent && seen < 10 ? depthOf(parent, seen + 1) + 1 : 0;
+    depths.set(id, depth);
+    return depth;
+  };
+  for (const step of steps) depthOf(step.id);
+  return depths;
+}
+
+const BRANCH_STATUS: Record<
+  NonNullable<WorkflowStepRun["branches"]>[number]["status"],
+  string
+> = {
+  running: "running",
+  succeeded: "succeeded",
+  failed: "failed",
+  cancelled: "cancelled",
+};
+
+/** A parallel step's branches in words: "review: succeeded; tests: running". */
+export function branchesText(branches: WorkflowStepRun["branches"]): string {
+  return (branches ?? [])
+    .map(({ key, status }) => `${key}: ${BRANCH_STATUS[status]}`)
+    .join("; ");
 }

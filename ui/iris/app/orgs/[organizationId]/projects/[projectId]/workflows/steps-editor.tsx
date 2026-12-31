@@ -62,12 +62,7 @@ export function StepsEditor({
   const keys = Object.keys(definition.steps);
 
   const add = (type: StepType, after: string | null) => {
-    const added = addStepAfter(
-      definition,
-      type,
-      after,
-      options.agents[0]?.id,
-    );
+    const added = addStepAfter(definition, type, after, options.agents[0]?.id);
     onChange(added.definition);
     setOpen(added.key);
   };
@@ -108,7 +103,10 @@ export function StepsEditor({
               onRenamed={(to) => setOpen(to)}
               options={options}
             />
-            <AddStep label="Add a step after this" onAdd={(type) => add(type, key)} />
+            <AddStep
+              label="Add a step after this"
+              onAdd={(type) => add(type, key)}
+            />
           </li>
         ))}
       </ol>
@@ -237,6 +235,9 @@ function StepCard({
             options={options}
             fields={fields}
             listId={`fields-${stepKey}`}
+            keys={Object.keys(definition.steps).filter(
+              (key) => key !== stepKey,
+            )}
           />
           <Exits
             stepKey={stepKey}
@@ -311,22 +312,28 @@ function Exits({
   const exits = stepExits(step);
   if (exits.length === 0) return null;
   const ends: Record<string, string> = {
-    next: "the run ends, succeeded",
-    otherwise: "the run ends, succeeded",
-    onFailure: "the run fails",
-    onRejected: "the run fails",
-    onTimeout: "the run fails",
+    next: "the run (or its branch) ends, succeeded",
+    otherwise: "the run (or its branch) ends, succeeded",
+    onFailure: "the run (or its branch) fails",
+    onRejected: "the run (or its branch) fails",
+    onTimeout: "the run (or its branch) fails",
   };
   return (
     <fieldset className="space-y-2 text-sm">
       <legend className="font-medium">Then</legend>
       {exits.map((exit) => {
         const isCase = exit.field.startsWith("case:");
-        const missing = exit.to !== null && exit.to !== "" && !keys.includes(exit.to);
+        const isBranch = exit.field.startsWith("branch:");
+        const missing =
+          exit.to !== null && exit.to !== "" && !keys.includes(exit.to);
         return (
           <label key={exit.field} className="flex flex-wrap items-center gap-2">
             <span className="min-w-28 text-zinc-600 dark:text-zinc-400">
-              {isCase ? `case ${Number(exit.field.slice(5)) + 1}` : exit.label}
+              {isCase
+                ? `case ${Number(exit.field.slice(5)) + 1}`
+                : isBranch
+                  ? `${exit.label} starts at`
+                  : exit.label}
             </span>
             →
             <select
@@ -337,7 +344,11 @@ function Exits({
               className={small}
             >
               <option value="">
-                {isCase ? "choose a step" : ends[exit.field]}
+                {isCase
+                  ? "choose a step"
+                  : isBranch
+                    ? "remove this branch"
+                    : ends[exit.field]}
               </option>
               {missing ? (
                 <option value={exit.to ?? ""}>{exit.to} (no such step)</option>
@@ -363,12 +374,14 @@ function StepFields({
   options,
   fields,
   listId,
+  keys,
 }: {
   step: WorkflowStep;
   onChange: (step: WorkflowStep) => void;
   options: StepsEditorOptions;
   fields: { name: string; description?: string }[];
   listId: string;
+  keys: string[];
 }) {
   switch (step.type) {
     case "task":
@@ -408,7 +421,74 @@ function StepFields({
       return <WorkFields step={step} onChange={onChange} />;
     case "end":
       return <EndFields step={step} onChange={onChange} />;
+    case "parallel":
+      return <ParallelFields step={step} onChange={onChange} keys={keys} />;
   }
+}
+
+/**
+ * A parallel step's join, and its branches: each starts at a step of its
+ * own (chosen under Then), and a branch's steps belong to it alone.
+ */
+function ParallelFields({
+  step,
+  onChange,
+  keys,
+}: {
+  step: Step<"parallel">;
+  onChange: OnStep<"parallel">;
+  keys: string[];
+}) {
+  const free = keys.filter((key) => !step.branches.includes(key));
+  return (
+    <div className="space-y-3 text-sm">
+      <label className="block">
+        Goes on
+        <select
+          value={step.join ?? "all"}
+          onChange={(event) =>
+            onChange({ ...step, join: event.target.value as "all" | "any" })
+          }
+          className={inputClass}
+        >
+          <option value="all">
+            once every branch succeeded (one failing fails it)
+          </option>
+          <option value="any">
+            once one branch succeeded (fails when all did)
+          </option>
+        </select>
+      </label>
+      {step.branches.length < 10 ? (
+        <label className="block">
+          Add a branch starting at
+          <select
+            value=""
+            onChange={(event) =>
+              event.target.value &&
+              onChange({
+                ...step,
+                branches: [...step.branches, event.target.value],
+              })
+            }
+            className={inputClass}
+          >
+            <option value="">choose a step</option>
+            {free.map((key) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <p className={hint}>
+        Each branch runs on by its steps&apos; own Then; a step with nowhere to
+        go ends its branch. Once the step goes on, whatever still runs in the
+        other branches is cancelled. 2 to 10 branches.
+      </p>
+    </div>
+  );
 }
 
 const TEXT_HINT =
@@ -425,7 +505,9 @@ function TaskFields({
 }) {
   const fromTemplate = Boolean(step.template);
   const task = step.task ?? { title: "", instructions: "" };
-  const template = step.template ?? { templateId: options.templates[0]?.id ?? "" };
+  const template = step.template ?? {
+    templateId: options.templates[0]?.id ?? "",
+  };
   const [inputs, setInputs] = useState(
     Object.entries(step.template?.inputs ?? {})
       .map(([name, value]) => `${name}=${value}`)
@@ -438,7 +520,14 @@ function TaskFields({
     delete rest.template;
     onChange(
       kind === "task"
-        ? { ...rest, task: { ...task, title: task.title || "What the agent does", instructions: task.instructions || "How." } }
+        ? {
+            ...rest,
+            task: {
+              ...task,
+              title: task.title || "What the agent does",
+              instructions: task.instructions || "How.",
+            },
+          }
         : { ...rest, template },
     );
   };
@@ -482,7 +571,9 @@ function TaskFields({
                   <option value="">no templates</option>
                 ) : null}
                 {template.templateId &&
-                !options.templates.some(({ id }) => id === template.templateId) ? (
+                !options.templates.some(
+                  ({ id }) => id === template.templateId,
+                ) ? (
                   <option value={template.templateId}>
                     {template.templateId}
                   </option>
@@ -527,7 +618,8 @@ function TaskFields({
                 }
                 setInputsError(null);
                 const next = { ...template };
-                if (Object.keys(parsed.inputs).length) next.inputs = parsed.inputs;
+                if (Object.keys(parsed.inputs).length)
+                  next.inputs = parsed.inputs;
                 else delete next.inputs;
                 onChange({ ...step, template: next });
               }}
@@ -567,7 +659,8 @@ function TaskFields({
                 </option>
               ))}
               <option value="">
-                The agent the work was assigned to (runs Ergon&apos;s work starts)
+                The agent the work was assigned to (runs Ergon&apos;s work
+                starts)
               </option>
             </select>
           </label>
@@ -576,7 +669,10 @@ function TaskFields({
             <input
               value={task.title}
               onChange={(event) =>
-                onChange({ ...step, task: { ...task, title: event.target.value } })
+                onChange({
+                  ...step,
+                  task: { ...task, title: event.target.value },
+                })
               }
               className={inputClass}
             />
@@ -706,7 +802,9 @@ function EventFields({
         {events.length ? (
           <select
             value={step.event}
-            onChange={(event) => onChange({ ...step, event: event.target.value })}
+            onChange={(event) =>
+              onChange({ ...step, event: event.target.value })
+            }
             className={inputClass}
           >
             {entry ? null : <option value={step.event}>{step.event}</option>}
@@ -723,7 +821,9 @@ function EventFields({
         ) : (
           <input
             value={step.event}
-            onChange={(event) => onChange({ ...step, event: event.target.value })}
+            onChange={(event) =>
+              onChange({ ...step, event: event.target.value })
+            }
             className={`${inputClass} font-mono`}
           />
         )}
@@ -791,8 +891,8 @@ function BranchFields({
   return (
     <div className="space-y-3 text-sm">
       <p className={hint}>
-        It goes the way of the first case that holds (the cases&apos; steps
-        are chosen under Then), else otherwise.
+        It goes the way of the first case that holds (the cases&apos; steps are
+        chosen under Then), else otherwise.
       </p>
       {step.cases.map((branchCase, index) => (
         <div
@@ -1019,7 +1119,9 @@ function WorkCreateFields({
         Title
         <input
           value={create.title}
-          onChange={(event) => onChange({ ...create, title: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...create, title: event.target.value })
+          }
           className={inputClass}
         />
       </label>
@@ -1045,7 +1147,8 @@ function WorkCreateFields({
         />
       </label>
       <label className="block">
-        Acceptance criteria <span className="text-zinc-500">(one per line)</span>
+        Acceptance criteria{" "}
+        <span className="text-zinc-500">(one per line)</span>
         <textarea
           rows={3}
           value={criteria}
@@ -1123,7 +1226,8 @@ function WorkTransitionFields({
           </select>
         </label>
         <label className="block">
-          Work item <span className="text-zinc-500">(empty: the run&apos;s)</span>
+          Work item{" "}
+          <span className="text-zinc-500">(empty: the run&apos;s)</span>
           <input
             value={transition.workItemId ?? ""}
             onChange={(event) =>
@@ -1203,8 +1307,12 @@ function DurationField({
   required?: boolean;
 }) {
   const parts = durationParts(value);
-  const [amount, setAmount] = useState(String(parts?.amount ?? (required ? 1 : 2)));
-  const [unit, setUnit] = useState<DurationUnit>(parts?.unit ?? (required ? "H" : "D"));
+  const [amount, setAmount] = useState(
+    String(parts?.amount ?? (required ? 1 : 2)),
+  );
+  const [unit, setUnit] = useState<DurationUnit>(
+    parts?.unit ?? (required ? "H" : "D"),
+  );
   const on = required || value !== null;
   const raw = value !== null && parts === null;
   const emit = (nextAmount: string, nextUnit: DurationUnit) =>
@@ -1268,7 +1376,9 @@ function DurationField({
         </>
       ) : (
         <span className={hint}>
-          {required ? "" : "no timeout: it waits until it's decided or the run is cancelled"}
+          {required
+            ? ""
+            : "no timeout: it waits until it's decided or the run is cancelled"}
         </span>
       )}
       <span className={hint}>(a minute to 30 days)</span>

@@ -151,6 +151,7 @@ export type {
   NextCursor,
   NextStep,
   OrganizationId,
+  ParallelStep,
   PauseAutomationData,
   PauseAutomationError,
   PauseAutomationErrors,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -1504,6 +1504,7 @@ components:
         - $ref: "#/components/schemas/BranchStep"
         - $ref: "#/components/schemas/EndStep"
         - $ref: "#/components/schemas/WorkStep"
+        - $ref: "#/components/schemas/ParallelStep"
     TaskStep:
       type: object
       additionalProperties: false
@@ -1669,6 +1670,43 @@ components:
         type: { type: string, const: end }
         outcome: { type: string, enum: [succeeded, failed] }
         message: { type: string, maxLength: 1000 }
+    ParallelStep:
+      type: object
+      additionalProperties: false
+      required: [type, branches]
+      description: |
+        Runs its branches at once (`../docs/workflows.md`, Running steps in
+        parallel): each branch starts at the step it names and goes on by
+        its steps' own `next`, a step with no `next` ending the branch,
+        succeeded, and a failure that would fail the run failing the
+        branch. A branch's steps are its own: no step is reached from two
+        branches, or from a branch and outside it. With `join: all` (the
+        default) it goes on to `next` once every branch succeeded, to
+        `onFailure` as soon as one fails; with `any`, to `next` as soon as
+        one succeeds, to `onFailure` once all failed. Whatever still runs
+        in the other branches is then cancelled. At most 3 deep.
+      properties:
+        type: { type: string, const: parallel }
+        branches:
+          type: array
+          minItems: 2
+          maxItems: 10
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/StepKey" }
+        join:
+          type: string
+          enum: [all, any]
+          default: all
+        next:
+          description: When it's joined; none ends the run (or the branch it's in), succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onFailure:
+          description: When it failed; none fails the run (or the branch it's in) with the branch's failure.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
     WorkStep:
       type: object
       additionalProperties: false
@@ -1884,7 +1922,7 @@ components:
           format: uuid
         status: { $ref: "#/components/schemas/WorkflowRunStatus" }
         currentStep:
-          description: The step running or waiting; null once it ended.
+          description: The step running or waiting (a parallel step while its branches run); null once it ended.
           type: [string, "null"]
         serviceAccountId: { type: string, format: uuid }
         repositoryLinkId:
@@ -1907,7 +1945,7 @@ components:
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
     WorkflowStepRunStatus:
       type: string
-      description: "`running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run."
+      description: "`running`: its task is; `waiting`: a wait, an approval, an event step or a parallel step's branches; `completed`; `cancelled` with the run, or with its branch."
       enum: [running, waiting, completed, cancelled]
     WorkflowStepRunResponse:
       type: object
@@ -1917,6 +1955,9 @@ components:
           key,
           type,
           status,
+          parentStepRunId,
+          branch,
+          branches,
           taskId,
           event,
           result,
@@ -1931,8 +1972,31 @@ components:
           description: A task step's `task.create` idempotency key; an approval's ID for deciding it.
         key: { type: string }
         type:
-          { type: string, enum: [task, wait, approval, event, branch, end, work] }
+          {
+            type: string,
+            enum: [task, wait, approval, event, branch, end, work, parallel],
+          }
         status: { $ref: "#/components/schemas/WorkflowStepRunStatus" }
+        parentStepRunId:
+          description: The parallel step's run whose branch it's in; null outside any branch.
+          type: [string, "null"]
+          format: uuid
+        branch:
+          description: The branch it's in (the step the branch starts at); null outside any branch.
+          type: [string, "null"]
+        branches:
+          description: A parallel step's branches and how each went; null for other steps.
+          oneOf:
+            - type: "null"
+            - type: array
+              items:
+                type: object
+                required: [key, status]
+                properties:
+                  key: { type: string }
+                  status:
+                    type: string
+                    enum: [running, succeeded, failed, cancelled]
         taskId:
           type: [string, "null"]
           format: uuid

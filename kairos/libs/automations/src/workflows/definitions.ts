@@ -42,6 +42,8 @@ const DAY = 24 * 60 * MINUTE;
 const MIN_DURATION = MINUTE;
 const MAX_DURATION = 30 * DAY;
 const MAX_CONDITION_DEPTH = 5;
+/** Parallel steps inside parallel steps' branches, at most this deep. */
+export const MAX_PARALLEL_DEPTH = 3;
 
 /** The results each type of step has, for `steps.<key>.<result>`. */
 export const STEP_RESULTS: Record<StepType, readonly string[]> = {
@@ -52,6 +54,7 @@ export const STEP_RESULTS: Record<StepType, readonly string[]> = {
   branch: ['outcome'],
   end: ['outcome'],
   work: ['outcome', 'workItemId', 'status', 'failureReason'],
+  parallel: ['outcome', 'branch'],
 };
 
 /**
@@ -149,6 +152,7 @@ function targetsOf(step: WorkflowStep): { pointer: string; key: string }[] {
       named.push(['otherwise', step.otherwise]);
       break;
     case 'work':
+    case 'parallel':
       named.push(['next', step.next], ['onFailure', step.onFailure]);
       break;
     case 'end':
@@ -340,6 +344,27 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
     if (step.type === 'event') {
       problems.push(...eventStepProblems(step, at, steps));
     }
+    if (step.type === 'parallel') {
+      step.branches.forEach((branch, index) => {
+        if (!(branch in steps)) {
+          problems.push({
+            pointer: `${at}/branches/${index}`,
+            detail: `There's no step ${branch}.`,
+          });
+        } else if (branch === key) {
+          problems.push({
+            pointer: `${at}/branches/${index}`,
+            detail: `${key} can't be one of its own branches.`,
+          });
+        }
+      });
+      if (new Set(step.branches).size !== step.branches.length) {
+        problems.push({
+          pointer: `${at}/branches`,
+          detail: 'Each branch is named once.',
+        });
+      }
+    }
     if (step.type === 'branch') {
       step.cases.forEach((entry, index) =>
         problems.push(
@@ -379,7 +404,10 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
     const key = queue.pop()!;
     if (reached.has(key)) continue;
     reached.add(key);
-    queue.push(...targetsOf(steps[key]).map((target) => target.key));
+    queue.push(
+      ...targetsOf(steps[key]).map((target) => target.key),
+      ...branchesOf(steps[key]),
+    );
   }
   for (const key of Object.keys(steps)) {
     if (!reached.has(key)) {
@@ -389,6 +417,8 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
       });
     }
   }
+  if (problems.length > 0) return problems;
+  problems.push(...laneProblems(definition));
   const loop = branchLoop(steps);
   if (loop) {
     problems.push({
@@ -396,6 +426,60 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
       detail: `${loop.join(' → ')} loops through branches alone: put a task, wait, event, approval or work step in the loop.`,
     });
   }
+  return problems;
+}
+
+/** A parallel step's branches (the steps each starts at); none for other steps. */
+export function branchesOf(step: WorkflowStep): readonly string[] {
+  return step.type === 'parallel' ? step.branches : [];
+}
+
+/**
+ * The paths a definition's steps are on, each step on exactly one: the
+ * main path from `start`, and each parallel step's branches from the step
+ * a branch starts at. A step reached from two paths is a problem (a
+ * branch's steps are its own, docs/workflows.md, Running steps in
+ * parallel), as are parallel steps more than `MAX_PARALLEL_DEPTH` deep.
+ */
+function laneProblems(definition: WorkflowDefinition): Problem[] {
+  const { steps } = definition;
+  const problems: Problem[] = [];
+  const laneOf = new Map<string, string>();
+  const describe = (lane: string) => {
+    if (lane === '') return "the workflow's main path";
+    const [parallel, branch] = lane.split('\u0000').slice(-2);
+    return `${parallel}'s branch ${branch}`;
+  };
+  const visit = (start: string, lane: string, depth: number) => {
+    const queue = [start];
+    while (queue.length > 0) {
+      const key = queue.pop()!;
+      const known = laneOf.get(key);
+      if (known === lane) continue;
+      if (known !== undefined) {
+        problems.push({
+          pointer: `/definition/steps/${key}`,
+          detail: `${key} is on ${describe(known)} and on ${describe(lane)}: a branch's steps are its own.`,
+        });
+        continue;
+      }
+      laneOf.set(key, lane);
+      const step = steps[key];
+      queue.push(...targetsOf(step).map((target) => target.key));
+      if (step.type !== 'parallel') continue;
+      if (depth + 1 > MAX_PARALLEL_DEPTH) {
+        problems.push({
+          pointer: `/definition/steps/${key}`,
+          detail: `Parallel steps are at most ${MAX_PARALLEL_DEPTH} deep.`,
+        });
+        continue;
+      }
+      for (const branch of step.branches) {
+        visit(branch, `${lane}\u0000${key}\u0000${branch}`, depth + 1);
+      }
+    }
+  };
+  visit(definition.start, '', 0);
   return problems;
 }
 

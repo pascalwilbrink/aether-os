@@ -30,6 +30,9 @@ import {
   renameStep,
   stepExits,
   withExit,
+  stepSummary,
+  stepDepths,
+  branchesText,
 } from "./workflows";
 
 const triage: WorkflowDefinition = {
@@ -327,9 +330,7 @@ describe("the step-by-step editor", () => {
       ["next", "done"],
       ["onRejected", "stop"],
     ]);
-    expect(withExit(step, "onRejected", null)).not.toHaveProperty(
-      "onRejected",
-    );
+    expect(withExit(step, "onRejected", null)).not.toHaveProperty("onRejected");
     const branch: WorkflowStep = {
       type: "branch",
       cases: [{ when: { field: "a", equals: "b" }, next: "x" }],
@@ -435,5 +436,91 @@ describe("fieldSuggestions", () => {
     expect(names).toContain("steps.merged.pullRequest.state");
     expect(names).not.toContain("steps.check.outcome");
     expect(names).toContain("run.id");
+  });
+});
+
+describe("parallel steps", () => {
+  it("adds one with two task steps of their own as its branches", () => {
+    const { definition, key } = addStepAfter(
+      { start: "", steps: {} },
+      "parallel",
+      null,
+      "agent-1",
+    );
+    expect(key).toBe("parallel");
+    expect(definition.start).toBe("parallel");
+    expect(definition.steps.parallel).toEqual({
+      type: "parallel",
+      branches: ["task", "task-2"],
+      join: "all",
+    });
+    expect(definition.steps.task).toMatchObject({
+      type: "task",
+      task: { agentId: "agent-1" },
+    });
+    expect(stepSummary(definition.steps.parallel)).toBe(
+      "Runs 2 branches at once (task, task-2), going on when every one succeeded.",
+    );
+  });
+
+  it("treats branches as exits: renamed with their step, removed with none", () => {
+    const definition = {
+      start: "both",
+      steps: {
+        both: {
+          type: "parallel" as const,
+          branches: ["a", "b"],
+          join: "any" as const,
+          next: "done",
+        },
+        a: { type: "wait" as const, duration: "PT1H" },
+        b: { type: "wait" as const, duration: "PT1H" },
+        done: { type: "end" as const, outcome: "succeeded" as const },
+      },
+    };
+    expect(stepExits(definition.steps.both)).toEqual([
+      { label: "one succeeded", field: "next", to: "done" },
+      { label: "failed", field: "onFailure", to: null },
+      { label: "branch 1", field: "branch:0", to: "a" },
+      { label: "branch 2", field: "branch:1", to: "b" },
+    ]);
+    const renamed = renameStep(definition, "a", "review");
+    expect(
+      "definition" in renamed && renamed.definition.steps.both,
+    ).toMatchObject({ branches: ["review", "b"] });
+    expect(withExit(definition.steps.both, "branch:1", null)).toMatchObject({
+      branches: ["a"],
+    });
+    expect(
+      stepOutline(definition).map((step) => [step.key, step.reachable]),
+    ).toEqual([
+      ["both", true],
+      ["done", true],
+      ["a", true],
+      ["b", true],
+    ]);
+  });
+
+  it("indents branch steps on the run page and says how branches went", () => {
+    const step = (id: string, parentStepRunId: string | null) =>
+      ({ id, parentStepRunId }) as never;
+    const depths = stepDepths([
+      step("outer", null),
+      step("inner", "outer"),
+      step("api", "inner"),
+      step("docs", "outer"),
+    ]);
+    expect(Object.fromEntries(depths)).toEqual({
+      outer: 0,
+      inner: 1,
+      api: 2,
+      docs: 1,
+    });
+    expect(
+      branchesText([
+        { key: "api", status: "succeeded" },
+        { key: "ui", status: "running" },
+      ]),
+    ).toBe("api: succeeded; ui: running");
   });
 });

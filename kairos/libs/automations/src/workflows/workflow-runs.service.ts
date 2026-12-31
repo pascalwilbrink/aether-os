@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, type Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -39,7 +39,13 @@ import {
   type WorkflowRunFailure,
   type WorkflowRunWorkContext,
 } from './workflow-run.entity.js';
-import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
+import {
+  laneOf,
+  MAIN_PATH,
+  WorkflowStepRunEntity,
+  type BranchState,
+  type StepLane,
+} from './workflow-step-run.entity.js';
 import { WorkflowTaskCancellations } from './workflow-task-cancellations.js';
 import {
   WorkflowArchivedError,
@@ -56,6 +62,7 @@ type TaskStep = Extract<WorkflowStep, { type: 'task' }>;
 type ApprovalStep = Extract<WorkflowStep, { type: 'approval' }>;
 type EventStep = Extract<WorkflowStep, { type: 'event' }>;
 type WorkStep = Extract<WorkflowStep, { type: 'work' }>;
+type ParallelStep = Extract<WorkflowStep, { type: 'parallel' }>;
 
 /** Where a step goes next: another step (or none: the run succeeds), or the run fails. */
 type Next = { step: string | null } | { failure: WorkflowRunFailure };
@@ -275,17 +282,8 @@ export class WorkflowRunsService {
     }
   }
 
-  /** Ends a running run as cancelled, its current step and task too. */
+  /** Ends a running run as cancelled, its steps still going and their tasks too (`end`). */
   private async cancelRun(run: WorkflowRunEntity, now: Date): Promise<void> {
-    const step = run.currentStepRunId
-      ? await this.stepRuns.findOneBy({ id: run.currentStepRunId })
-      : null;
-    if (step && (step.status === 'running' || step.status === 'waiting')) {
-      step.status = 'cancelled';
-      step.endedAt = now;
-      await this.stepRuns.save(step);
-      if (step.taskId) await this.cancelTask(run, step.taskId);
-    }
     await this.end(run, 'cancelled', null, now);
   }
 
@@ -314,11 +312,7 @@ export class WorkflowRunsService {
     if (!step || step.type !== 'approval') {
       throw new NotFoundException(`Approval ${stepRunId} not found`);
     }
-    if (
-      run.status !== 'running' ||
-      step.status !== 'waiting' ||
-      run.currentStepRunId !== step.id
-    ) {
+    if (run.status !== 'running' || step.status !== 'waiting') {
       throw new WorkflowStepNotWaitingError(stepRunId);
     }
     const definition = await this.workflows.definitionOf(run.workflowVersionId);
@@ -337,34 +331,46 @@ export class WorkflowRunsService {
     return this.detail(run);
   }
 
-  /** IDs of running runs whose wait or approval is due at `now` (`WorkflowRunner`). */
+  /**
+   * IDs of waiting steps of running runs whose wait, approval or event
+   * timeout is due at `now` (`WorkflowRunner`): several per run when its
+   * branches run in parallel.
+   */
   async due(now: Date, limit: number): Promise<string[]> {
-    const due = await this.runs.find({
-      select: { id: true },
-      where: { status: 'running', wakeAt: LessThanOrEqual(now) },
-      order: { wakeAt: 'ASC', id: 'ASC' },
-      take: limit,
-    });
-    return due.map((run) => run.id);
+    const due = await this.stepRuns
+      .createQueryBuilder('step')
+      .select('step.id', 'id')
+      .innerJoin(WorkflowRunEntity, 'run', 'run.id = step.runId')
+      .where("step.status = 'waiting'")
+      .andWhere('step.wakeAt <= :now', { now })
+      .andWhere("run.status = 'running'")
+      .orderBy('step.wakeAt', 'ASC')
+      .addOrderBy('step.id', 'ASC')
+      .limit(limit)
+      .getRawMany<{ id: string }>();
+    return due.map((step) => step.id);
   }
 
   /**
-   * A due run's wait ends, or its approval times out (`WorkflowRunner`, in
-   * its transaction): locked `SKIP LOCKED`, so instances share the work.
-   * Whether it was still due.
+   * A due step's wait ends, or its approval or event times out
+   * (`WorkflowRunner`, in its transaction): the run locked `SKIP LOCKED`,
+   * so instances share the work. Whether it was still due.
    */
-  async wake(runId: string, now: Date): Promise<boolean> {
+  async wake(stepRunId: string, now: Date): Promise<boolean> {
+    const unlocked = await this.stepRuns.findOneBy({ id: stepRunId });
+    if (!unlocked) return false;
     const run = await this.runs
       .createQueryBuilder('run')
       .setLock('pessimistic_write')
       .setOnLocked('skip_locked')
-      .where('run.id = :runId', { runId })
+      .where('run.id = :runId', { runId: unlocked.runId })
       .andWhere("run.status = 'running'")
-      .andWhere('run.wakeAt <= :now', { now })
       .getOne();
-    if (!run?.currentStepRunId) return false;
-    const step = await this.stepRuns.findOneBy({ id: run.currentStepRunId });
-    if (step?.status !== 'waiting') return false;
+    if (!run) return false;
+    const step = await this.stepRuns.findOneByOrFail({ id: stepRunId });
+    if (step.status !== 'waiting' || !step.wakeAt || step.wakeAt > now) {
+      return false;
+    }
     const definition = await this.workflows.definitionOf(run.workflowVersionId);
     const defined = definition.steps[step.key];
     if (defined.type === 'wait') {
@@ -438,7 +444,6 @@ export class WorkflowRunsService {
       .andWhere('step.event = :name', { name: entry.event })
       .andWhere("run.status = 'running'")
       .andWhere('run.projectId IN (:...projectIds)', { projectIds })
-      .andWhere('run.currentStepRunId = step.id')
       .orderBy('step.startedAt', 'ASC')
       .getMany();
     for (const candidate of waiting) {
@@ -448,13 +453,7 @@ export class WorkflowRunsService {
         lock: { mode: 'pessimistic_write' },
       });
       const step = await this.stepRuns.findOneByOrFail({ id: candidate.id });
-      if (
-        run?.status !== 'running' ||
-        run.currentStepRunId !== step.id ||
-        step.status !== 'waiting'
-      ) {
-        continue;
-      }
+      if (run?.status !== 'running' || step.status !== 'waiting') continue;
       const definition = await this.workflows.definitionOf(
         run.workflowVersionId,
       );
@@ -716,28 +715,29 @@ export class WorkflowRunsService {
     step.endedAt = now;
     await this.stepRuns.save(step);
     run.results = { ...run.results, [step.key]: result };
-    run.wakeAt = null;
     if ('failure' in next) {
-      await this.end(run, 'failed', next.failure, now);
+      await this.laneEnded(run, definition, laneOf(step), next.failure, now);
       return;
     }
-    await this.proceed(run, definition, next, now);
+    await this.proceed(run, definition, next, now, laneOf(step));
   }
 
   /**
-   * Runs steps from `next` until one waits or the run ends, then saves the
-   * run (its revision moved on).
+   * Runs steps from `next` on one path (the main path, or a parallel
+   * step's branch) until one waits or the path ends, then saves the run
+   * (its revision moved on). A path that ends goes to `laneEnded`.
    */
   private async proceed(
     run: WorkflowRunEntity,
     definition: WorkflowDefinition,
     next: { step: string | null },
     now: Date,
+    lane: StepLane = MAIN_PATH,
   ): Promise<void> {
     let key = next.step;
     for (;;) {
       if (key === null) {
-        await this.end(run, 'succeeded', null, now);
+        await this.laneEnded(run, definition, lane, null, now);
         return;
       }
       if (run.stepCount >= MAX_STEP_RUNS) {
@@ -755,9 +755,17 @@ export class WorkflowRunsService {
       }
       const step = definition.steps[key];
       run.stepCount += 1;
-      const stepRun = this.mapper.toStepRunEntity(run, key, step.type, now);
-      run.currentStep = key;
-      run.currentStepRunId = stepRun.id;
+      const stepRun = this.mapper.toStepRunEntity(
+        run,
+        key,
+        step.type,
+        now,
+        lane,
+      );
+      if (lane.parentStepRunId === null) {
+        run.currentStep = key;
+        run.currentStepRunId = stepRun.id;
+      }
       const scope = scopeOf(run);
       switch (step.type) {
         case 'task': {
@@ -774,9 +782,10 @@ export class WorkflowRunsService {
               key = step.onFailure;
               continue;
             }
-            await this.end(
+            await this.laneEnded(
               run,
-              'failed',
+              definition,
+              lane,
               {
                 code: 'STEP_FAILED',
                 message: `${key} names no agent, and no work was assigned to one.`,
@@ -800,7 +809,7 @@ export class WorkflowRunsService {
           return;
         }
         case 'work': {
-          const command = workCommand(run, step, scope);
+          const command = workCommand(run, step, scope, key);
           if ('refused' in command) {
             // Nothing to send: no work item to move, or not an ID.
             await this.record(
@@ -818,9 +827,10 @@ export class WorkflowRunsService {
               key = step.onFailure;
               continue;
             }
-            await this.end(
+            await this.laneEnded(
               run,
-              'failed',
+              definition,
+              lane,
               { code: 'STEP_FAILED', message: command.message, stepKey: key },
               now,
             );
@@ -847,7 +857,6 @@ export class WorkflowRunsService {
           stepRun.wakeAt = wait
             ? new Date(now.getTime() + durationMs(wait)!)
             : null;
-          run.wakeAt = stepRun.wakeAt;
           await this.stepRuns.insert(stepRun);
           await this.save(run, now);
           if (step.type === 'approval') {
@@ -879,7 +888,6 @@ export class WorkflowRunsService {
           stepRun.wakeAt = step.timeout
             ? new Date(now.getTime() + durationMs(step.timeout)!)
             : null;
-          run.wakeAt = stepRun.wakeAt;
           await this.stepRuns.insert(stepRun);
           await this.save(run, now);
           return;
@@ -899,9 +907,10 @@ export class WorkflowRunsService {
         }
         case 'end': {
           await this.record(run, stepRun, { outcome: step.outcome }, now);
-          await this.end(
+          await this.laneEnded(
             run,
-            step.outcome,
+            definition,
+            lane,
             step.outcome === 'failed'
               ? {
                   code: 'END',
@@ -913,6 +922,147 @@ export class WorkflowRunsService {
           );
           return;
         }
+        case 'parallel': {
+          await this.startBranches(run, definition, step, stepRun, now);
+          return;
+        }
+      }
+    }
+  }
+
+  /**
+   * A parallel step starts its branches, one after another in this
+   * transaction, each running until it waits or ends. One that decides
+   * the step (an `any` branch done at once, an `all` branch failing at
+   * once) stops the rest from starting: they're cancelled with it.
+   */
+  private async startBranches(
+    run: WorkflowRunEntity,
+    definition: WorkflowDefinition,
+    step: ParallelStep,
+    stepRun: WorkflowStepRunEntity,
+    now: Date,
+  ): Promise<void> {
+    stepRun.status = 'waiting';
+    stepRun.branches = step.branches.map((key) => ({
+      key,
+      status: 'running',
+    }));
+    await this.stepRuns.insert(stepRun);
+    for (const branch of step.branches) {
+      const parallel = await this.stepRuns.findOneByOrFail({ id: stepRun.id });
+      if (parallel.status !== 'waiting' || run.status !== 'running') return;
+      await this.proceed(run, definition, { step: branch }, now, {
+        parentStepRunId: stepRun.id,
+        branch,
+      });
+    }
+  }
+
+  /**
+   * A path ended: succeeded (`failed` null) or with a failure. The main
+   * path ends the run. A branch records how it went on its parallel step,
+   * which goes on when that decides it: with `join: all`, every branch
+   * succeeded (`next`) or one failed (`onFailure`, else its failure fails
+   * the path the parallel step is on); with `any`, one succeeded or all
+   * failed. The other branches' steps still going are then cancelled.
+   */
+  private async laneEnded(
+    run: WorkflowRunEntity,
+    definition: WorkflowDefinition,
+    lane: StepLane,
+    failed: WorkflowRunFailure | null,
+    now: Date,
+  ): Promise<void> {
+    if (lane.parentStepRunId === null) {
+      await this.end(run, failed ? 'failed' : 'succeeded', failed, now);
+      return;
+    }
+    const parallel = await this.stepRuns.findOneByOrFail({
+      id: lane.parentStepRunId,
+    });
+    if (parallel.status !== 'waiting') {
+      await this.save(run, now);
+      return;
+    }
+    const branches: BranchState[] = (parallel.branches ?? []).map((branch) =>
+      branch.key === lane.branch
+        ? {
+            ...branch,
+            status: failed ? 'failed' : 'succeeded',
+            failure: failed,
+          }
+        : branch,
+    );
+    const defined = definition.steps[parallel.key] as ParallelStep;
+    const decided =
+      (defined.join ?? 'all') === 'all'
+        ? failed
+          ? 'failed'
+          : branches.every((branch) => branch.status === 'succeeded')
+            ? 'succeeded'
+            : null
+        : !failed
+          ? 'succeeded'
+          : branches.every((branch) => branch.status === 'failed')
+            ? 'failed'
+            : null;
+    if (decided === null) {
+      parallel.branches = branches;
+      await this.stepRuns.save(parallel);
+      await this.save(run, now);
+      return;
+    }
+    parallel.branches = branches.map((branch) =>
+      branch.status === 'running'
+        ? { ...branch, status: 'cancelled' as const }
+        : branch,
+    );
+    await this.cancelSteps(run, { parentStepRunId: parallel.id }, now);
+    await this.complete(
+      run,
+      definition,
+      parallel,
+      { outcome: decided, branch: lane.branch },
+      decided === 'succeeded'
+        ? { step: defined.next ?? null }
+        : defined.onFailure
+          ? { step: defined.onFailure }
+          : { failure: failed! },
+      now,
+    );
+  }
+
+  /**
+   * Cancels a run's steps still going (running or waiting): all of them,
+   * or a parallel step's branches' (`parentStepRunId`), with their tasks
+   * (`task.cancel`) and, for a parallel step, its own branches' steps.
+   */
+  private async cancelSteps(
+    run: WorkflowRunEntity,
+    which: { parentStepRunId?: string },
+    now: Date,
+  ): Promise<void> {
+    const going = await this.stepRuns.find({
+      where: [
+        { runId: run.id, status: 'running', ...which },
+        { runId: run.id, status: 'waiting', ...which },
+      ],
+    });
+    for (const step of going) {
+      step.status = 'cancelled';
+      step.endedAt = now;
+      if (step.branches) {
+        step.branches = step.branches.map((branch) =>
+          branch.status === 'running'
+            ? { ...branch, status: 'cancelled' as const }
+            : branch,
+        );
+      }
+      await this.stepRuns.save(step);
+      if (step.taskId) await this.cancelTask(run, step.taskId);
+      if (step.type === 'parallel' && which.parentStepRunId !== undefined) {
+        await this.cancelSteps(run, { parentStepRunId: step.id }, now);
       }
     }
   }
@@ -937,11 +1087,11 @@ export class WorkflowRunsService {
     failed: WorkflowRunFailure | null,
     now: Date,
   ): Promise<void> {
+    await this.cancelSteps(run, {}, now);
     run.status = status;
     run.failure = failed;
     run.currentStep = null;
     run.currentStepRunId = null;
-    run.wakeAt = null;
     run.endedAt = now;
     await this.save(run, now);
     await this.events.emit({
@@ -1132,6 +1282,7 @@ export function workCommand(
   run: WorkflowRunEntity,
   step: WorkStep,
   scope: Scope,
+  key = run.currentStep ?? '',
 ): WorkCommand {
   if (step.create) {
     const create = step.create;
@@ -1141,7 +1292,7 @@ export function workCommand(
     if (parentId && !UUID.test(parentId)) {
       return {
         refused: 'INVALID_WORK_ITEM_ID',
-        message: `The parent of ${run.currentStep}'s work isn't a work item's ID.`,
+        message: `The parent of ${key}'s work isn't a work item's ID.`,
       };
     }
     const criteria = (create.acceptanceCriteria ?? [])
@@ -1187,13 +1338,13 @@ export function workCommand(
   if (!workItemId) {
     return {
       refused: 'WORK_ITEM_REQUIRED',
-      message: `${run.currentStep} names no work item, and the run isn't for one.`,
+      message: `${key} names no work item, and the run isn't for one.`,
     };
   }
   if (!UUID.test(workItemId)) {
     return {
       refused: 'INVALID_WORK_ITEM_ID',
-      message: `${run.currentStep}'s work item isn't a work item's ID.`,
+      message: `${key}'s work item isn't a work item's ID.`,
     };
   }
   return {

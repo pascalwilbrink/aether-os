@@ -13,10 +13,12 @@ import {
 import { requireOrganization } from "@/lib/auth/current";
 import { formatTime } from "@/lib/tasks";
 import {
+  branchesText,
   conditionText,
   resultEntries,
   runFailureText,
   startedByText,
+  stepDepths,
   stepRunStatus,
   waitingApprovals,
   workflowRunStatus,
@@ -75,6 +77,8 @@ async function RunView({ params }: Props) {
   const status = workflowRunStatus(run.status);
   const failure = runFailureText(run.failure);
   const approvals = new Set(waitingApprovals(run.steps).map(({ id }) => id));
+  const depths = stepDepths(run.steps);
+  const keyOf = new Map(run.steps.map((step) => [step.id, step.key]));
 
   return (
     <div className="space-y-6">
@@ -154,9 +158,13 @@ async function RunView({ params }: Props) {
               const defined = definition?.steps[step.key];
               const title =
                 defined && defined.type === "approval" ? defined.title : null;
+              const depth = depths.get(step.id) ?? 0;
               return (
                 <li
                   key={step.id}
+                  style={
+                    depth ? { marginLeft: `${depth * 1.5}rem` } : undefined
+                  }
                   className={`rounded-lg border p-3 text-sm ${
                     approvals.has(step.id)
                       ? "border-amber-300 dark:border-amber-800"
@@ -178,6 +186,17 @@ async function RunView({ params }: Props) {
                       {step.endedAt ? ` – ${formatTime(step.endedAt)}` : ""}
                     </span>
                   </p>
+                  {step.parentStepRunId ? (
+                    <p className={muted}>
+                      In {keyOf.get(step.parentStepRunId) ?? "a parallel step"}
+                      &apos;s branch {step.branch}.
+                    </p>
+                  ) : null}
+                  {step.branches ? (
+                    <p className={muted}>
+                      Branches: {branchesText(step.branches)}.
+                    </p>
+                  ) : null}
                   {step.taskId ? (
                     <p>
                       <Link
