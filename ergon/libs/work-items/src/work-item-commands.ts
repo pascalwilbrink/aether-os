@@ -18,10 +18,12 @@ import {
   type Principal,
 } from '@ergon/core';
 
+import { WorkAssignmentsService } from './work-assignments.service.js';
 import { WorkItemsService } from './work-items.service.js';
 
 type WorkItemCreate = ErgonCommandPayloads['work-item.create'];
 type WorkItemTransition = ErgonCommandPayloads['work-item.transition'];
+type WorkItemAssign = ErgonCommandPayloads['work-item.assign'];
 
 /** The command's payload, its work item checked against the HTTP API's schema. */
 const zWorkItemCreate = z.strictObject({
@@ -34,6 +36,19 @@ const zWorkItemTransition = z.strictObject({
   automationId: z.uuid().nullish(),
   workItemId: z.uuid(),
   action: zWorkItemTransitionRequest.shape.action,
+  reason: z.string().max(2000).nullish(),
+});
+
+/** The assign command's payload, its assignment one the HTTP API takes. */
+const zWorkItemAssign = z.strictObject({
+  automationId: z.uuid().nullish(),
+  workItemId: z.uuid(),
+  assignee: z.strictObject({
+    kind: z.enum(['person', 'team', 'agent', 'council']),
+    id: z.uuid(),
+    versionId: z.uuid().nullish(),
+  }),
+  role: z.enum(['responsible', 'contributor', 'reviewer', 'observer']),
   reason: z.string().max(2000).nullish(),
 });
 
@@ -65,6 +80,7 @@ export class WorkItemCommands {
 
   constructor(
     private readonly items: WorkItemsService,
+    private readonly assignments: WorkAssignmentsService,
     private readonly events: ErgonEvents,
   ) {}
 
@@ -173,6 +189,119 @@ export class WorkItemCommands {
         },
       });
     }
+  }
+
+  /**
+   * The `work-item.assign` command: the assignment made as the sending
+   * service (`WorkAssignmentsService.assignByCommand`), answered with
+   * `work-item.assign-completed` (`changed` false when the assignee already
+   * held the role), or `work-item.assign-rejected` for one that can never
+   * succeed. Redelivery is the inbox's to deduplicate.
+   */
+  @OnDomainEvent('commands.work-item.assign')
+  async onAssign(command: DomainEvent<WorkItemAssign>): Promise<void> {
+    const organizationId = command.organizationId;
+    if (!organizationId) {
+      this.logger.warn(
+        `work-item.assign ${command.eventId} without an organization; dropped`,
+      );
+      return;
+    }
+    const payload = command.payload as Partial<WorkItemAssign> | undefined;
+    const automationId =
+      typeof payload?.automationId === 'string' ? payload.automationId : null;
+    const workItemId =
+      typeof payload?.workItemId === 'string' &&
+      z.uuid().safeParse(payload.workItemId).success
+        ? payload.workItemId
+        : null;
+    try {
+      const done = await this.assign(organizationId, command);
+      const { assignment } = done;
+      await this.events.emit({
+        eventType: 'work-item.assign-completed',
+        aggregateId: assignment.id,
+        aggregateVersion: assignment.status === 'active' ? 1 : 2,
+        organizationId,
+        projectId: done.projectId,
+        payload: {
+          idempotencyKey: command.eventId,
+          automationId,
+          workItemId: assignment.workItemId,
+          assignmentId: assignment.id,
+          assignee: {
+            kind: assignment.assigneeKind,
+            id: assignment.assigneeId,
+            versionId: assignment.assigneeVersionId ?? null,
+          },
+          role: assignment.role,
+          changed: done.changed,
+        },
+      });
+    } catch (error) {
+      const rejection = rejectionOf(error);
+      if (!rejection) {
+        throw error;
+      }
+      this.logger.warn(
+        `work-item.assign ${command.eventId} rejected: ${rejection.code}`,
+      );
+      await this.events.emit({
+        eventType: 'work-item.assign-rejected',
+        aggregateId: command.eventId,
+        aggregateVersion: 1,
+        organizationId,
+        projectId: command.projectId ?? null,
+        payload: {
+          idempotencyKey: command.eventId,
+          automationId,
+          workItemId,
+          code: rejection.code,
+          message: rejection.message,
+        },
+      });
+    }
+  }
+
+  /** Assigns as the sending service, in a savepoint (as `create`). */
+  @Transactional({ propagation: Propagation.NESTED })
+  private async assign(
+    organizationId: string,
+    command: DomainEvent<WorkItemAssign>,
+  ) {
+    const actor = senderOf(command, 'work-item.assign');
+    const parsed = zWorkItemAssign.safeParse(command.payload);
+    if (!parsed.success) {
+      throw validationRejection(parsed.error);
+    }
+    const { workItemId, assignee, role, reason } = parsed.data;
+    const done = await runAsPrincipal(
+      servicePrincipal(actor.sub, organizationId),
+      () =>
+        this.assignments.assignByCommand(
+          organizationId,
+          workItemId,
+          {
+            assignee: {
+              kind: assignee.kind,
+              id: assignee.id,
+              ...(assignee.versionId ? { versionId: assignee.versionId } : {}),
+            },
+            role,
+            ...(reason ? { reason } : {}),
+          },
+          actor,
+          command.eventId,
+        ),
+    );
+    if (command.projectId && done.projectId !== command.projectId) {
+      // A project's sender assigns only its project's work (rolled back here).
+      throw new Rejection(
+        'NOT_FOUND',
+        `Work item ${workItemId} isn't in project ${command.projectId}.`,
+      );
+    }
+    return done;
   }
 
   /** Applies the transition as the sending service, in a savepoint (as `create`). */

@@ -225,6 +225,7 @@ export type {
   WorkflowVersionRequest,
   WorkflowVersionResponse,
   WorkflowVersionStatus,
+  WorkflowWorkAssign,
   WorkflowWorkCreate,
   WorkflowWorkTransition,
   WorkStep,

@@ -418,7 +418,9 @@ function StepFields({
         />
       );
     case "work":
-      return <WorkFields step={step} onChange={onChange} />;
+      return (
+        <WorkFields step={step} onChange={onChange} agents={options.agents} />
+      );
     case "end":
       return <EndFields step={step} onChange={onChange} />;
     case "parallel":
@@ -983,56 +985,213 @@ const WORK_ACTIONS = [
 
 type WorkCreate = NonNullable<Step<"work">["create"]>;
 type WorkTransition = NonNullable<Step<"work">["transition"]>;
+type WorkAssign = NonNullable<Step<"work">["assign"]>;
+type WorkKind = "create" | "transition" | "assign";
+
+const WORK_KINDS: { kind: WorkKind; label: string }[] = [
+  { kind: "create", label: "Create a work item" },
+  { kind: "transition", label: "Move a work item" },
+  { kind: "assign", label: "Assign a work item" },
+];
 
 function WorkFields({
   step,
   onChange,
+  agents,
 }: {
   step: Step<"work">;
   onChange: OnStep<"work">;
+  agents: { id: string; name: string }[];
 }) {
-  const creates = !step.transition;
-  const setKind = (kind: "create" | "transition") => {
+  const kind: WorkKind = step.transition
+    ? "transition"
+    : step.assign
+      ? "assign"
+      : "create";
+  const setKind = (next: WorkKind) => {
     const rest: Step<"work"> = { ...step };
     delete rest.create;
     delete rest.transition;
+    delete rest.assign;
     onChange(
-      kind === "create"
+      next === "create"
         ? { ...rest, create: { type: "task", title: "Follow up" } }
-        : { ...rest, transition: { action: "complete" } },
+        : next === "transition"
+          ? { ...rest, transition: { action: "complete" } }
+          : {
+              ...rest,
+              assign: {
+                assignee: { kind: "agent", id: agents[0]?.id ?? "" },
+              },
+            },
     );
   };
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap gap-4">
-        <label className="flex items-center gap-1">
-          <input
-            type="radio"
-            checked={creates}
-            onChange={() => setKind("create")}
-          />
-          Create a work item
-        </label>
-        <label className="flex items-center gap-1">
-          <input
-            type="radio"
-            checked={!creates}
-            onChange={() => setKind("transition")}
-          />
-          Move a work item
-        </label>
+        {WORK_KINDS.map((option) => (
+          <label key={option.kind} className="flex items-center gap-1">
+            <input
+              type="radio"
+              checked={kind === option.kind}
+              onChange={() => setKind(option.kind)}
+            />
+            {option.label}
+          </label>
+        ))}
       </div>
-      {creates ? (
+      {kind === "create" ? (
         <WorkCreateFields
           create={step.create ?? { type: "task", title: "" }}
           onChange={(create) => onChange({ ...step, create })}
         />
-      ) : (
+      ) : kind === "transition" ? (
         <WorkTransitionFields
           transition={step.transition ?? { action: "complete" }}
           onChange={(transition) => onChange({ ...step, transition })}
         />
+      ) : (
+        <WorkAssignFields
+          assign={step.assign ?? { assignee: { kind: "agent", id: "" } }}
+          agents={agents}
+          onChange={(assign) => onChange({ ...step, assign })}
+        />
       )}
+    </div>
+  );
+}
+
+const ASSIGNEE_KINDS: WorkAssign["assignee"]["kind"][] = [
+  "agent",
+  "person",
+  "team",
+  "council",
+];
+const ROLES: NonNullable<WorkAssign["role"]>[] = [
+  "responsible",
+  "contributor",
+  "reviewer",
+  "observer",
+];
+
+/**
+ * Who a work step assigns: an agent picked from the project's (or a field
+ * such as `{{trigger.agent.id}}`), or a person's, team's or council's ID.
+ */
+function WorkAssignFields({
+  assign,
+  agents,
+  onChange,
+}: {
+  assign: WorkAssign;
+  agents: { id: string; name: string }[];
+  onChange: (assign: WorkAssign) => void;
+}) {
+  const { assignee } = assign;
+  const listId = "work-assign-agents";
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block">
+          Assign
+          <select
+            value={assignee.kind}
+            onChange={(event) => {
+              const kind = event.target.value as typeof assignee.kind;
+              const next = { ...assignee, kind };
+              if (kind !== "agent") delete next.versionId;
+              onChange({ ...assign, assignee: next });
+            }}
+            className={inputClass}
+          >
+            {ASSIGNEE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block sm:col-span-2">
+          {assignee.kind === "agent" ? "Agent" : `The ${assignee.kind}'s ID`}
+          <input
+            value={assignee.id}
+            list={assignee.kind === "agent" ? listId : undefined}
+            onChange={(event) =>
+              onChange({
+                ...assign,
+                assignee: { ...assignee, id: event.target.value },
+              })
+            }
+            placeholder={
+              assignee.kind === "agent" ? "{{trigger.agent.id}}" : "an ID"
+            }
+            className={`${inputClass} font-mono`}
+          />
+          {assignee.kind === "agent" ? (
+            <datalist id={listId}>
+              {agents.map((agent) => (
+                <option key={agent.id} value={agent.id}>
+                  {agent.name}
+                </option>
+              ))}
+            </datalist>
+          ) : null}
+          {assignee.kind === "agent" && assignee.id ? (
+            <span className={hint}>
+              {agents.find(({ id }) => id === assignee.id)?.name ??
+                "Filled in when the step runs."}
+            </span>
+          ) : null}
+        </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          As
+          <select
+            value={assign.role ?? "responsible"}
+            onChange={(event) =>
+              onChange({
+                ...assign,
+                role: event.target.value as WorkAssign["role"],
+              })
+            }
+            className={inputClass}
+          >
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          Work item{" "}
+          <span className="text-zinc-500">(empty: the run&apos;s)</span>
+          <input
+            value={assign.workItemId ?? ""}
+            onChange={(event) =>
+              onChange(optional(assign, "workItemId", event.target.value))
+            }
+            placeholder="{{steps.<name>.workItemId}}"
+            className={`${inputClass} font-mono`}
+          />
+        </label>
+      </div>
+      <label className="block">
+        Why <span className="text-zinc-500">(optional)</span>
+        <input
+          value={assign.reason ?? ""}
+          onChange={(event) =>
+            onChange(optional(assign, "reason", event.target.value))
+          }
+          className={inputClass}
+        />
+      </label>
+      <p className={hint}>
+        A new responsible one replaces the current one. An agent made
+        responsible is started by the project&apos;s automations for assigned
+        work, never by the one running this workflow.
+      </p>
     </div>
   );
 }

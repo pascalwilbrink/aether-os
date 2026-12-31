@@ -623,6 +623,47 @@ export class WorkflowRunsService {
     });
   }
 
+  /**
+   * The automation whose workflow run sent a work step's command (by the
+   * command's `eventId`, the step run's ID), or null: an assignment it made
+   * doesn't start that automation again.
+   */
+  async automationOfCommand(
+    organizationId: string,
+    commandId: string,
+  ): Promise<string | null> {
+    const step = await this.stepOfCommand(organizationId, commandId, 'work');
+    if (!step) return null;
+    const run = await this.runs.findOneBy({ id: step.runId });
+    return run?.automationId ?? null;
+  }
+
+  /** Ergon assigned someone to a work step's work item (or they held it already). */
+  @OnDomainEvent('ergon.work-item.assign-completed')
+  async onWorkItemAssignCompleted(
+    event: DomainEvent<ErgonEvents.WorkItemAssignCompleted>,
+  ): Promise<void> {
+    await this.finishWork(event.organizationId, event.payload.idempotencyKey, {
+      outcome: event.payload.changed ? 'assigned' : 'unchanged',
+      workItemId: event.payload.workItemId,
+      assignmentId: event.payload.assignmentId,
+      failureReason: null,
+    });
+  }
+
+  /** Ergon refused to assign someone to a work step's work item. */
+  @OnDomainEvent('ergon.work-item.assign-rejected')
+  async onWorkItemAssignRejected(
+    event: DomainEvent<ErgonEvents.WorkItemAssignRejected>,
+  ): Promise<void> {
+    await this.finishWork(event.organizationId, event.payload.idempotencyKey, {
+      outcome: 'rejected',
+      workItemId: event.payload.workItemId,
+      assignmentId: null,
+      failureReason: event.payload.code,
+    });
+  }
+
   /** The step run a command was for, by its idempotency key; null for other commands. */
   private async stepOfCommand(
     organizationId: string | null,
@@ -1269,14 +1310,18 @@ type WorkCommand =
       eventType: 'work-item.transition';
       payload: ErgonEvents.WorkItemTransition;
     }
+  | {
+      eventType: 'work-item.assign';
+      payload: ErgonEvents.WorkItemAssign;
+    }
   | { refused: string; message: string };
 
 /**
  * A work step's command (docs/workflows.md, Acting on work): its texts
  * filled in from the run's scope. `create` makes a work item in the run's
  * project (a `parentId` left empty is none); `transition` moves the work
- * item named, or the run's own. An ID that isn't one is refused here,
- * before anything is sent.
+ * item named, or the run's own, and `assign` assigns someone to it. An ID
+ * that isn't one is refused here, before anything is sent.
  */
 export function workCommand(
   run: WorkflowRunEntity,
@@ -1330,10 +1375,10 @@ export function workCommand(
       },
     };
   }
-  const transition = step.transition!;
+  const target = step.transition ?? step.assign!;
   const workItemId =
-    transition.workItemId !== undefined
-      ? renderText(transition.workItemId, scope).trim()
+    target.workItemId !== undefined
+      ? renderText(target.workItemId, scope).trim()
       : (run.workItemId ?? '');
   if (!workItemId) {
     return {
@@ -1347,6 +1392,37 @@ export function workCommand(
       message: `${key}'s work item isn't a work item's ID.`,
     };
   }
+  if (step.assign) {
+    const { assignee, role, reason } = step.assign;
+    const id = renderText(assignee.id, scope).trim();
+    const versionId =
+      assignee.versionId !== undefined
+        ? renderText(assignee.versionId, scope).trim()
+        : '';
+    if (!UUID.test(id) || (versionId && !UUID.test(versionId))) {
+      return {
+        refused: 'INVALID_ASSIGNEE_ID',
+        message: `${key}'s ${assignee.kind} isn't one's ID.`,
+      };
+    }
+    return {
+      eventType: 'work-item.assign',
+      payload: {
+        automationId: run.automationId,
+        workItemId,
+        assignee: {
+          kind: assignee.kind,
+          id,
+          ...(versionId ? { versionId } : {}),
+        },
+        role: role ?? 'responsible',
+        ...(reason !== undefined
+          ? { reason: renderText(reason, scope).slice(0, 2000) }
+          : {}),
+      },
+    };
+  }
+  const transition = step.transition!;
   return {
     eventType: 'work-item.transition',
     payload: {

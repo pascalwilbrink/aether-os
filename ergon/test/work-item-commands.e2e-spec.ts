@@ -291,6 +291,180 @@ describe('The work-item commands (e2e)', () => {
     ).toEqual(['start']);
   });
 
+  describe('work-item.assign', () => {
+    const AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a1';
+    const OTHER = '0193a1b2-c3d4-7e5f-8a9b-0000000000a2';
+
+    beforeEach(async () => {
+      for (const [agentId, name] of [
+        [AGENT, 'Coder'],
+        [OTHER, 'Reviewer'],
+      ]) {
+        await app.get(EventInbox).receive('agora', {
+          eventId: uuidv7(),
+          eventType: 'agent.created',
+          schemaVersion: 1,
+          aggregateId: agentId,
+          aggregateVersion: 1,
+          occurredAt: new Date(),
+          organizationId: orgId,
+          projectId: null,
+          actor: null,
+          payload: {
+            agentId,
+            name,
+            description: '',
+            createdBy: 'owner-1',
+            createdAt: new Date().toISOString(),
+          },
+        });
+      }
+    });
+
+    const assign = (
+      workItemId: string,
+      assignee: Record<string, unknown>,
+      role = 'responsible',
+      overrides: Partial<DomainEvent> = {},
+    ): DomainEvent => ({
+      eventId: uuidv7(),
+      eventType: 'work-item.assign',
+      schemaVersion: 1,
+      aggregateId: uuidv7(),
+      aggregateVersion: 1,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId,
+      actor: { sub: 'kairos', sub_type: 'service' },
+      payload: {
+        automationId: AUTOMATION,
+        workItemId,
+        assignee,
+        role,
+        reason: 'Workflow step',
+      },
+      ...overrides,
+    });
+
+    it('assigns as the sending service, a new responsible one ending the old', async () => {
+      const item = await newItem({ status: 'todo' });
+      const first = assign(item.id, { kind: 'agent', id: AGENT });
+      await deliver(first);
+
+      const [started] = await published('work-assignment.changed');
+      expect(started.actor).toMatchObject({ sub: 'kairos' });
+      expect(started.payload).toMatchObject({
+        change: 'started',
+        workItemId: item.id,
+        assignee: { kind: 'agent', id: AGENT, versionId: null },
+        role: 'responsible',
+        reason: 'Workflow step',
+        commandId: first.eventId,
+      });
+      const [completed] = await published('work-item.assign-completed');
+      const assignmentId = (started.payload as { assignmentId: string })
+        .assignmentId;
+      expect(completed.aggregateId).toBe(assignmentId);
+      expect(completed.payload).toEqual({
+        idempotencyKey: first.eventId,
+        automationId: AUTOMATION,
+        workItemId: item.id,
+        assignmentId,
+        assignee: { kind: 'agent', id: AGENT, versionId: null },
+        role: 'responsible',
+        changed: true,
+      });
+
+      // Already held: answered, nothing new.
+      const again = assign(item.id, { kind: 'agent', id: AGENT });
+      await deliver(again);
+      expect(await published('work-assignment.changed')).toHaveLength(1);
+      expect(
+        (await published('work-item.assign-completed'))[1].payload,
+      ).toMatchObject({
+        idempotencyKey: again.eventId,
+        assignmentId,
+        changed: false,
+      });
+
+      // Another agent made responsible ends the first's assignment.
+      await deliver(assign(item.id, { kind: 'agent', id: OTHER }));
+      const changes = (await published('work-assignment.changed')).map(
+        (event) => {
+          const payload = event.payload as {
+            change: string;
+            assignee: { id: string };
+          };
+          return [payload.change, payload.assignee.id];
+        },
+      );
+      expect(changes).toEqual([
+        ['started', AGENT],
+        ['ended', AGENT],
+        ['started', OTHER],
+      ]);
+      const read = (await owner.get(`${items()}/${item.id}`).expect(200))
+        .body as { responsible: { id: string } };
+      expect(read.responsible).toMatchObject({ id: OTHER });
+    });
+
+    it('rejects assignments that can never happen, without retrying', async () => {
+      const item = await newItem();
+      const closed = await newItem({ status: 'todo' });
+      await deliver(transition(closed.id, 'cancel'));
+      const elsewhere = await newItem({ projectId: polis.project(orgId) });
+      const missing = uuidv7();
+      const sent = [
+        assign(item.id, { kind: 'agent', id: uuidv7() }),
+        assign(closed.id, { kind: 'agent', id: AGENT }),
+        assign(missing, { kind: 'agent', id: AGENT }),
+        assign(item.id, { kind: 'agent', id: AGENT }, 'responsible', {
+          actor: { sub: 'someone', sub_type: 'user' },
+        }),
+        assign(item.id, { kind: 'robot', id: AGENT }),
+        assign(item.id, { kind: 'person', id: uuidv7(), versionId: uuidv7() }),
+        assign(elsewhere.id, { kind: 'agent', id: AGENT }),
+      ];
+      for (const event of sent) {
+        await deliver(event);
+      }
+      const rejected = await published('work-item.assign-rejected');
+      expect(
+        rejected.map((event) => {
+          const payload = event.payload as {
+            idempotencyKey: string;
+            code: string;
+            workItemId: string | null;
+          };
+          return [payload.idempotencyKey, payload.code, payload.workItemId];
+        }),
+      ).toEqual(
+        sent.map((event, i) => [
+          event.eventId,
+          [
+            'UNKNOWN_ASSIGNEE',
+            'WORK_ITEM_CLOSED',
+            'NOT_FOUND',
+            'FORBIDDEN',
+            'VALIDATION_FAILED',
+            'VALIDATION_FAILED',
+            'NOT_FOUND',
+          ][i],
+          [
+            item.id,
+            closed.id,
+            missing,
+            item.id,
+            item.id,
+            item.id,
+            elsewhere.id,
+          ][i],
+        ]),
+      );
+      expect(await published('work-assignment.changed')).toHaveLength(0);
+    });
+  });
+
   it('drops a command without an organization', async () => {
     await deliver(command({}, { organizationId: null }));
     expect(await outboxEvents(app)).toHaveLength(0);
