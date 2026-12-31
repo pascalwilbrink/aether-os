@@ -151,6 +151,62 @@ describe('Agents (e2e)', () => {
     expect(archived.body.code).toBe('AGENT_ARCHIVED');
   });
 
+  it('deprecates the published version, leaving none published', async () => {
+    const id = await createAgent();
+    const versions = `${base}/${id}/versions`;
+    const v1 = await http().post(versions).send(versionBody).expect(201);
+    const v2 = await http().post(versions).send(versionBody).expect(201);
+
+    // A draft was never published, so there's nothing to deprecate.
+    const draft = await http()
+      .post(`${versions}/${v1.body.id}/deprecate`)
+      .expect(409);
+    expect(draft.body.code).toBe('AGENT_VERSION_INVALID_TRANSITION');
+
+    await http().post(`${versions}/${v1.body.id}/publish`).expect(200);
+    const member = await asMember(app, orgId, ['member'], { sub: 'user-2' });
+    await member.post(`${versions}/${v1.body.id}/deprecate`).expect(403);
+    const deprecated = await http()
+      .post(`${versions}/${v1.body.id}/deprecate`)
+      .expect(200);
+    expect(deprecated.body.status).toBe('deprecated');
+    // Again changes nothing, and publishes nothing.
+    await http().post(`${versions}/${v1.body.id}/deprecate`).expect(200);
+    // None is published now.
+    const agent = await http().get(`${base}/${id}`).expect(200);
+    expect(agent.body.latestVersionId).toBeNull();
+
+    const list = await http().get(versions).expect(200);
+    expect(list.body.items.map((v: { status: string }) => v.status)).toEqual([
+      'draft',
+      'deprecated',
+    ]);
+    // A later draft can still be published.
+    await http().post(`${versions}/${v2.body.id}/publish`).expect(200);
+    const after = await http().get(`${base}/${id}`).expect(200);
+    expect(after.body.latestVersionId).toBe(v2.body.id);
+
+    const events = await outboxEvents(app);
+    expect(
+      events.map((event) => [event.eventType, event.aggregateVersion]),
+    ).toEqual([
+      ['agent.created', 1],
+      ['agent-version.published', 2],
+      ['agent-version.deprecated', 3],
+      ['agent-version.published', 4],
+    ]);
+    expect(events[2].payload).toEqual({
+      agentId: id,
+      agentVersionId: v1.body.id,
+    });
+
+    await http().post(`${base}/${id}/archive`).expect(200);
+    const archived = await http()
+      .post(`${versions}/${v2.body.id}/deprecate`)
+      .expect(409);
+    expect(archived.body.code).toBe('AGENT_ARCHIVED');
+  });
+
   it('blocks writes for a suspended organization', async () => {
     const id = await createAgent();
     polis.organizations.set(orgId, {

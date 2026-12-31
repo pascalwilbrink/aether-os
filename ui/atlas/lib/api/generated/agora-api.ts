@@ -171,6 +171,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/deprecate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Deprecates the published version without publishing another, so the
+         *     agent has none published (its `latestVersionId` is null): new tasks
+         *     can't run it, tasks that pinned the version keep running, and
+         *     publishing a draft later makes that one live. Deprecating a deprecated version returns it unchanged; a
+         *     draft can't be deprecated (409, `AGENT_VERSION_INVALID_TRANSITION`),
+         *     nor a version of an archived agent (409, `AGENT_ARCHIVED`).
+         *     Publishes `agent-version.deprecated`.
+         */
+        post: operations["deprecateAgentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/trial": {
         parameters: {
             query?: never;
@@ -2115,6 +2144,36 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Published */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deprecateAgentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                agentId: components["parameters"]["AgentId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deprecated */
             200: {
                 headers: {
                     [name: string]: unknown;

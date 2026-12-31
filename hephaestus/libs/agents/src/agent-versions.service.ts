@@ -40,6 +40,11 @@ export class AgentVersionsService {
     return entity.status !== 'draft' || (trials && entity.trialOpen);
   }
 
+  /** Whether the copy has this version, published (not deprecated, not a draft). */
+  async isPublished(versionId: string): Promise<boolean> {
+    return this.versions.existsBy({ id: versionId, status: 'published' });
+  }
+
   /** A version of the organization's agent; 404 otherwise. */
   async findById(
     organizationId: string,

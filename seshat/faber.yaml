@@ -5,6 +5,11 @@ service: seshat
 kind: nest-service
 port: 3009
 image: aether-os/seshat
+# Public for Keramos, which searches and ingests the project's knowledge with
+# the person's own token (../keramos/CLAUDE.md, open question 8).
+route:
+  host: seshat
+  path: /
 replicas:
   min: 2
   max: 4

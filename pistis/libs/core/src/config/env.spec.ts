@@ -17,10 +17,11 @@ describe('zEnv', () => {
       PISTIS_ISSUER: 'http://localhost:3003/oidc',
       ACCESS_TOKEN_TTL_SECONDS: 600,
     });
-    // Iris, Atlas and the Android app; Hephaestus, Proxenos, Kairos, Kerykes, Agora, Seshat, Loculus, Pylon, Ergon, Episteme, Themis, Kriterion, Archeion, Synaxis, Echo and OPA as platform services; operators.
+    // Iris, Atlas, Keramos and the Android app; Hephaestus, Proxenos, Kairos, Kerykes, Agora, Seshat, Loculus, Pylon, Ergon, Episteme, Themis, Kriterion, Archeion, Synaxis, Echo and OPA as platform services; operators.
     expect(env.PISTIS_CLIENTS.map((client) => client.client_id)).toEqual([
       'iris',
       'atlas',
+      'keramos',
       'aether-android',
       'hephaestus',
       'proxenos',

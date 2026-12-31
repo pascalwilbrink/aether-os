@@ -20,6 +20,7 @@ packages:
   - archeion
   - synaxis
   - faber
+  - keramos
   - deploy
   - e2e
   - echo

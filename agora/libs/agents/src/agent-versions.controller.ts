@@ -61,6 +61,16 @@ export class AgentVersionsController {
     return this.versions.publish(organizationId, agentId, versionId);
   }
 
+  @Post(':versionId/deprecate')
+  @RequirePermission('agent:publish')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(AgentVersionResponse)
+  deprecate(
+    @Param() { organizationId, agentId, versionId }: AgentVersionParams,
+  ) {
+    return this.versions.deprecate(organizationId, agentId, versionId);
+  }
+
   @Post(':versionId/trial')
   @RequirePermission('agent:write')
   @HttpCode(HttpStatus.OK)
