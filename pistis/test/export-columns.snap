@@ -1,0 +1,32 @@
+{
+  "api_keys": {
+    "columns": [
+      "id",
+      "service_account_id",
+      "name",
+      "prefix",
+      "expires_at",
+      "last_used_at",
+      "created_by",
+      "created_at",
+      "project_id",
+      "agent_ids"
+    ],
+    "leftOut": [
+      "key_hash"
+    ]
+  },
+  "service_accounts": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  }
+}

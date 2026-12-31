@@ -63,6 +63,15 @@ export const zEnv = z
       .int()
       .positive()
       .default(100 * MIB),
+    /**
+     * The largest organization file (platform services' own, `files:manage`):
+     * export parts, whose zips of file bytes are at most 2 GiB.
+     */
+    ORGANIZATION_FILE_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(3 * 1024 * MIB),
     /** How long an upload URL works. */
     UPLOAD_URL_TTL_SECONDS: z.coerce
       .number()

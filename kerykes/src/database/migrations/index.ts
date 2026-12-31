@@ -18,6 +18,7 @@ import { SkillSignalNotifications1802300000000 } from './1802300000000-SkillSign
 import { MeetingBotNotifications1802400000000 } from './1802400000000-MeetingBotNotifications.js';
 import { PushSubscriptions1803100000000 } from './1803100000000-PushSubscriptions.js';
 import { PushDeliveries1803200000000 } from './1803200000000-PushDeliveries.js';
+import { OrganizationExportNotifications1803300000000 } from './1803300000000-OrganizationExportNotifications.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -41,4 +42,5 @@ export const migrations = [
   MeetingBotNotifications1802400000000,
   PushSubscriptions1803100000000,
   PushDeliveries1803200000000,
+  OrganizationExportNotifications1803300000000,
 ];

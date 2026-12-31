@@ -17,6 +17,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
   PROXENOS_SUBSCRIPTIONS,
   HEPHAESTUS_SUBSCRIPTIONS,
 } from '@synaxis/core';
@@ -25,6 +31,15 @@ import { MediaModule } from '@synaxis/media';
 import { MeetingsModule } from '@synaxis/meetings';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (server.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     synaxisConfigModule(),
@@ -66,10 +81,18 @@ import { MeetingsModule } from '@synaxis/meetings';
     // changes and deletions through the inbox.
     EventsModule.forRoot({
       service: 'synaxis',
-      publish: [...SYNAXIS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...SYNAXIS_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       subscribe: {
         polis: [
-          ...new Set([...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS]),
+          ...new Set([
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+            ...TENANT_EXPORT_SUBSCRIPTIONS,
+          ]),
         ],
         // Recall.ai's bots, through Proxenos.
         proxenos: [...PROXENOS_SUBSCRIPTIONS],
@@ -89,7 +112,15 @@ import { MeetingsModule } from '@synaxis/meetings';
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
     // Participants and channels go with their meeting (cascading keys).
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
+    }),
     SynaxisEventsModule,
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

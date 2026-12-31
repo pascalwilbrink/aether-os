@@ -105,6 +105,68 @@ export interface MembershipRoleChanged {
 }
 
 /**
+ * Payload of `organization-export.cancelled`.
+ */
+export interface OrganizationExportCancelled {
+  exportId: string;
+  organizationId: string;
+}
+
+/**
+ * Payload of `organization-export.downloaded`.
+ */
+export interface OrganizationExportDownloaded {
+  exportId: string;
+  organizationId: string;
+  downloadedBy: string;
+}
+
+/**
+ * Payload of `organization-export.expired`.
+ */
+export interface OrganizationExportExpired {
+  exportId: string;
+  organizationId: string;
+}
+
+/**
+ * Payload of `organization-export.failed`.
+ */
+export interface OrganizationExportFailed {
+  exportId: string;
+  organizationId: string;
+  requestedBy: string;
+  reason: 'part-failed' | 'timed-out';
+  /**
+   * The services that failed or didn't answer.
+   */
+  services: string[];
+}
+
+/**
+ * Payload of `organization-export.ready`.
+ */
+export interface OrganizationExportReady {
+  exportId: string;
+  organizationId: string;
+  requestedBy: string;
+  sizeBytes: number;
+  expiresAt: string;
+}
+
+/**
+ * Payload of `organization-export.requested`.
+ */
+export interface OrganizationExportRequested {
+  exportId: string;
+  organizationId: string;
+  /**
+   * The owner's Pistis `sub`.
+   */
+  requestedBy: string;
+}
+
+/**
  * Payload of `organization-settings.updated`.
  */
 export interface OrganizationSettingsUpdated {
@@ -405,6 +467,12 @@ export interface PolisEventPayloads {
   'membership.granted': MembershipGranted;
   'membership.revoked': MembershipRevoked;
   'membership.role-changed': MembershipRoleChanged;
+  'organization-export.cancelled': OrganizationExportCancelled;
+  'organization-export.downloaded': OrganizationExportDownloaded;
+  'organization-export.expired': OrganizationExportExpired;
+  'organization-export.failed': OrganizationExportFailed;
+  'organization-export.ready': OrganizationExportReady;
+  'organization-export.requested': OrganizationExportRequested;
   'organization-settings.updated': OrganizationSettingsUpdated;
   'organization.created': OrganizationCreated;
   'organization.deleted': OrganizationDeleted;
@@ -445,6 +513,12 @@ export const POLIS_EVENT_TYPES = [
   'membership.granted',
   'membership.revoked',
   'membership.role-changed',
+  'organization-export.cancelled',
+  'organization-export.downloaded',
+  'organization-export.expired',
+  'organization-export.failed',
+  'organization-export.ready',
+  'organization-export.requested',
   'organization-settings.updated',
   'organization.created',
   'organization.deleted',

@@ -21,6 +21,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { CouncilsModule } from '@hephaestus/councils';
@@ -71,6 +77,81 @@ export const AGORA_SUBSCRIPTIONS = [
 export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  // Its copy of Polis's organizations is keyed by the organization.
+  tableColumns: [
+    { table: 'organization_states', column: 'id', tenant: 'organization' },
+    { table: 'project_states', column: 'id', tenant: 'project' },
+  ],
+  references: [
+    {
+      child: 'execution_knowledge',
+      childColumns: ['execution_id'],
+      parent: 'executions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'routine_runs',
+      childColumns: ['execution_id'],
+      parent: 'executions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'task_template_versions',
+      childColumns: ['template_id'],
+      parent: 'task_templates',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'execution_events',
+      childColumns: ['execution_id'],
+      parent: 'executions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'session_messages',
+      childColumns: ['session_id'],
+      parent: 'sessions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'deliberation_rounds',
+      childColumns: ['session_id'],
+      parent: 'sessions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'council_plans',
+      childColumns: ['session_id'],
+      parent: 'sessions',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'session_syntheses',
+      childColumns: ['session_id'],
+      parent: 'sessions',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
+/**
+ * Kept against the name rule: a tool server's credential is in OpenBao;
+ * these say only that there is one, its hint and who set it when.
+ */
+const EXPORT_INCLUDE: TenantExportOptions['exportInclude'] = [
+  { table: 'tool_servers', column: 'credential_hint' },
+  { table: 'tool_servers', column: 'credential_updated_by' },
+  { table: 'tool_servers', column: 'credential_updated_at' },
+];
+
 @Module({
   imports: [
     hephaestusConfigModule(),
@@ -112,13 +193,18 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
     // hephaestus.events through the outbox.
     EventsModule.forRoot({
       service: 'hephaestus',
-      publish: [...HEPHAESTUS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...HEPHAESTUS_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       subscribe: {
         polis: [
           ...new Set([
             ...POLIS_SUBSCRIPTIONS,
             ...ACCESS_CHANGE_EVENTS,
             ...TENANT_PURGE_SUBSCRIPTIONS,
+            ...TENANT_EXPORT_SUBSCRIPTIONS,
           ]),
         ],
         proxenos: PROXENOS_SUBSCRIPTIONS,
@@ -140,62 +226,18 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      // Its copy of Polis's organizations is keyed by the organization.
-      tableColumns: [
-        { table: 'organization_states', column: 'id', tenant: 'organization' },
-        { table: 'project_states', column: 'id', tenant: 'project' },
-      ],
-      references: [
-        {
-          child: 'execution_knowledge',
-          childColumns: ['execution_id'],
-          parent: 'executions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'routine_runs',
-          childColumns: ['execution_id'],
-          parent: 'executions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'task_template_versions',
-          childColumns: ['template_id'],
-          parent: 'task_templates',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'execution_events',
-          childColumns: ['execution_id'],
-          parent: 'executions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'session_messages',
-          childColumns: ['session_id'],
-          parent: 'sessions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'deliberation_rounds',
-          childColumns: ['session_id'],
-          parent: 'sessions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'council_plans',
-          childColumns: ['session_id'],
-          parent: 'sessions',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'session_syntheses',
-          childColumns: ['session_id'],
-          parent: 'sessions',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: {
+        ...TENANT_ROWS,
+        exportExclude: EXPORT_EXCLUDE,
+        exportInclude: EXPORT_INCLUDE,
+      },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

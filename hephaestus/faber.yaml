@@ -13,10 +13,13 @@ resources:
   memory: 1Gi
 database: hephaestus
 bus: true
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
 pistisClient:
   id: hephaestus
   permissions:
     - platform:read
+    - files:manage
   tokenExchange:
     - task-token
     - session-token

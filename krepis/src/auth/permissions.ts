@@ -26,6 +26,8 @@ const ORGANIZATION_PERMISSIONS = {
   'org:manage': ['owner', 'admin'],
   // Deleting the organization (docs/deletion.md), and cancelling it.
   'org:delete': ['owner'],
+  // Exporting everything the organization keeps (docs/export.md).
+  'org:export': ['owner'],
   'idp:manage': ['owner'],
   'member:read': ['owner', 'admin', 'member', 'viewer'],
   'member:manage': ['owner', 'admin'],
@@ -244,6 +246,8 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
     'Change the organization, its departments, teams and agent placements.',
   'org:delete':
     'Delete the organization (after a grace period), or cancel its deletion.',
+  'org:export':
+    'Export everything the organization keeps, and download its exports.',
   'idp:manage': 'Change how the organization signs in (identity providers).',
   'member:read': 'See who is in the organization and with which role.',
   'member:manage':

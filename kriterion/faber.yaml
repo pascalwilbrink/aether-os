@@ -13,10 +13,17 @@ resources:
   memory: 512Mi
 database: kriterion
 bus: true
-pistisClient: kriterion
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: kriterion
+  permissions:
+    - platform:read
+    - files:manage
 calls:
+  - hephaestus
+  - loculus
   - polis
   - pylon
-  - hephaestus
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/kriterion

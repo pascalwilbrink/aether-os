@@ -37,6 +37,9 @@ permissions:
 env:
   # What the flow and the browser suite need (e2e/CLAUDE.md).
   SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,loculus,archeion,kriterion,iris,atlas
+  # The services whose part of an export Polis waits for: those running
+  # (the browser suite's export), not every service.
+  EXPORTING_SERVICES: pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,loculus,archeion,kriterion
 
 jobs:
   flow:
@@ -78,6 +81,7 @@ jobs:
             --group-add "$(stat -c %g /var/run/docker.sock)" \
             --env-file .env.example \
             -e AETHER_SERVICES="$SERVICES" \
+            -e POLIS__ORGANIZATION_EXPORTING_SERVICES="$EXPORTING_SERVICES" \
             -e LOG_FORMAT=json \
             aether-os/all-in-one:flow
           ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3007 3020 3018 3010 3012"

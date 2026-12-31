@@ -19,6 +19,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@proxenos/core';
 import { InstallationsModule } from '@proxenos/installations';
 import { MeetingBotsModule } from '@proxenos/meeting-bots';
@@ -26,6 +32,19 @@ import { RepositoriesModule } from '@proxenos/repositories';
 import { WebhooksModule } from '@proxenos/webhooks';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [
+  // A webhook's body is GitHub's, as it was sent: the delivery is kept
+  // (which event, when, how it was handled), not what it carried.
+  { table: 'webhook_deliveries', columns: ['payload'] },
+];
+
 @Module({
   imports: [
     proxenosConfigModule(),
@@ -45,10 +64,18 @@ import { WebhooksModule } from '@proxenos/webhooks';
     // Outbox and relay: events are published to proxenos.events on RabbitMQ.
     EventsModule.forRoot({
       service: 'proxenos',
-      publish: [...PROXENOS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...PROXENOS_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       // Polis's access changes, through the inbox (AccessChangesModule).
       subscribe: {
-        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+        polis: [
+          ...ACCESS_CHANGE_EVENTS,
+          ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...TENANT_EXPORT_SUBSCRIPTIONS,
+        ],
       },
       rabbitmq: {
         inject: [ConfigService],
@@ -62,7 +89,15 @@ import { WebhooksModule } from '@proxenos/webhooks';
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

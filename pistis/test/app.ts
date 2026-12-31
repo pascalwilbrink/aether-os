@@ -1,3 +1,5 @@
+import { OrganizationFiles } from '@aether-os/krepis';
+import { CapturedOrganizationFiles } from '@aether-os/krepis/testing';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types.js';
@@ -42,6 +44,10 @@ export async function createApp(
   if (options.emails) {
     builder = builder.overrideProvider(EmailSender).useValue(options.emails);
   }
+  // Its part of an export, kept in memory (docs/export.md).
+  builder = builder
+    .overrideProvider(OrganizationFiles)
+    .useValue(new CapturedOrganizationFiles());
   const moduleRef = await builder.compile();
   const app = configurePistisApp(
     moduleRef.createNestApplication({ logger: false }),

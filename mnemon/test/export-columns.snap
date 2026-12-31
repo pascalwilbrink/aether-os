@@ -1,0 +1,21 @@
+{
+  "audit_entries": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "service",
+      "event_type",
+      "schema_version",
+      "aggregate_id",
+      "aggregate_version",
+      "actor_sub",
+      "actor_type",
+      "actor_acted_for",
+      "occurred_at",
+      "recorded_at",
+      "payload",
+      "payload_truncated"
+    ]
+  }
+}

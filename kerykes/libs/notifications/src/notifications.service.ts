@@ -65,6 +65,8 @@ const ORGANIZATION_PERMISSIONS: Partial<
   skill_candidate_ready: 'agent:publish',
   skill_signal_declined: 'org:manage',
   meeting_bot_failed: 'org:meeting:read',
+  organization_export_ready: 'org:export',
+  organization_export_failed: 'org:export',
 };
 
 @Injectable()

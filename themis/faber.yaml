@@ -13,8 +13,15 @@ resources:
   memory: 512Mi
 database: themis
 bus: true
-pistisClient: themis
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: themis
+  permissions:
+    - platform:read
+    - files:manage
 calls:
+  - loculus
   - polis
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/themis

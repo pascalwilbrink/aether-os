@@ -53,7 +53,7 @@ export type RolesResponse = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'ORGANIZATION_SLUG_TAKEN' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_SLUG_TAKEN' | 'MEMBERSHIP_EXISTS' | 'PROJECT_ARCHIVED' | 'PROJECT_MEMBERSHIP_EXISTS' | 'PROJECT_MEMBER_NOT_IN_ORGANIZATION' | 'PROJECT_ROLE_EXCEEDS_CAP' | 'DEPARTMENT_SLUG_TAKEN' | 'DEPARTMENT_ARCHIVED' | 'DEPARTMENT_HAS_PROJECTS' | 'PERSON_EMAIL_TAKEN' | 'TEAM_SLUG_TAKEN' | 'TEAM_ARCHIVED' | 'TEAM_MEMBER_EXISTS' | 'LAST_OWNER' | 'INVITATION_PENDING' | 'INVITATION_NOT_PENDING' | 'PERSON_HAS_ACCESS' | 'ORGANIZATION_DELETED' | 'CONFIRMATION_MISMATCH' | 'PROJECT_NOT_ARCHIVED';
+export type DomainErrorCode = 'ORGANIZATION_SLUG_TAKEN' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_SLUG_TAKEN' | 'MEMBERSHIP_EXISTS' | 'PROJECT_ARCHIVED' | 'PROJECT_MEMBERSHIP_EXISTS' | 'PROJECT_MEMBER_NOT_IN_ORGANIZATION' | 'PROJECT_ROLE_EXCEEDS_CAP' | 'DEPARTMENT_SLUG_TAKEN' | 'DEPARTMENT_ARCHIVED' | 'DEPARTMENT_HAS_PROJECTS' | 'PERSON_EMAIL_TAKEN' | 'TEAM_SLUG_TAKEN' | 'TEAM_ARCHIVED' | 'TEAM_MEMBER_EXISTS' | 'LAST_OWNER' | 'INVITATION_PENDING' | 'INVITATION_NOT_PENDING' | 'PERSON_HAS_ACCESS' | 'ORGANIZATION_DELETED' | 'CONFIRMATION_MISMATCH' | 'PROJECT_NOT_ARCHIVED' | 'EXPORT_IN_PROGRESS' | 'EXPORT_NOT_READY';
 
 /**
  * Problem details for a business-rule violation.
@@ -108,6 +108,93 @@ export type OrganizationDeletionResponse = {
         purgedAt: Timestamp | null;
         deletedRows: number | null;
     }>;
+};
+
+/**
+ * `requested`: services are writing their parts; `ready`: every part is kept, with the manifest; `failed`: a service failed or didn't answer in time (its parts deleted); `expired`: its files deleted after the retention; `cancelled`: the organization was deleted meanwhile.
+ */
+export type OrganizationExportStatus = 'requested' | 'ready' | 'failed' | 'expired' | 'cancelled';
+
+export type OrganizationExportPart = {
+    service: string;
+    status: 'pending' | 'completed' | 'failed';
+    fileName: string | null;
+    sha256: string | null;
+    sizeBytes: number | null;
+    /**
+     * Rows per table (and per file a service added).
+     */
+    tables: Array<{
+        table: string;
+        rows: number;
+    }>;
+    /**
+     * The part's other zips, beside `fileName`, with files' bytes (Loculus's), at most 2 GiB each.
+     */
+    files: Array<{
+        fileName: string;
+        sha256: string;
+        sizeBytes: number;
+    }>;
+    /**
+     * Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`).
+     */
+    reason: string | null;
+    reportedAt: Timestamp | null;
+};
+
+export type OrganizationExportResponse = {
+    id: string;
+    organizationId: string;
+    status: OrganizationExportStatus;
+    requestedBy: string;
+    requestedAt: Timestamp;
+    readyAt: Timestamp | null;
+    failedAt: Timestamp | null;
+    /**
+     * When its files are deleted (set once it's ready).
+     */
+    expiresAt: Timestamp | null;
+    /**
+     * `part-failed`, `timed-out` or `organization-deleted`.
+     */
+    failureReason: string | null;
+    /**
+     * The parts' sizes so far.
+     */
+    sizeBytes: number;
+    /**
+     * Every service it waits for, and any other that answered, by name.
+     */
+    parts: Array<OrganizationExportPart>;
+};
+
+export type OrganizationExportPage = PageMeta & {
+    items: Array<OrganizationExportResponse>;
+};
+
+export type OrganizationExportFile = {
+    /**
+     * Null for the manifest.
+     */
+    service: string | null;
+    fileName: string;
+    sha256: string;
+    sizeBytes: number;
+    /**
+     * Signed; download it soon and don't keep it.
+     */
+    url: string;
+};
+
+export type OrganizationExportDownload = {
+    exportId: string;
+    /**
+     * When these URLs stop working.
+     */
+    expiresAt: Timestamp;
+    manifest: OrganizationExportFile;
+    parts: Array<OrganizationExportFile>;
 };
 
 export type CreateOrganizationRequest = {
@@ -604,6 +691,8 @@ export type ProblemFieldError = {
 };
 
 export type OrganizationId = string;
+
+export type ExportId = string;
 
 export type ProjectId = string;
 
@@ -1149,6 +1238,251 @@ export type GetOrganizationDeletionResponses = {
 };
 
 export type GetOrganizationDeletionResponse = GetOrganizationDeletionResponses[keyof GetOrganizationDeletionResponses];
+
+export type ListOrganizationExportsData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: {
+        /**
+         * Page size.
+         */
+        limit?: number;
+        /**
+         * Opaque cursor from the previous page's `nextCursor`; leave it out for
+         * the first page. A cursor only works with the filters it was made with
+         * (otherwise `400 INVALID_CURSOR`).
+         *
+         */
+        cursor?: string;
+    };
+    url: '/v1/organizations/{organizationId}/exports';
+};
+
+export type ListOrganizationExportsErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type ListOrganizationExportsError = ListOrganizationExportsErrors[keyof ListOrganizationExportsErrors];
+
+export type ListOrganizationExportsResponses = {
+    /**
+     * Newest first
+     */
+    200: OrganizationExportPage;
+};
+
+export type ListOrganizationExportsResponse = ListOrganizationExportsResponses[keyof ListOrganizationExportsResponses];
+
+export type CreateOrganizationExportData = {
+    body?: never;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/exports';
+};
+
+export type CreateOrganizationExportErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+     * operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+     * the token's `auth_time` is older than `maxAge` seconds, or it has no
+     * second factor in its `amr` when `mfa` is true. Sign in through
+     * Pistis again (`max_age`) and repeat the request.
+     *
+     */
+    401: CommonOpenapiProblem & {
+        maxAge?: number;
+        mfa?: boolean;
+    };
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * `EXPORT_IN_PROGRESS`: one is running; `ORGANIZATION_DELETED`: it's gone
+     */
+    409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
+};
+
+export type CreateOrganizationExportError = CreateOrganizationExportErrors[keyof CreateOrganizationExportErrors];
+
+export type CreateOrganizationExportResponses = {
+    /**
+     * The export this key asked for already
+     */
+    200: OrganizationExportResponse;
+    /**
+     * Requested
+     */
+    201: OrganizationExportResponse;
+};
+
+export type CreateOrganizationExportResponse = CreateOrganizationExportResponses[keyof CreateOrganizationExportResponses];
+
+export type GetOrganizationExportData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        exportId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/exports/{exportId}';
+};
+
+export type GetOrganizationExportErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type GetOrganizationExportError = GetOrganizationExportErrors[keyof GetOrganizationExportErrors];
+
+export type GetOrganizationExportResponses = {
+    /**
+     * The export
+     */
+    200: OrganizationExportResponse;
+};
+
+export type GetOrganizationExportResponse = GetOrganizationExportResponses[keyof GetOrganizationExportResponses];
+
+export type DownloadOrganizationExportData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        exportId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/exports/{exportId}/download';
+};
+
+export type DownloadOrganizationExportErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+     * operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+     * the token's `auth_time` is older than `maxAge` seconds, or it has no
+     * second factor in its `amr` when `mfa` is true. Sign in through
+     * Pistis again (`max_age`) and repeat the request.
+     *
+     */
+    401: CommonOpenapiProblem & {
+        maxAge?: number;
+        mfa?: boolean;
+    };
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * `EXPORT_NOT_READY`
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type DownloadOrganizationExportError = DownloadOrganizationExportErrors[keyof DownloadOrganizationExportErrors];
+
+export type DownloadOrganizationExportResponses = {
+    /**
+     * Where to download it
+     */
+    200: OrganizationExportDownload;
+};
+
+export type DownloadOrganizationExportResponse = DownloadOrganizationExportResponses[keyof DownloadOrganizationExportResponses];
 
 export type GetOrganizationSettingsData = {
     body?: never;

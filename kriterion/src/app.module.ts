@@ -18,6 +18,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@kriterion/core';
 import {
   EvaluationsModule,
@@ -33,6 +39,25 @@ import { SuitesModule } from '@kriterion/suites';
 // agent outcomes (CLAUDE.md).
 // Validation, the /v1 prefix and problem details: configureHttpApp
 // (server.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  // An evaluation's results carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+  references: [
+    {
+      child: 'evaluation_results',
+      childColumns: ['evaluation_id'],
+      parent: 'evaluations',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     kriterionConfigModule(),
@@ -52,12 +77,20 @@ import { SuitesModule } from '@kriterion/suites';
     // goes to kriterion.events.
     EventsModule.forRoot({
       service: 'kriterion',
-      publish: [...KRITERION_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...KRITERION_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       // Polis's access changes, through the inbox (AccessChangesModule), and
       // Hephaestus's answers and task events for evaluations, and what
       // agent outcomes are folded from (docs/outcomes.md).
       subscribe: {
-        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+        polis: [
+          ...ACCESS_CHANGE_EVENTS,
+          ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...TENANT_EXPORT_SUBSCRIPTIONS,
+        ],
         hephaestus: [
           ...new Set([...HEPHAESTUS_SUBSCRIPTIONS, ...OUTCOME_SUBSCRIPTIONS]),
         ],
@@ -78,16 +111,14 @@ import { SuitesModule } from '@kriterion/suites';
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      // An evaluation's results carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
-      references: [
-        {
-          child: 'evaluation_results',
-          childColumns: ['evaluation_id'],
-          parent: 'evaluations',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

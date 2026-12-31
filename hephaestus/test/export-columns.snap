@@ -1,0 +1,443 @@
+{
+  "agent_versions": {
+    "columns": [
+      "id",
+      "agent_id",
+      "organization_id",
+      "version",
+      "status",
+      "instructions",
+      "model",
+      "capabilities",
+      "tools",
+      "skills",
+      "runtime",
+      "created_by",
+      "created_at",
+      "published_at",
+      "policy_set_version_id",
+      "trial_open"
+    ]
+  },
+  "agents": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "latest_version_id",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "artifacts": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "task_id",
+      "execution_id",
+      "agent_version_id",
+      "kind",
+      "status",
+      "primary",
+      "revision_of",
+      "title",
+      "metadata",
+      "body",
+      "created_at",
+      "updated_at",
+      "version",
+      "review",
+      "deliverable_key",
+      "approval_required_by"
+    ]
+  },
+  "council_plans": {
+    "columns": [
+      "id",
+      "session_id",
+      "number",
+      "status",
+      "title",
+      "summary",
+      "milestones",
+      "entries",
+      "outcome_entry_key",
+      "review",
+      "task_id",
+      "proposed_at"
+    ]
+  },
+  "council_versions": {
+    "columns": [
+      "id",
+      "council_id",
+      "organization_id",
+      "number",
+      "status",
+      "content",
+      "published_at"
+    ]
+  },
+  "councils": {
+    "columns": [
+      "id",
+      "organization_id",
+      "key",
+      "name",
+      "description",
+      "status",
+      "latest_version_id",
+      "version",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "deliberation_rounds": {
+    "columns": [
+      "id",
+      "session_id",
+      "number",
+      "question",
+      "participants",
+      "status",
+      "conclusion",
+      "opened_at",
+      "concluded_at"
+    ]
+  },
+  "execution_events": {
+    "columns": [
+      "id",
+      "execution_id",
+      "sequence",
+      "type",
+      "level",
+      "message",
+      "tool_name",
+      "input",
+      "output",
+      "text",
+      "input_tokens",
+      "output_tokens",
+      "created_at"
+    ]
+  },
+  "execution_knowledge": {
+    "columns": [
+      "id",
+      "task_id",
+      "execution_id",
+      "source",
+      "ref_id",
+      "version",
+      "kind",
+      "title",
+      "use",
+      "uses",
+      "first_used_at",
+      "last_used_at"
+    ]
+  },
+  "executions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "task_id",
+      "attempt",
+      "number",
+      "status",
+      "failure_reason",
+      "error",
+      "summary",
+      "runner_id",
+      "sandbox_reference",
+      "started_at",
+      "heartbeat_at",
+      "deadline_at",
+      "ended_at",
+      "repository",
+      "trace_id",
+      "agent_reviews",
+      "scaffold"
+    ]
+  },
+  "organization_states": {
+    "columns": [
+      "id",
+      "status",
+      "version",
+      "synced_at"
+    ]
+  },
+  "project_states": {
+    "columns": [
+      "id",
+      "organization_id",
+      "status",
+      "version",
+      "synced_at"
+    ]
+  },
+  "routine_runs": {
+    "columns": [
+      "id",
+      "organization_id",
+      "task_id",
+      "execution_id",
+      "round",
+      "routine_id",
+      "status",
+      "session_id",
+      "session_url",
+      "base_sha",
+      "report",
+      "created_at",
+      "updated_at"
+    ],
+    "leftOut": [
+      "report_token_hash"
+    ]
+  },
+  "session_messages": {
+    "columns": [
+      "id",
+      "session_id",
+      "ordinal",
+      "message_id",
+      "role",
+      "content",
+      "tool_calls",
+      "tool_call_id",
+      "tool_name",
+      "created_at",
+      "author_kind",
+      "author_agent_id",
+      "author_agent_version_id",
+      "round_id",
+      "author_user_id"
+    ]
+  },
+  "session_syntheses": {
+    "columns": [
+      "id",
+      "session_id",
+      "number",
+      "content",
+      "round_ids",
+      "written_at"
+    ]
+  },
+  "sessions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "agent_id",
+      "agent_version_id",
+      "started_by",
+      "title",
+      "status",
+      "ended_reason",
+      "running_since",
+      "last_activity_at",
+      "created_at",
+      "ended_at",
+      "version",
+      "council_id",
+      "council_version_id",
+      "members",
+      "mode",
+      "meeting_id",
+      "people",
+      "brief"
+    ]
+  },
+  "skill_candidate_revisions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "candidate_id",
+      "revision",
+      "name",
+      "description",
+      "files",
+      "file_count",
+      "size_bytes",
+      "trial_agent_version_id",
+      "created_at"
+    ]
+  },
+  "skill_versions": {
+    "columns": [
+      "id",
+      "skill_id",
+      "organization_id",
+      "name",
+      "version",
+      "description",
+      "files",
+      "file_count",
+      "size_bytes",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "skills": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "status",
+      "latest_version",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "revision"
+    ]
+  },
+  "task_feedback": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "task_id",
+      "rating",
+      "comment",
+      "given_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "task_template_versions": {
+    "columns": [
+      "id",
+      "template_id",
+      "organization_id",
+      "version",
+      "content",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "task_templates": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope",
+      "name",
+      "description",
+      "status",
+      "latest_version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "tasks": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "parent_task_id",
+      "top_level_task_id",
+      "title",
+      "instructions",
+      "agent_id",
+      "agent_version_id",
+      "service_account_id",
+      "requested_by",
+      "status",
+      "failure_reason",
+      "depends_on",
+      "attempt",
+      "idempotency_key",
+      "created_at",
+      "updated_at",
+      "finished_at",
+      "version",
+      "next_attempt_at",
+      "primary_artifact_id",
+      "review_artifact_kinds",
+      "review_round",
+      "acceptance_criteria",
+      "task_template_id",
+      "task_template_version",
+      "repository_link_id",
+      "delivery_attempts",
+      "branch_cleanup_at",
+      "paused_for",
+      "concurrency_key",
+      "concurrency_policy",
+      "input_file_ids",
+      "context",
+      "context_content",
+      "requirements",
+      "expected_outcome",
+      "constraints",
+      "deliverables",
+      "untrusted_inputs",
+      "origin",
+      "work_context",
+      "concurrency_group",
+      "concurrency_max_active",
+      "plan",
+      "plan_failure",
+      "review_agent",
+      "scaffold",
+      "status_since",
+      "paused_seconds",
+      "review_wait_seconds",
+      "evidence_task_ids",
+      "repository_base_commit",
+      "repository_start_commit",
+      "on_behalf_of"
+    ]
+  },
+  "tool_servers": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "description",
+      "url",
+      "auth_type",
+      "header_name",
+      "credential_hint",
+      "credential_updated_by",
+      "credential_updated_at",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "workspaces": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "execution_id",
+      "status",
+      "repository",
+      "sandbox",
+      "sandbox_reference",
+      "working_directory",
+      "failure_reason",
+      "expires_at",
+      "created_at",
+      "updated_at",
+      "started_at",
+      "destroyed_at",
+      "blocked_hosts"
+    ]
+  }
+}

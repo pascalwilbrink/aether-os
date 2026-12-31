@@ -1,3 +1,5 @@
+import { OrganizationFiles } from '@aether-os/krepis';
+import { CapturedOrganizationFiles } from '@aether-os/krepis/testing';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -41,6 +43,8 @@ export async function createApp(): Promise<{
     .useValue(accounts)
     .overrideProvider(AutomationTokens)
     .useValue(automationTokens)
+    .overrideProvider(OrganizationFiles)
+    .useValue(new CapturedOrganizationFiles())
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),

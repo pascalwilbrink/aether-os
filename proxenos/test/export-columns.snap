@@ -1,0 +1,139 @@
+{
+  "connect_requests": {
+    "columns": [
+      "id",
+      "organization_id",
+      "requested_by",
+      "return_to",
+      "expires_at",
+      "used_at",
+      "created_at"
+    ],
+    "leftOut": [
+      "state_hash"
+    ]
+  },
+  "installations": {
+    "columns": [
+      "id",
+      "organization_id",
+      "provider",
+      "external_id",
+      "account_login",
+      "account_type",
+      "repository_selection",
+      "status",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "meeting_bots": {
+    "columns": [
+      "id",
+      "organization_id",
+      "bot_id",
+      "meeting_id",
+      "provider",
+      "provider_bot_id",
+      "status",
+      "code",
+      "sub_code",
+      "status_at",
+      "created_by",
+      "created_at",
+      "version"
+    ]
+  },
+  "pull_requests": {
+    "columns": [
+      "id",
+      "organization_id",
+      "repository_id",
+      "number",
+      "url",
+      "state",
+      "branch",
+      "base_branch",
+      "head_sha",
+      "merged_at",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "recall_connections": {
+    "columns": [
+      "organization_id",
+      "region",
+      "key_hint",
+      "connected_by",
+      "connected_at",
+      "version"
+    ]
+  },
+  "recall_deliveries": {
+    "columns": [
+      "organization_id",
+      "delivery_id",
+      "event",
+      "received_at"
+    ]
+  },
+  "repositories": {
+    "columns": [
+      "id",
+      "organization_id",
+      "installation_id",
+      "external_id",
+      "full_name",
+      "default_branch",
+      "private",
+      "status",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "repository_creations": {
+    "columns": [
+      "id",
+      "organization_id",
+      "installation_id",
+      "requested_by",
+      "idempotency_key",
+      "full_name",
+      "description",
+      "private",
+      "repository_id",
+      "created_at",
+      "completed_at"
+    ]
+  },
+  "repository_links": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "repository_id",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "webhook_deliveries": {
+    "columns": [
+      "id",
+      "provider",
+      "delivery_id",
+      "event",
+      "action",
+      "received_at",
+      "processed_at",
+      "error",
+      "organization_id"
+    ],
+    "leftOut": [
+      "payload"
+    ]
+  }
+}

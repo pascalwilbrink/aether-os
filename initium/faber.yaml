@@ -13,6 +13,12 @@ resources:
   memory: 512Mi
 database: initium
 bus: true
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: initium
+  permissions:
+    - files:manage
 calls:
   - agora
   - archeion
@@ -20,8 +26,11 @@ calls:
   - ergon
   - hephaestus
   - kairos
+  - loculus
   - pistis
   - polis
   - proxenos
   - pylon
   - themis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/initium

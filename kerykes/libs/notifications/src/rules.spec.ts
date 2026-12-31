@@ -800,4 +800,53 @@ describe('notification rules', () => {
       });
     });
   });
+  describe('organization exports', () => {
+    const exportEvent = (type: string, payload: Record<string, unknown>) =>
+      event(
+        `organization-export.${type}`,
+        {
+          exportId: 'export-1',
+          organizationId: ORG,
+          requestedBy: 'user-owner',
+          ...payload,
+        },
+        { projectId: null },
+      );
+
+    it('tells whoever asked that it is ready, and until when, without a link to its files', () => {
+      const plan = planFor(
+        exportEvent('ready', {
+          sizeBytes: 2_500_000,
+          expiresAt: '2027-01-07T10:00:00.000Z',
+        }),
+        'polis',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'organization_export_ready',
+        projectId: null,
+        audience: { kind: 'user', sub: 'user-owner' },
+        requires: { organization: 'org:export' },
+        groupKey: 'organization-export:export-1:ready',
+        email: true,
+        link: `/orgs/${ORG}/settings`,
+      });
+      const { body } = plan.render(null);
+      expect(body).toContain('2.5 MB');
+      expect(body).toContain('until 2027-01-07');
+      expect(body).not.toContain('http');
+    });
+
+    it('tells whoever asked that it failed, and which services', () => {
+      const plan = planFor(
+        exportEvent('failed', { reason: 'timed-out', services: ['seshat'] }),
+        'polis',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'organization_export_failed',
+        audience: { kind: 'user', sub: 'user-owner' },
+        groupKey: 'organization-export:export-1:failed',
+      });
+      expect(plan.render(null).body).toContain("seshat didn't answer in time");
+    });
+  });
 });

@@ -3,7 +3,8 @@
  * Browser): a person signs in to Atlas through Pistis, sets up an
  * organization with a project, manages it in Atlas (a department, a project
  * created, moved and archived, members,
- * the budget, a tool server, a council of two agents, the settings), then
+ * the budget, a tool server, a council of two agents, the settings, an
+ * export of its data), then
  * works in Iris, whose
  * organization pages send them back to Atlas where Atlas owns them, and
  * writes a workflow there step by step.
@@ -11,7 +12,7 @@
  * The tests run in order on one page, each going on from where the one
  * before left off. Each run makes its own person and organization.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
@@ -369,6 +370,86 @@ test('asks for the organization to be deleted, then keeps it (Settings)', async 
   await notice.getByRole('button', { name: 'Keep the organization' }).click();
   await expect(notice).toBeHidden();
   await expect(remove).toBeVisible();
+});
+
+/**
+ * Settings' forms ask for a fresh sign-in (docs/mfa.md) when Polis wants one:
+ * when "Confirm it's you" shows, the person confirms on Pistis's form and
+ * comes back to Settings.
+ */
+async function confirmItsThemIfAsked(): Promise<boolean> {
+  const confirm = page.getByRole('link', { name: "Confirm it's you" });
+  if (!(await confirm.isVisible())) return false;
+  await confirm.click();
+  await signInAtPistis();
+  await expect(page).toHaveURL(atlas('/settings'));
+  return true;
+}
+
+test("exports the organization's data and downloads it (Settings)", async () => {
+  // Every service writes its part in turn, on pollers of a few seconds.
+  test.setTimeout(240_000);
+  await page.goto(atlas('/settings'));
+  const panel = page.locator('#export');
+  await expect(
+    panel.getByRole('heading', { name: "Export the organization's data" }),
+  ).toBeVisible();
+  const ask = panel.getByRole('button', {
+    name: "Export the organization's data",
+  });
+  await ask.click();
+  // The first click may only find that the sign-in is too old.
+  const asked = panel.getByText(/^Asked on /);
+  await expect(
+    asked.or(page.getByRole('link', { name: "Confirm it's you" })),
+  ).toBeVisible();
+  if (await confirmItsThemIfAsked()) await ask.click();
+  await expect(asked).toBeVisible();
+
+  // Every service writes its part; Polis then writes the manifest.
+  await expect
+    .poll(
+      async () => {
+        await page.reload();
+        return (await panel.getByText(/^Ready: /).count()) > 0;
+      },
+      { timeout: 180_000, intervals: [2_000, 5_000] },
+    )
+    .toBe(true);
+  await expect(ask).toBeEnabled();
+
+  await panel.getByRole('button', { name: 'Download' }).click();
+  const manifestLink = panel.getByRole('link', { name: /-manifest\.json$/ });
+  await expect(
+    manifestLink.or(page.getByRole('link', { name: "Confirm it's you" })),
+  ).toBeVisible();
+  if (await confirmItsThemIfAsked()) {
+    await panel.getByRole('button', { name: 'Download' }).click();
+  }
+  await expect(manifestLink).toBeVisible();
+
+  // The links are signed downloads from Loculus's storage.
+  const manifestResponse = await page.request.get(
+    (await manifestLink.getAttribute('href'))!,
+  );
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = (await manifestResponse.json()) as {
+    organizationId: string;
+    parts: { service: string; fileName: string; sha256: string }[];
+  };
+  expect(manifest.organizationId).toBe(organizationId);
+  const polis = manifest.parts.find((part) => part.service === 'polis');
+  expect(polis).toBeDefined();
+
+  const partLink = panel.getByRole('link', { name: polis!.fileName });
+  await expect(partLink).toBeVisible();
+  const part = await page.request.get((await partLink.getAttribute('href'))!);
+  expect(part.ok()).toBe(true);
+  expect(
+    createHash('sha256')
+      .update(await part.body())
+      .digest('hex'),
+  ).toBe(polis!.sha256);
 });
 
 test('signs in to Iris and opens the organization', async () => {

@@ -28,6 +28,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   skill_candidate_ready: "Skill",
   skill_signal_declined: "Skill",
   meeting_bot_failed: "Meeting",
+  organization_export_ready: "Organization",
+  organization_export_failed: "Organization",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;
@@ -98,6 +100,10 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     skill_signal_declined:
       "A signal from outcomes your skill evolution settings left alone",
     meeting_bot_failed: "Your meeting's notes bot didn't make it in",
+    organization_export_ready:
+      "An export of the organization you asked for is ready",
+    organization_export_failed:
+      "An export of the organization you asked for failed",
   };
 
 /** Every type, in the contract's order. */

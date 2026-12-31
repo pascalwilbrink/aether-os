@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { zAuthEnv, zRateLimitEnv } from '@aether-os/krepis';
+import { zAuthEnv, zRateLimitEnv, zExportEnv } from '@aether-os/krepis';
 
 /** Kairos's environment, validated at startup; see `.env.example`. */
 export const zEnv = z.object({
@@ -19,6 +19,8 @@ export const zEnv = z.object({
   OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
   /** Pistis, whose access tokens every request needs. */
   ...zAuthEnv.shape,
+  /** Loculus, where its part of an organization's export is kept (docs/export.md). */
+  ...zExportEnv.shape,
   /**
    * Rate limits (`../docs/api.md`, Rate limiting): `RATE_LIMITS` changes
    * them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.

@@ -58,8 +58,12 @@ export class FilesService {
     projectId: string | null,
     request: ApiTypes.CreateFileRequest,
   ): Promise<ApiTypes.CreatedFileResponse> {
-    if (request.sizeBytes > this.options.maxBytes) {
-      throw new FileTooLargeError(request.sizeBytes, this.options.maxBytes);
+    const maxBytes =
+      projectId === null
+        ? this.options.organizationMaxBytes
+        : this.options.maxBytes;
+    if (request.sizeBytes > maxBytes) {
+      throw new FileTooLargeError(request.sizeBytes, maxBytes);
     }
     await this.tenancy.assertAcceptsUploads(organizationId, projectId);
     const entity = this.mapper.toEntity(

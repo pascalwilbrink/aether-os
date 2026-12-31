@@ -14,4 +14,5 @@ export * from './logging/index.js';
 export * from './net/index.js';
 export * from './health/index.js';
 export * from './purge/index.js';
+export * from './export/index.js';
 export * from './erasure/index.js';

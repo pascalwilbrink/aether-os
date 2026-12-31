@@ -1,0 +1,18 @@
+{
+  "files": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "object_key",
+      "file_name",
+      "content_type",
+      "size_bytes",
+      "sha256",
+      "status",
+      "created_by",
+      "created_at",
+      "completed_at"
+    ]
+  }
+}

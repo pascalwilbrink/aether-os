@@ -1,0 +1,34 @@
+{
+  "policy_set_versions": {
+    "columns": [
+      "id",
+      "policy_set_id",
+      "organization_id",
+      "version",
+      "status",
+      "modules",
+      "params",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "published_at",
+      "revision"
+    ]
+  },
+  "policy_sets": {
+    "columns": [
+      "id",
+      "organization_id",
+      "scope",
+      "project_id",
+      "name",
+      "description",
+      "status",
+      "published_version_id",
+      "version",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ]
+  }
+}

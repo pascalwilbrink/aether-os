@@ -13,10 +13,17 @@ resources:
   memory: 512Mi
 database: kerykes
 bus: true
-pistisClient: kerykes
+# files:manage: its part of an organization's export, kept in Loculus
+# (../docs/export.md).
+pistisClient:
+  id: kerykes
+  permissions:
+    - platform:read
+    - files:manage
 calls:
   - ergon
   - iris
+  - loculus
   - pistis
   - polis
 # Public for the Android app: its inbox and push subscriptions, with the

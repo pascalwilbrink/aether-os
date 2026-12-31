@@ -1,0 +1,237 @@
+{
+  "agents": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "status",
+      "version",
+      "received_at"
+    ]
+  },
+  "councils": {
+    "columns": [
+      "id",
+      "organization_id",
+      "name",
+      "status",
+      "version",
+      "received_at"
+    ]
+  },
+  "persons": {
+    "columns": [
+      "id",
+      "organization_id",
+      "user_id",
+      "status",
+      "version",
+      "received_at"
+    ]
+  },
+  "work_activity": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "kind",
+      "actor",
+      "details",
+      "created_at"
+    ]
+  },
+  "work_artifact_links": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "artifact_id",
+      "role",
+      "linked_by",
+      "linked_at"
+    ]
+  },
+  "work_artifacts": {
+    "columns": [
+      "id",
+      "organization_id",
+      "kind",
+      "external_key",
+      "title",
+      "file_id",
+      "repository",
+      "number",
+      "knowledge_item_id",
+      "task_id",
+      "artifact_id",
+      "url",
+      "state",
+      "state_updated_at",
+      "state_version",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "work_assignments": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "assignee_kind",
+      "assignee_id",
+      "assignee_version_id",
+      "role",
+      "status",
+      "reason",
+      "assigned_by",
+      "started_at",
+      "ended_at",
+      "ended_by",
+      "end_reason",
+      "version"
+    ]
+  },
+  "work_comment_revisions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "comment_id",
+      "version",
+      "body",
+      "created_at"
+    ]
+  },
+  "work_comments": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "body",
+      "author",
+      "version",
+      "created_at",
+      "body_written_at",
+      "edited_at",
+      "deleted_at",
+      "deleted_by"
+    ]
+  },
+  "work_dependencies": {
+    "columns": [
+      "id",
+      "organization_id",
+      "kind",
+      "from_work_item_id",
+      "to_work_item_id",
+      "created_by",
+      "created_at"
+    ]
+  },
+  "work_executions": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "task_id",
+      "agent_id",
+      "agent_version_id",
+      "status",
+      "failure_reason",
+      "primary_artifact_id",
+      "source_version",
+      "version",
+      "created_at",
+      "updated_at",
+      "finished_at",
+      "executor",
+      "workflow_run_id",
+      "workflow_id",
+      "workflow_version_id"
+    ]
+  },
+  "work_handoffs": {
+    "columns": [
+      "id",
+      "organization_id",
+      "work_item_id",
+      "kind",
+      "from",
+      "to_kind",
+      "to_id",
+      "to_version_id",
+      "reason",
+      "status",
+      "requested_by",
+      "requested_at",
+      "resolved_by",
+      "resolved_at",
+      "comment",
+      "assignment_id",
+      "version"
+    ]
+  },
+  "work_items": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope_id",
+      "parent_id",
+      "type",
+      "title",
+      "description",
+      "status",
+      "priority",
+      "needs_review",
+      "requirements",
+      "expected_outcome",
+      "constraints",
+      "acceptance_criteria",
+      "due_at",
+      "started_at",
+      "completed_at",
+      "source",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version",
+      "department_id",
+      "team_id",
+      "creation_key",
+      "template_id",
+      "template_version"
+    ]
+  },
+  "work_queues": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope_id",
+      "name",
+      "description",
+      "owner",
+      "filter",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "work_templates": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope_id",
+      "name",
+      "description",
+      "content",
+      "status",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  }
+}

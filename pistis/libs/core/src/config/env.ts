@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { zErasureLedgerEnv } from '@aether-os/krepis';
+import { zErasureLedgerEnv, zExportEnv } from '@aether-os/krepis';
 
 const json = <T extends z.ZodType>(schema: T) =>
   z
@@ -164,7 +164,7 @@ const DEV_CLIENTS = [
       'urn:ietf:params:oauth:grant-type:token-exchange',
     ],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
     // Task tokens for the service accounts tasks run as.
     token_exchange: ['task-token', 'session-token'],
   },
@@ -176,7 +176,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Kairos's own token (client credentials), to read from Polis; and
   // automation tokens (delegation), to read Ergon's work as an automation.
@@ -190,7 +190,7 @@ const DEV_CLIENTS = [
       'urn:ietf:params:oauth:grant-type:token-exchange',
     ],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
     token_exchange: ['automation-token'],
   },
   // Kerykes's own token (client credentials): memberships from Polis,
@@ -202,7 +202,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Agora's own token (client credentials): organizations from Polis, and
   // Hephaestus's check of a new agent version.
@@ -213,7 +213,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Seshat's own token (client credentials): projects from Polis, and the
   // documents' files from Loculus.
@@ -225,7 +225,7 @@ const DEV_CLIENTS = [
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
     // model:invoke: embeddings through Pylon, charged to the project.
-    platform_permissions: ['platform:read', 'model:invoke'],
+    platform_permissions: ['platform:read', 'model:invoke', 'files:manage'],
   },
   // Loculus's own token (client credentials): organizations and projects
   // from Polis, before an upload.
@@ -247,7 +247,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Ergon's own token (client credentials): organizations and projects
   // from Polis.
@@ -258,7 +258,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Episteme's own token (client credentials): Polis, Loculus and Seshat.
   {
@@ -271,6 +271,17 @@ const DEV_CLIENTS = [
     // files:manage: its attachments, organization files in Loculus.
     platform_permissions: ['platform:read', 'files:manage'],
   },
+  // Polis's own token (client credentials): an organization's export parts,
+  // organization files in Loculus (docs/export.md).
+  {
+    client_id: 'polis',
+    client_secret: 'polis-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['files:manage'],
+  },
   // Themis's own token (client credentials): organizations and projects
   // from Polis.
   {
@@ -280,7 +291,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Kriterion's own token (client credentials): organizations from Polis.
   {
@@ -290,7 +301,7 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Archeion's own token (client credentials): organizations from Polis,
   // and packages kept as the organization's own files in Loculus.
@@ -317,6 +328,28 @@ const DEV_CLIENTS = [
     // Proxenos; files:manage: recordings and transcripts, organization
     // files in Loculus.
     platform_permissions: ['platform:read', 'platform:manage', 'files:manage'],
+  },
+  // Initium (client credentials, platform service): its part of an
+  // organization's export kept in Loculus (docs/export.md).
+  {
+    client_id: 'initium',
+    client_secret: 'initium-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['files:manage'],
+  },
+  // Mnemon (client credentials, platform service): its part of an
+  // organization's export kept in Loculus (docs/export.md).
+  {
+    client_id: 'mnemon',
+    client_secret: 'mnemon-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['files:manage'],
   },
   // Echo (client credentials, platform service): the rooms' transcriber,
   // sending what it hears to Synaxis (docs/synaxis.md, Live transcripts and
@@ -368,6 +401,8 @@ export const zEnv = z
     RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
     /** How often the relay publishes waiting events; 0 turns it off. */
     OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
+    /** Loculus, where its part of an organization's export is kept (docs/export.md). */
+    ...zExportEnv.shape,
     /**
      * scrypt cost for new password hashes, as log2(N): 17 is OWASP's
      * recommendation (N = 131072, 128 MiB). Stored with each hash, so raising

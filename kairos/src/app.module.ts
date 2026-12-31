@@ -17,6 +17,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@kairos/core';
 import { AutomationsModule, catalogueSubscriptions } from '@kairos/automations';
 
@@ -76,6 +82,29 @@ const ORGANIZATION_STATE_EVENTS = [
   'organization.deletion-cancelled',
 ];
 
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  // Its copy of Polis's organizations' status is keyed by the organization.
+  tableColumns: [
+    { table: 'organization_states', column: 'id', tenant: 'organization' },
+  ],
+  // A workflow run's steps carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+  references: [
+    {
+      child: 'workflow_step_runs',
+      childColumns: ['run_id'],
+      parent: 'workflow_runs',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     kairosConfigModule(),
@@ -97,11 +126,16 @@ const ORGANIZATION_STATE_EVENTS = [
     // both through the outbox.
     EventsModule.forRoot({
       service: 'kairos',
-      publish: [...KAIROS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...KAIROS_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       subscribe: {
         polis: [
           ...ACCESS_CHANGE_EVENTS,
           ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...TENANT_EXPORT_SUBSCRIPTIONS,
           ...ORGANIZATION_STATE_EVENTS,
         ],
         proxenos: withCatalogue('proxenos', PROXENOS_SUBSCRIPTIONS),
@@ -128,20 +162,14 @@ const ORGANIZATION_STATE_EVENTS = [
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      // Its copy of Polis's organizations' status is keyed by the organization.
-      tableColumns: [
-        { table: 'organization_states', column: 'id', tenant: 'organization' },
-      ],
-      // A workflow run's steps carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
-      references: [
-        {
-          child: 'workflow_step_runs',
-          childColumns: ['run_id'],
-          parent: 'workflow_runs',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

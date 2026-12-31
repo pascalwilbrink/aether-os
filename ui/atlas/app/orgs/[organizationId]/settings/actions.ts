@@ -7,6 +7,8 @@ import { messageOf } from "@/lib/api/messages";
 import {
   cancelOrganizationDeletion,
   deleteOrganization,
+  downloadOrganizationExport,
+  requestOrganizationExport,
   setRequireMfa,
   type RequireMfa,
 } from "@/lib/api/polis";
@@ -86,4 +88,58 @@ export async function setRequireMfaAction(
   }
   revalidatePath(path);
   return {};
+}
+
+/**
+ * Asks for an export of the organization's data (`docs/export.md`; owners,
+ * signed in within 5 minutes). `key` is the form's own, so sending it twice
+ * asks once.
+ */
+export async function requestExportAction(
+  organizationId: string,
+  key: string,
+): Promise<FormState> {
+  const path = orgPath(organizationId, "/settings");
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await requestOrganizationExport(accessToken, organizationId, key);
+  } catch (error) {
+    unstable_rethrow(error);
+    return reauthenticationOf(error, path) ?? { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  return {};
+}
+
+/** What the download button shows: the export's files, signed for a short while. */
+export interface DownloadState extends FormState {
+  files?: { fileName: string; sizeBytes: number; url: string }[];
+  expiresAt?: string;
+}
+
+/** Signs the manifest and parts of a ready export for downloading (a fresh sign-in). */
+export async function downloadExportAction(
+  organizationId: string,
+  exportId: string,
+): Promise<DownloadState> {
+  const path = orgPath(organizationId, "/settings");
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    const download = await downloadOrganizationExport(
+      accessToken,
+      organizationId,
+      exportId,
+    );
+    return {
+      expiresAt: download.expiresAt,
+      files: [download.manifest, ...download.parts].map((file) => ({
+        fileName: file.fileName,
+        sizeBytes: file.sizeBytes,
+        url: file.url,
+      })),
+    };
+  } catch (error) {
+    unstable_rethrow(error);
+    return reauthenticationOf(error, path) ?? { error: messageOf(error) };
+  }
 }

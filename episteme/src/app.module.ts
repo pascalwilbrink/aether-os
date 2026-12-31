@@ -17,6 +17,12 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  organizationFilesFromEnv,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@episteme/core';
 import { KnowledgeModule } from '@episteme/knowledge';
 
@@ -34,6 +40,55 @@ export const SESHAT_SUBSCRIPTIONS = [
 ] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {
+  // A resource's versions, reviews, files, links and record carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+  references: [
+    {
+      child: 'knowledge_versions',
+      childColumns: ['resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'knowledge_reviews',
+      childColumns: ['resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'knowledge_attachments',
+      childColumns: ['resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'knowledge_audit',
+      childColumns: ['resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'knowledge_relationships',
+      childColumns: ['from_resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+    {
+      child: 'knowledge_relationships',
+      childColumns: ['to_resource_id'],
+      parent: 'knowledge_resources',
+      parentColumns: ['id'],
+    },
+  ],
+};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     epistemeConfigModule(),
@@ -52,13 +107,18 @@ export const SESHAT_SUBSCRIPTIONS = [
     // (episteme.seshat-events): inbox, retries, dead-lettering.
     EventsModule.forRoot({
       service: 'episteme',
-      publish: [...EPISTEME_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...EPISTEME_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       subscribe: {
         polis: [
           ...new Set([
             ...POLIS_SUBSCRIPTIONS,
             ...ACCESS_CHANGE_EVENTS,
             ...TENANT_PURGE_SUBSCRIPTIONS,
+            ...TENANT_EXPORT_SUBSCRIPTIONS,
           ]),
         ],
         seshat: SESHAT_SUBSCRIPTIONS,
@@ -75,46 +135,14 @@ export const SESHAT_SUBSCRIPTIONS = [
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot({
-      // A resource's versions, reviews, files, links and record carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
-      references: [
-        {
-          child: 'knowledge_versions',
-          childColumns: ['resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'knowledge_reviews',
-          childColumns: ['resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'knowledge_attachments',
-          childColumns: ['resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'knowledge_audit',
-          childColumns: ['resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'knowledge_relationships',
-          childColumns: ['from_resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-        {
-          child: 'knowledge_relationships',
-          childColumns: ['to_resource_id'],
-          parent: 'knowledge_resources',
-          parentColumns: ['id'],
-        },
-      ],
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      inject: [ConfigService],
+      files: (config: ConfigService) =>
+        organizationFilesFromEnv((name) => config.get<string>(name)),
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

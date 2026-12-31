@@ -18,17 +18,35 @@ import {
   TENANT_PURGE_COMPLETED,
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
+  TenantExportModule,
+  TENANT_EXPORT_EVENTS,
+  TENANT_EXPORT_SUBSCRIPTIONS,
+  LoculusOrganizationFiles,
+  UnconfiguredOrganizationFiles,
+  type TenantExportOptions,
+  type TenantPurgeOptions,
 } from '@pistis/core';
 import {
   OidcModule,
   publicKeys,
   SIGNING_KEYS,
+  SignedServiceTokens,
+  TokenSigner,
   type SigningKeys,
 } from '@pistis/oidc';
 import { ServiceAccountsModule } from '@pistis/service-accounts';
 import { UsersModule } from '@pistis/users';
 
 // Validation, the /v1 prefix and problem details: configurePistisApp (main.ts).
+/**
+ * Which rows are an organization's and a project's: what the purge deletes
+ * (docs/deletion.md) and the export reads (docs/export.md).
+ */
+const TENANT_ROWS: TenantPurgeOptions = {};
+
+/** What the export leaves out beside columns named like secrets (docs/export.md). */
+const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
+
 @Module({
   imports: [
     pistisConfigModule(),
@@ -44,10 +62,18 @@ import { UsersModule } from '@pistis/users';
     // Outbox and relay: events are published to pistis.events on RabbitMQ.
     EventsModule.forRoot({
       service: 'pistis',
-      publish: [...PISTIS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      publish: [
+        ...PISTIS_PUBLISHED_EVENTS,
+        TENANT_PURGE_COMPLETED,
+        ...TENANT_EXPORT_EVENTS,
+      ],
       // Polis's access changes, through the inbox (AccessChangesModule).
       subscribe: {
-        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+        polis: [
+          ...ACCESS_CHANGE_EVENTS,
+          ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...TENANT_EXPORT_SUBSCRIPTIONS,
+        ],
       },
       rabbitmq: {
         inject: [ConfigService],
@@ -93,7 +119,24 @@ import { UsersModule } from '@pistis/users';
     OidcModule,
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot(TENANT_ROWS),
+    // Its part of an organization's export (docs/export.md): the same rows,
+    // without secrets, kept in Loculus with its own token.
+    TenantExportModule.forRoot({
+      options: { ...TENANT_ROWS, exportExclude: EXPORT_EXCLUDE },
+      // Pistis signs its own token for Loculus (files:manage).
+      imports: [OidcModule],
+      inject: [ConfigService, TokenSigner],
+      files: (config: ConfigService<Env, true>, signer: TokenSigner) => {
+        const url = config.get('LOCULUS_URL', { infer: true });
+        return url
+          ? new LoculusOrganizationFiles(
+              url,
+              new SignedServiceTokens(signer, 'files:manage'),
+            )
+          : new UnconfiguredOrganizationFiles();
+      },
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

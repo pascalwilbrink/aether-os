@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -83,6 +83,12 @@ channels:
       teamMemberRemoved: { $ref: "#/components/messages/teamMemberRemoved" }
       agentPlacementChanged:
         { $ref: "#/components/messages/agentPlacementChanged" }
+      organizationExportRequested: { $ref: "#/components/messages/organizationExportRequested" }
+      organizationExportReady: { $ref: "#/components/messages/organizationExportReady" }
+      organizationExportFailed: { $ref: "#/components/messages/organizationExportFailed" }
+      organizationExportExpired: { $ref: "#/components/messages/organizationExportExpired" }
+      organizationExportCancelled: { $ref: "#/components/messages/organizationExportCancelled" }
+      organizationExportDownloaded: { $ref: "#/components/messages/organizationExportDownloaded" }
 
 operations:
   publishPolisEvents:
@@ -92,6 +98,12 @@ operations:
       - $ref: "#/channels/polisEvents/messages/organizationCreated"
       - $ref: "#/channels/polisEvents/messages/organizationSuspended"
       - $ref: "#/channels/polisEvents/messages/organizationReactivated"
+      - $ref: "#/channels/polisEvents/messages/organizationExportRequested"
+      - $ref: "#/channels/polisEvents/messages/organizationExportReady"
+      - $ref: "#/channels/polisEvents/messages/organizationExportFailed"
+      - $ref: "#/channels/polisEvents/messages/organizationExportExpired"
+      - $ref: "#/channels/polisEvents/messages/organizationExportCancelled"
+      - $ref: "#/channels/polisEvents/messages/organizationExportDownloaded"
       - $ref: "#/channels/polisEvents/messages/projectCreated"
       - $ref: "#/channels/polisEvents/messages/projectArchived"
       - $ref: "#/channels/polisEvents/messages/projectDeleted"
@@ -153,6 +165,66 @@ components:
             properties:
               eventType: { const: organization.reactivated }
               payload: { $ref: "#/components/schemas/OrganizationReactivated" }
+    organizationExportRequested:
+      name: organization-export.requested
+      summary: "An owner asked for an export of everything the organization keeps; every exporting service writes its part (Krepis's `TenantExportModule`) and answers with `tenant-export.completed` or `.failed` (`tenant-export.asyncapi.yaml`, docs/export.md)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.requested }
+              payload: { $ref: "#/components/schemas/OrganizationExportRequested" }
+    organizationExportReady:
+      name: organization-export.ready
+      summary: "Every part is kept and the manifest written; the owners can download it until `expiresAt`."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.ready }
+              payload: { $ref: "#/components/schemas/OrganizationExportReady" }
+    organizationExportFailed:
+      name: organization-export.failed
+      summary: "A service failed its part or didn't answer in time; the parts kept so far are deleted."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.failed }
+              payload: { $ref: "#/components/schemas/OrganizationExportFailed" }
+    organizationExportExpired:
+      name: organization-export.expired
+      summary: "The retention passed; its files are deleted."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.expired }
+              payload: { $ref: "#/components/schemas/OrganizationExportChanged" }
+    organizationExportCancelled:
+      name: organization-export.cancelled
+      summary: "The organization was deleted while it ran; its files are deleted."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.cancelled }
+              payload: { $ref: "#/components/schemas/OrganizationExportChanged" }
+    organizationExportDownloaded:
+      name: organization-export.downloaded
+      summary: "An owner asked for its download links (the audit log keeps who and when)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-export.downloaded }
+              payload: { $ref: "#/components/schemas/OrganizationExportDownloaded" }
     organizationDeletionRequested:
       name: organization.deletion-requested
       summary: An owner asked for the organization to be deleted; it refuses writes, as if suspended, until `deleteAfter` (docs/deletion.md).
@@ -546,6 +618,52 @@ components:
       properties:
         organizationId: { $ref: "#/components/schemas/Uuid" }
         deleteAfter: { type: string, format: date-time }
+    OrganizationExportRequested:
+      type: object
+      additionalProperties: false
+      required: [exportId, organizationId, requestedBy]
+      properties:
+        exportId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        requestedBy: { type: string, description: The owner's Pistis `sub`. }
+    OrganizationExportReady:
+      type: object
+      additionalProperties: false
+      required: [exportId, organizationId, requestedBy, sizeBytes, expiresAt]
+      properties:
+        exportId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        requestedBy: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        expiresAt: { type: string, format: date-time }
+    OrganizationExportFailed:
+      type: object
+      additionalProperties: false
+      required: [exportId, organizationId, requestedBy, reason, services]
+      properties:
+        exportId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        requestedBy: { type: string }
+        reason: { type: string, enum: [part-failed, timed-out] }
+        services:
+          type: array
+          description: The services that failed or didn't answer.
+          items: { type: string }
+    OrganizationExportChanged:
+      type: object
+      additionalProperties: false
+      required: [exportId, organizationId]
+      properties:
+        exportId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+    OrganizationExportDownloaded:
+      type: object
+      additionalProperties: false
+      required: [exportId, organizationId, downloadedBy]
+      properties:
+        exportId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        downloadedBy: { type: string }
     OrganizationDeleted:
       type: object
       additionalProperties: false

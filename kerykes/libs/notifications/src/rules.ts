@@ -166,6 +166,14 @@ export function planFor(
       return organizationDeletionRequested(
         event as DomainEvent<Polis['organization.deletion-requested']>,
       );
+    case 'polis.organization-export.ready':
+      return organizationExportReady(
+        event as DomainEvent<Polis['organization-export.ready']>,
+      );
+    case 'polis.organization-export.failed':
+      return organizationExportFailed(
+        event as DomainEvent<Polis['organization-export.failed']>,
+      );
     case 'polis.project-membership.granted':
       return projectMembershipGranted(
         event as DomainEvent<Polis['project-membership.granted']>,
@@ -921,6 +929,78 @@ function organizationDeletionRequested(
     render: () => ({
       title: 'Your organization is being deleted',
       body: `An owner asked for the organization to be deleted. Its work has stopped, and everything it holds will be deleted ${when}. Until then any owner can keep it, in the organization's Settings.`,
+    }),
+  };
+}
+
+/** An export's size, in words. */
+const sizeInWords = (bytes: number) => {
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let size = bytes;
+  let unit = 0;
+  while (size >= 1000 && unit < units.length - 1) {
+    size /= 1000;
+    unit++;
+  }
+  return `${unit === 0 ? size : size.toFixed(1)} ${units[unit]}`;
+};
+
+/**
+ * The organization's export is ready (Polis's `organization-export.ready`,
+ * docs/export.md): whoever asked, while they're still an owner
+ * (`org:export`), in the inbox and by email. It names the export and when
+ * it expires, never a link to its files: they're downloaded from Atlas's
+ * Settings, with a fresh sign-in.
+ */
+function organizationExportReady(
+  event: DomainEvent<Polis['organization-export.ready']>,
+): NotificationPlan | null {
+  const { payload } = event;
+  const organizationId = event.organizationId ?? payload.organizationId;
+  const expires = new Date(payload.expiresAt);
+  const until = Number.isNaN(expires.getTime())
+    ? 'for a few days'
+    : `until ${expires.toISOString().slice(0, 10)}`;
+  return {
+    type: 'organization_export_ready',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'user', sub: payload.requestedBy },
+    requires: { organization: 'org:export' },
+    link: `/orgs/${organizationId}/settings`,
+    groupKey: `organization-export:${payload.exportId}:ready`,
+    email: true,
+    render: () => ({
+      title: "Your organization's export is ready",
+      body: `The export you asked for (${sizeInWords(payload.sizeBytes)}) can be downloaded from the organization's Settings ${until}. Downloading it asks you to sign in again.`,
+    }),
+  };
+}
+
+/** The organization's export failed (Polis's `organization-export.failed`): whoever asked. */
+function organizationExportFailed(
+  event: DomainEvent<Polis['organization-export.failed']>,
+): NotificationPlan | null {
+  const { payload } = event;
+  const organizationId = event.organizationId ?? payload.organizationId;
+  const why =
+    payload.reason === 'timed-out'
+      ? `${payload.services.join(', ') || 'A service'} didn't answer in time`
+      : `${payload.services.join(', ') || 'A service'} couldn't write its part`;
+  return {
+    type: 'organization_export_failed',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'user', sub: payload.requestedBy },
+    requires: { organization: 'org:export' },
+    link: `/orgs/${organizationId}/settings`,
+    groupKey: `organization-export:${payload.exportId}:failed`,
+    email: true,
+    render: () => ({
+      title: "Your organization's export failed",
+      body: `The export you asked for couldn't be finished: ${why}. Nothing of it was kept; you can ask for another from the organization's Settings.`,
     }),
   };
 }

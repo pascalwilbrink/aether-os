@@ -1,0 +1,97 @@
+asyncapi: 3.0.0
+info:
+  title: Tenant export events
+  version: 0.2.0
+  description: |
+    `tenant-export.completed` and `tenant-export.failed`: every service that
+    keeps an organization's data publishes one to its own topic exchange
+    (`<service>.events`) after Polis's `organization-export.requested`
+    (docs/export.md). Krepis's `TenantExportModule` publishes them for each
+    service; Polis consumes them from all of them and puts the export
+    together. Every message is the Krepis envelope, like every other event.
+defaultContentType: application/json
+channels:
+  serviceEvents:
+    address: "{service}.events"
+    description: Each exporting service's own topic exchange.
+    parameters:
+      service:
+        description: The publishing service, e.g. `agora`.
+    messages:
+      tenantExportCompleted:
+        { $ref: "#/components/messages/tenantExportCompleted" }
+      tenantExportFailed:
+        { $ref: "#/components/messages/tenantExportFailed" }
+operations:
+  publishTenantExportEvents:
+    action: send
+    channel: { $ref: "#/channels/serviceEvents" }
+    messages:
+      - $ref: "#/channels/serviceEvents/messages/tenantExportCompleted"
+      - $ref: "#/channels/serviceEvents/messages/tenantExportFailed"
+components:
+  messages:
+    tenantExportCompleted:
+      name: tenant-export.completed
+      summary: A service's part is kept in Loculus as the organization's file (a zip of JSON Lines and a manifest).
+      payload:
+        type: object
+        required: [eventType, payload]
+        properties:
+          eventType: { const: tenant-export.completed }
+          payload:
+            type: object
+            additionalProperties: false
+            required: [exportId, organizationId, service, fileId, fileName, sha256, sizeBytes, tables]
+            properties:
+              exportId: { type: string, format: uuid }
+              organizationId: { type: string, format: uuid }
+              service: { type: string }
+              fileId: { type: string, format: uuid }
+              fileName: { type: string }
+              sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+              sizeBytes: { type: integer, minimum: 0 }
+              tables:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [table, rows]
+                  properties:
+                    table: { type: string }
+                    rows: { type: integer, minimum: 0 }
+              files:
+                type: array
+                description: |
+                  More zips of the part, beside `fileId`: files' bytes
+                  (Loculus's), at most 2 GiB each, named
+                  `export-<exportId>-<service>-<name>-<n>.zip`, each with a
+                  `manifest.json` of the files it holds and those missing.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [fileId, fileName, sha256, sizeBytes]
+                  properties:
+                    fileId: { type: string, format: uuid }
+                    fileName: { type: string }
+                    sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                    sizeBytes: { type: integer, minimum: 0 }
+    tenantExportFailed:
+      name: tenant-export.failed
+      summary: A service couldn't write or keep its part; the export fails.
+      payload:
+        type: object
+        required: [eventType, payload]
+        properties:
+          eventType: { const: tenant-export.failed }
+          payload:
+            type: object
+            additionalProperties: false
+            required: [exportId, organizationId, service, reason]
+            properties:
+              exportId: { type: string, format: uuid }
+              organizationId: { type: string, format: uuid }
+              service: { type: string }
+              reason:
+                type: string
+                description: "`files-not-configured` (no `LOCULUS_URL`), `too-large` (over Loculus's limit) or `failed`."

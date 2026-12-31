@@ -1,0 +1,200 @@
+{
+  "attendance": {
+    "columns": [
+      "id",
+      "organization_id",
+      "meeting_id",
+      "channel_id",
+      "bot_id",
+      "participant_id",
+      "speaker_key",
+      "name",
+      "action",
+      "at"
+    ]
+  },
+  "bots": {
+    "columns": [
+      "id",
+      "organization_id",
+      "meeting_id",
+      "channel_id",
+      "purpose",
+      "capabilities",
+      "display_name",
+      "provider",
+      "provider_bot_id",
+      "status",
+      "failure",
+      "status_since",
+      "next_attempt_at",
+      "attempts",
+      "dispatch_deadline",
+      "status_checked",
+      "leave_requested_at",
+      "leave_sent_at",
+      "media_status",
+      "next_media_at",
+      "media_attempts",
+      "idempotency_key",
+      "created_by",
+      "created_at",
+      "version"
+    ],
+    "leftOut": [
+      "live_token"
+    ]
+  },
+  "meeting_changes": {
+    "columns": [
+      "id",
+      "meeting_id",
+      "organization_id",
+      "project_id",
+      "meeting",
+      "at",
+      "kind",
+      "segments"
+    ]
+  },
+  "meeting_channels": {
+    "columns": [
+      "id",
+      "meeting_id",
+      "medium",
+      "status",
+      "url",
+      "platform",
+      "session_id",
+      "started_at",
+      "ended_at",
+      "started_by",
+      "council_version_id",
+      "collected_at",
+      "collect_attempts",
+      "collect_after",
+      "room_name",
+      "transcription_id",
+      "transcribe_after",
+      "transcribe_attempts"
+    ]
+  },
+  "meeting_participants": {
+    "columns": [
+      "id",
+      "meeting_id",
+      "kind",
+      "person_id",
+      "subject",
+      "display_name",
+      "email",
+      "agent_id",
+      "council_id",
+      "role",
+      "status",
+      "first_joined_at",
+      "last_left_at"
+    ]
+  },
+  "meeting_settings": {
+    "columns": [
+      "organization_id",
+      "max_retention",
+      "external_participants",
+      "bot_name",
+      "updated_at",
+      "version"
+    ]
+  },
+  "meetings": {
+    "columns": [
+      "id",
+      "organization_id",
+      "project_id",
+      "scope_id",
+      "department_id",
+      "team_id",
+      "title",
+      "description",
+      "purpose",
+      "status",
+      "scheduled_start",
+      "scheduled_end",
+      "time_zone",
+      "sort_at",
+      "started_at",
+      "ended_at",
+      "organizer_id",
+      "agenda",
+      "context",
+      "retention",
+      "idempotency_key",
+      "created_by",
+      "created_at",
+      "updated_at",
+      "version"
+    ]
+  },
+  "recordings": {
+    "columns": [
+      "id",
+      "organization_id",
+      "meeting_id",
+      "channel_id",
+      "bot_id",
+      "medium",
+      "format",
+      "provider",
+      "status",
+      "failure",
+      "file_id",
+      "size_bytes",
+      "sha256",
+      "created_at",
+      "version",
+      "egress_key",
+      "egress_id",
+      "collect_after",
+      "collect_attempts"
+    ]
+  },
+  "transcript_segments": {
+    "columns": [
+      "transcript_id",
+      "ordinal",
+      "speaker_key",
+      "start_ms",
+      "end_ms",
+      "text",
+      "source_key"
+    ]
+  },
+  "transcript_speakers": {
+    "columns": [
+      "transcript_id",
+      "speaker_key",
+      "label",
+      "email",
+      "participant_id",
+      "mapped_by"
+    ]
+  },
+  "transcripts": {
+    "columns": [
+      "id",
+      "organization_id",
+      "meeting_id",
+      "channel_id",
+      "bot_id",
+      "kind",
+      "provider",
+      "language",
+      "status",
+      "current",
+      "segment_count",
+      "file_id",
+      "created_at",
+      "version"
+    ]
+  }
+}

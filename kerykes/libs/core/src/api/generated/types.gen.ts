@@ -49,7 +49,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * signal started no extraction because of the skill evolution settings,
  * Agora's `skill-signal.declined`; never emailed); and for a
  * meeting's organizer, `meeting_bot_failed` (its notes bot didn't get
- * in, or failed in the call, Synaxis's `bot.failed`).
+ * in, or failed in the call, Synaxis's `bot.failed`); and for whoever
+ * asked for an organization's export, `organization_export_ready` and
+ * `organization_export_failed` (Polis's `organization-export.ready` and
+ * `.failed`: when it expires, never a link to its files).
  *
  */
 export type NotificationType =
@@ -75,7 +78,9 @@ export type NotificationType =
   | 'agent_regression'
   | 'skill_candidate_ready'
   | 'skill_signal_declined'
-  | 'meeting_bot_failed';
+  | 'meeting_bot_failed'
+  | 'organization_export_ready'
+  | 'organization_export_failed';
 
 export type NotificationResponse = {
   id: string;

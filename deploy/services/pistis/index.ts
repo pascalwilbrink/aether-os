@@ -28,7 +28,7 @@ export const { url } = await deployService({
     {
       id: 'agora',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/agora',
     },
     {
@@ -60,15 +60,21 @@ export const { url } = await deployService({
     {
       id: 'ergon',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/ergon',
     },
     {
       id: 'hephaestus',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       tokenExchange: ['task-token', 'session-token'],
       secretPath: 'platform/pistis-clients/hephaestus',
+    },
+    {
+      id: 'initium',
+      kind: 'service',
+      permissions: ['files:manage'],
+      secretPath: 'platform/pistis-clients/initium',
     },
     {
       id: 'iris',
@@ -81,7 +87,7 @@ export const { url } = await deployService({
     {
       id: 'kairos',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       tokenExchange: ['automation-token'],
       secretPath: 'platform/pistis-clients/kairos',
     },
@@ -92,13 +98,13 @@ export const { url } = await deployService({
     {
       id: 'kerykes',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/kerykes',
     },
     {
       id: 'kriterion',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/kriterion',
     },
     {
@@ -108,27 +114,39 @@ export const { url } = await deployService({
       secretPath: 'platform/pistis-clients/loculus',
     },
     {
+      id: 'mnemon',
+      kind: 'service',
+      permissions: ['files:manage'],
+      secretPath: 'platform/pistis-clients/mnemon',
+    },
+    {
       id: 'opa',
       kind: 'service',
       permissions: ['platform:read'],
       secretPath: 'platform/pistis-clients/opa',
     },
     {
+      id: 'polis',
+      kind: 'service',
+      permissions: ['files:manage'],
+      secretPath: 'platform/pistis-clients/polis',
+    },
+    {
       id: 'proxenos',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/proxenos',
     },
     {
       id: 'pylon',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/pylon',
     },
     {
       id: 'seshat',
       kind: 'service',
-      permissions: ['platform:read', 'model:invoke'],
+      permissions: ['platform:read', 'model:invoke', 'files:manage'],
       secretPath: 'platform/pistis-clients/seshat',
     },
     {
@@ -140,7 +158,7 @@ export const { url } = await deployService({
     {
       id: 'themis',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/themis',
     },
   ],

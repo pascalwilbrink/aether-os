@@ -14,12 +14,14 @@ import { FilesService } from './files.service.js';
 import { ObjectStorage } from './object-storage.js';
 import { PendingFileSweeper } from './pending-file-sweeper.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
+import { FileExport } from './file-export.js';
 import { FilePurge } from './file-purge.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FileEntity]), TenancyModule],
   controllers: [FilesController, OrganizationFilesController],
   providers: [
+    FileExport,
     FilePurge,
     FilesService,
     FileMapper,
@@ -29,6 +31,9 @@ import { FilePurge } from './file-purge.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): FilesOptions => ({
         maxBytes: config.get('FILE_MAX_BYTES', { infer: true }),
+        organizationMaxBytes: config.get('ORGANIZATION_FILE_MAX_BYTES', {
+          infer: true,
+        }),
         uploadTtlSeconds: config.get('UPLOAD_URL_TTL_SECONDS', {
           infer: true,
         }),
