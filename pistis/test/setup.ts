@@ -58,6 +58,14 @@ process.env.PISTIS_CLIENTS = JSON.stringify([
     grant_types: ['authorization_code', 'refresh_token'],
     token_endpoint_auth_method: 'none',
   },
+  // Keramos, the command line: native, any loopback port.
+  {
+    client_id: 'keramos',
+    application_type: 'native',
+    redirect_uris: ['http://127.0.0.1/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_method: 'none',
+  },
   {
     client_id: 'hephaestus',
     client_secret: 'hephaestus-test-secret',

@@ -138,6 +138,8 @@ test('adds a department', async () => {
   await dialog.getByLabel('Name').fill(name);
   await dialog.getByLabel('Slug').fill(`engineering-${run}`);
   await dialog.getByRole('button', { name: 'Create department' }).click();
+  // Creating it opens its page: wait for that before going back to the list.
+  await expect(page).toHaveURL(/\/departments\/[0-9a-f-]{36}$/);
   await page.goto(atlas('/departments'));
   await expect(page.getByRole('link', { name })).toBeVisible();
 });

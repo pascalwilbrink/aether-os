@@ -169,13 +169,16 @@ export class AgentVersionsService {
     }
     const now = new Date();
 
-    // Only one version is live at a time: retire the one being replaced.
+    // Only one version is live at a time: retire the one being replaced
+    // (none when it was deprecated on its own, `deprecate`).
+    let replaced = false;
     if (latestVersionId) {
       const previous = await this.load(agentId, latestVersionId, true);
       const deprecated = nextAgentVersionStatus(previous.status, 'deprecate');
       if (deprecated) {
         previous.status = deprecated;
         await this.versions.save(previous);
+        replaced = true;
       }
     }
 
@@ -208,7 +211,7 @@ export class AgentVersionsService {
         version: response,
       },
     });
-    if (latestVersionId) {
+    if (latestVersionId && replaced) {
       await this.events.emit({
         eventType: 'agent-version.deprecated',
         aggregateId: agentId,
@@ -222,6 +225,53 @@ export class AgentVersionsService {
     }
 
     return response;
+  }
+
+  /**
+   * Deprecates the published version without publishing another, so the
+   * agent has none published (Hephaestus's copy then runs it only for the
+   * tasks that pinned it). A deprecated version is returned unchanged; a
+   * draft is an invalid transition.
+   */
+  @Transactional()
+  async deprecate(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<AgentVersionResponse> {
+    const { latestVersionId } = await this.agents.lockForVersionChange(
+      organizationId,
+      agentId,
+    );
+    const version = await this.load(agentId, versionId, true);
+    if (version.status === 'deprecated') {
+      return this.mapper.toResponse(version);
+    }
+    const next = nextAgentVersionStatus(version.status, 'deprecate');
+    if (!next) {
+      throw new InvalidAgentVersionTransitionError(
+        version.id,
+        version.status,
+        'deprecated',
+      );
+    }
+    version.status = next;
+    await this.versions.save(version);
+
+    await this.events.emit({
+      eventType: 'agent-version.deprecated',
+      aggregateId: agentId,
+      // The agent's published version is none now (`latestVersionId`).
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        agentId,
+        latestVersionId === version.id ? null : undefined,
+      ),
+      organizationId,
+      payload: { agentId, agentVersionId: version.id },
+    });
+
+    return this.mapper.toResponse(version);
   }
 
   /**

@@ -922,6 +922,17 @@ export const zPublishAgentVersionPath = z.object({
  */
 export const zPublishAgentVersionResponse = zAgentVersionResponse;
 
+export const zDeprecateAgentVersionPath = z.object({
+  organizationId: z.uuid(),
+  agentId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Deprecated
+ */
+export const zDeprecateAgentVersionResponse = zAgentVersionResponse;
+
 export const zOpenAgentVersionTrialPath = z.object({
   organizationId: z.uuid(),
   agentId: z.uuid(),

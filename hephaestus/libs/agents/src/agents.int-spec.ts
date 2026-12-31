@@ -96,6 +96,35 @@ describe("Hephaestus's copy of Agora's agents (Postgres)", () => {
     });
   });
 
+  it('pins nothing new once the published version is deprecated on its own', async () => {
+    const agentId = await createAgent(moduleRef, orgId);
+    const v1 = await publishVersion(moduleRef, orgId, agentId, {
+      aggregateVersion: 2,
+    });
+    await deliverAgoraEvent(moduleRef, {
+      eventType: 'agent-version.deprecated',
+      aggregateId: agentId,
+      aggregateVersion: 3,
+      organizationId: orgId,
+      payload: { agentId, agentVersionId: v1 },
+    });
+
+    await expect(agents.publishedVersion(orgId, agentId)).rejects.toMatchObject(
+      { code: 'AGENT_NOT_PUBLISHED' },
+    );
+    // Still there for the tasks that pinned it.
+    await expect(versions.findById(orgId, agentId, v1)).resolves.toMatchObject({
+      status: 'deprecated',
+    });
+
+    const v2 = await publishVersion(moduleRef, orgId, agentId, {
+      aggregateVersion: 4,
+      version: 2,
+      previousVersionId: v1,
+    });
+    await expect(agents.publishedVersion(orgId, agentId)).resolves.toBe(v2);
+  });
+
   it('never moves backwards on late or repeated events', async () => {
     const agentId = await createAgent(moduleRef, orgId);
     // Version 2 was published after version 1, but its event comes first.

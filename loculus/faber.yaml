@@ -5,6 +5,12 @@ service: loculus
 kind: nest-service
 port: 3007
 image: aether-os/loculus
+# Public for Keramos's uploads, with the person's own token
+# (../keramos/CLAUDE.md, open question 8); the files themselves go to storage
+# through signed URLs.
+route:
+  host: loculus
+  path: /
 replicas:
   min: 2
   max: 4

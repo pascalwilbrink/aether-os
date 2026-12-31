@@ -64,7 +64,8 @@ export class AgentsService {
 
   /**
    * The agent's published version, to pin a task to: 404 unless the agent
-   * exists, `AGENT_ARCHIVED`, or `AGENT_NOT_PUBLISHED` without one.
+   * exists, `AGENT_ARCHIVED`, or `AGENT_NOT_PUBLISHED` without one (none
+   * yet, or its latest deprecated).
    */
   async publishedVersion(
     organizationId: string,
@@ -77,7 +78,13 @@ export class AgentsService {
     if (entity.status !== 'active') {
       throw new AgentArchivedError(agentId);
     }
-    if (!entity.latestVersionId) {
+    // Its latest version may be deprecated with nothing published after it
+    // (Agora's `…/deprecate`): kept for the tasks that pinned it, never
+    // pinned again.
+    if (
+      !entity.latestVersionId ||
+      !(await this.versions.isPublished(entity.latestVersionId))
+    ) {
       throw new AgentNotPublishedError(agentId);
     }
 

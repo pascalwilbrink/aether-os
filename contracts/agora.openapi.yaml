@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agora API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Agent management for Aether-os: agents and their immutable versions
     (instructions, model, tools, skills, capabilities, runtime), the
@@ -274,6 +274,36 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/deprecate:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
+      - $ref: "#/components/parameters/VersionId"
+    post:
+      tags: [agent-versions]
+      operationId: deprecateAgentVersion
+      x-permission: "`agent:publish`"
+      description: |
+        Deprecates the published version without publishing another, so the
+        agent has none published (its `latestVersionId` is null): new tasks
+        can't run it, tasks that pinned the version keep running, and
+        publishing a draft later makes that one live. Deprecating a deprecated version returns it unchanged; a
+        draft can't be deprecated (409, `AGENT_VERSION_INVALID_TRANSITION`),
+        nor a version of an archived agent (409, `AGENT_ARCHIVED`).
+        Publishes `agent-version.deprecated`.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Deprecated
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentVersionResponse" }
