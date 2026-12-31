@@ -4,7 +4,7 @@ import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
-import { EventInbox, type DomainEvent } from '@hephaestus/core';
+import { EventInbox, SecretStore, type DomainEvent } from '@hephaestus/core';
 import { PolicyChecks } from '@hephaestus/policies';
 import {
   GitHubBranches,
@@ -22,6 +22,7 @@ import {
 import { publishedAgent } from './agora.js';
 import { createApp } from './app.js';
 import { asMember, type Client } from './auth.js';
+import { FakeSecretStore } from './fake-models.js';
 import type { FakePolis } from './fake-polis.js';
 import {
   FakeSandboxProvisioner,
@@ -75,6 +76,7 @@ describe('Claude Code routines (e2e)', () => {
   let polis: FakePolis;
   let api: FakeRoutineApi;
   let sandboxes: FakeSandboxProvisioner;
+  let secrets: FakeSecretStore;
   let orgId: string;
   let projectId: string;
   let owner: Client;
@@ -84,8 +86,11 @@ describe('Claude Code routines (e2e)', () => {
   beforeEach(async () => {
     api = new FakeRoutineApi();
     sandboxes = new FakeSandboxProvisioner();
+    secrets = new FakeSecretStore();
     ({ app, polis } = await createApp((builder) =>
       builder
+        .overrideProvider(SecretStore)
+        .useValue(secrets)
         .overrideProvider(RUNNER_OPTIONS)
         .useValue(testRunnerOptions())
         .overrideProvider(TaskTokens)
@@ -155,6 +160,52 @@ describe('Claude Code routines (e2e)', () => {
           `SELECT message->'payload' AS payload FROM outbox WHERE routing_key = 'task.create-rejected' ORDER BY created_at`,
         )) as { payload: { code: string } }[]
     ).map((row) => row.payload.code);
+
+  it("keeps a person's routine tokens, and deletes them when their account is erased", async () => {
+    const tokens = `/v1/organizations/${orgId}/routine-credentials`;
+    await owner
+      .put(`${tokens}/trig_abc`)
+      .send({ token: 'sk-ant-oat-one1' })
+      .expect(200);
+    await owner
+      .put(`${tokens}/trig_def`)
+      .send({ token: 'sk-ant-oat-two2' })
+      .expect(200);
+    const other = await asMember(app, orgId, ['member'], {}, 'user-2');
+    await other
+      .put(`${tokens}/trig_abc`)
+      .send({ token: 'sk-ant-oat-own3' })
+      .expect(200);
+    expect(
+      (await owner.get(`${tokens}/trig_abc`).expect(200)).body,
+    ).toMatchObject({ configured: true, hint: '…one1' });
+
+    const erase = (userId: string) =>
+      app.get(EventInbox).receive('pistis', {
+        eventId: uuidv7(),
+        eventType: 'user.deleted',
+        schemaVersion: 1,
+        aggregateId: uuidv7(),
+        aggregateVersion: 3,
+        occurredAt: new Date(),
+        organizationId: null,
+        projectId: null,
+        actor: null,
+        payload: { userId },
+      });
+    await erase(OWNER);
+
+    expect([...secrets.secrets.keys()]).toEqual([
+      'users/user-2/claude-routines/trig_abc',
+    ]);
+    expect(
+      (await owner.get(`${tokens}/trig_abc`).expect(200)).body,
+    ).toMatchObject({ configured: false });
+    // Delivered again, or for someone with none: nothing to do.
+    await erase(OWNER);
+    await erase('user-3');
+    expect(secrets.secrets.size).toBe(1);
+  });
 
   describe('who may use it', () => {
     it("runs only its owner's work, or work asked for on their behalf", async () => {

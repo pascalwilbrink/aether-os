@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
+import { EventInbox } from '@proxenos/core';
 import { webhookSignature } from '@proxenos/github';
 
 import {
@@ -617,6 +620,66 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
       installation: { id: 99 },
     }).expect(202);
     expect((await outboxEvents(app)).length).toBe(after);
+  });
+
+  it("uninstalls a deleted organization's installations from GitHub", async () => {
+    const { api } = await connected();
+    await link(api.id);
+    // Another organization's installation stays.
+    const other = polis.organization();
+    github.addInstallation('88', [
+      {
+        id: '2001',
+        fullName: 'other/app',
+        defaultBranch: 'main',
+        private: true,
+      },
+    ]);
+    github.codes.set('code-88', ['88']);
+    await setup({
+      installation_id: '88',
+      setup_action: 'install',
+      state: await start(other),
+      code: 'code-88',
+    });
+
+    const deleted = (eventType: string, projectId: string | null) =>
+      app.get(EventInbox).receive('polis', {
+        eventId: randomUUID(),
+        eventType,
+        schemaVersion: 1,
+        aggregateId: projectId ?? orgId,
+        aggregateVersion: 9,
+        occurredAt: new Date(),
+        organizationId: orgId,
+        projectId,
+        actor: null,
+        payload: projectId
+          ? { organizationId: orgId, projectId }
+          : { organizationId: orgId },
+      });
+
+    // A project's deletion leaves the installation alone.
+    await deleted('project.deleted', projectId);
+    expect(github.uninstalled).toEqual([]);
+
+    await deleted('organization.deleted', null);
+    expect(github.uninstalled).toEqual(['77']);
+    expect(github.installations.has('88')).toBe(true);
+    const gone = await asMember(app, orgId, ['owner']);
+    expect(
+      (await gone.get(`/v1/organizations/${orgId}/installations`).expect(200))
+        .body.items,
+    ).toEqual([]);
+    const owner = await asMember(app, other, ['owner']);
+    expect(
+      (await owner.get(`/v1/organizations/${other}/installations`).expect(200))
+        .body.items,
+    ).toHaveLength(1);
+
+    // Delivered again, there's nothing left to uninstall.
+    await deleted('organization.deleted', null);
+    expect(github.uninstalled).toEqual(['77']);
   });
 
   it('follows pull requests on connected repositories', async () => {

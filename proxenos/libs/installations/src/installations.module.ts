@@ -6,6 +6,7 @@ import { TenancyModule } from '@proxenos/tenancy';
 
 import { ConnectRequestEntity } from './connect-request.entity.js';
 import { ConnectService } from './connect.service.js';
+import { InstallationPurge } from './installation-purge.js';
 import { InstallationEntity } from './installation.entity.js';
 import { InstallationMapper } from './installation.mapper.js';
 import {
@@ -42,6 +43,7 @@ import { RepositoryMapper } from './repository.mapper.js';
     ConnectService,
     PullRequestsService,
     RepositoryCreationsService,
+    InstallationPurge,
   ],
   exports: [
     InstallationsService,

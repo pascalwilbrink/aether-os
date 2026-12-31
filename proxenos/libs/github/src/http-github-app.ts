@@ -150,6 +150,14 @@ export class HttpGitHubApp extends GitHubApp {
     };
   }
 
+  async uninstall(installationId: string): Promise<void> {
+    await this.api(
+      `/app/installations/${encodeURIComponent(installationId)}`,
+      `Bearer ${await this.appJwt()}`,
+      { method: 'DELETE', allow404: true },
+    );
+  }
+
   async repositories(installationId: string): Promise<GitHubRepository[]> {
     const { token } = await this.installationToken(installationId, {
       permissions: { metadata: 'read' },

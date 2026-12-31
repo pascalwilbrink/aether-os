@@ -21,6 +21,17 @@ export class FakeSecretStore extends SecretStore {
     this.secrets.delete(path);
     return Promise.resolve();
   }
+  list(folder: string): Promise<string[]> {
+    const prefix = folder.endsWith('/') ? folder : `${folder}/`;
+    const names = new Set<string>();
+    for (const path of this.secrets.keys()) {
+      if (!path.startsWith(prefix)) continue;
+      const rest = path.slice(prefix.length);
+      const slash = rest.indexOf('/');
+      names.add(slash === -1 ? rest : rest.slice(0, slash + 1));
+    }
+    return Promise.resolve([...names]);
+  }
 
   private unavailable() {
     return new SecretStoreUnavailableError('OpenBao is down', 'unreachable');
