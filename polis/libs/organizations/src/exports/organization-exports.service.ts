@@ -62,6 +62,11 @@ export interface OrganizationExportOptions {
   retentionDays: number;
 }
 
+/** A part's size: its rows' zip and its file bytes' zips. */
+const partBytes = (part: OrganizationExportPartEntity) =>
+  (part.sizeBytes ?? 0) +
+  part.files.reduce((sum, file) => sum + file.sizeBytes, 0);
+
 /** Polis's own part's service name. */
 export const POLIS_PART = 'polis';
 
@@ -167,6 +172,7 @@ export class OrganizationExportsService {
         sha256: null,
         sizeBytes: null,
         tables: [],
+        files: [],
         reason: null,
         reportedAt: null,
         claimedAt: null,
@@ -248,13 +254,16 @@ export class OrganizationExportsService {
         sha256: entity.manifestSha256,
         sizeBytes: entity.manifestSizeBytes ?? 0,
       },
-      ...parts.map((part) => ({
-        service: part.service,
-        fileId: part.fileId!,
-        fileName: part.fileName!,
-        sha256: part.sha256!,
-        sizeBytes: part.sizeBytes ?? 0,
-      })),
+      ...parts.flatMap((part) => [
+        {
+          service: part.service,
+          fileId: part.fileId!,
+          fileName: part.fileName!,
+          sha256: part.sha256!,
+          sizeBytes: part.sizeBytes ?? 0,
+        },
+        ...part.files.map((file) => ({ service: part.service, ...file })),
+      ]),
     ];
   }
 
@@ -284,10 +293,10 @@ export class OrganizationExportsService {
     payload: TenantExportCompletedPayload,
     now = new Date(),
   ): Promise<void> {
-    const stray = {
-      organizationId: payload.organizationId,
-      fileId: payload.fileId,
-    };
+    const strays = [
+      payload.fileId,
+      ...(payload.files ?? []).map((file) => file.fileId),
+    ].map((fileId) => ({ organizationId: payload.organizationId, fileId }));
     const entity = await this.exports.findOne({
       where: { id: payload.exportId, organizationId: payload.organizationId },
       lock: { mode: 'pessimistic_write' },
@@ -298,12 +307,11 @@ export class OrganizationExportsService {
       service: payload.service,
     });
     if (part?.status === 'completed') {
-      if (part.fileId !== payload.fileId)
-        await this.queueDeletion([stray], now);
+      if (part.fileId !== payload.fileId) await this.queueDeletion(strays, now);
       return;
     }
     if (entity.status !== 'requested') {
-      await this.queueDeletion([stray], now);
+      await this.queueDeletion(strays, now);
       return;
     }
     await this.parts.save({
@@ -316,6 +324,7 @@ export class OrganizationExportsService {
       sha256: payload.sha256,
       sizeBytes: payload.sizeBytes,
       tables: payload.tables,
+      files: payload.files ?? [],
       reason: null,
       reportedAt: now,
       claimedAt: part?.claimedAt ?? null,
@@ -432,7 +441,7 @@ export class OrganizationExportsService {
         organizationId: entity.organizationId,
         requestedBy: entity.requestedBy,
         sizeBytes:
-          parts.reduce((sum, part) => sum + (part.sizeBytes ?? 0), 0) +
+          parts.reduce((sum, part) => sum + partBytes(part), 0) +
           manifest.sizeBytes,
         expiresAt: entity.expiresAt.toISOString(),
       },
@@ -600,7 +609,10 @@ export class OrganizationExportsService {
     const parts = await this.completedParts(entity.id);
     return [
       ...(entity.manifestFileId ? [entity.manifestFileId] : []),
-      ...parts.flatMap((part) => (part.fileId ? [part.fileId] : [])),
+      ...parts.flatMap((part) => [
+        ...(part.fileId ? [part.fileId] : []),
+        ...part.files.map((file) => file.fileId),
+      ]),
     ].map((fileId) => ({ organizationId: entity.organizationId, fileId }));
   }
 
@@ -673,7 +685,7 @@ export class OrganizationExportsService {
       expiresAt: entity.expiresAt?.toISOString() ?? null,
       failureReason: entity.failureReason,
       sizeBytes:
-        parts.reduce((sum, part) => sum + (part.sizeBytes ?? 0), 0) +
+        parts.reduce((sum, part) => sum + partBytes(part), 0) +
         (entity.manifestSizeBytes ?? 0),
       parts: parts.map((part) => ({
         service: part.service,
@@ -682,6 +694,11 @@ export class OrganizationExportsService {
         sha256: part.sha256,
         sizeBytes: part.sizeBytes,
         tables: part.tables,
+        files: part.files.map(({ fileName, sha256, sizeBytes }) => ({
+          fileName,
+          sha256,
+          sizeBytes,
+        })),
         reason: part.reason,
         reportedAt: part.reportedAt?.toISOString() ?? null,
       })),

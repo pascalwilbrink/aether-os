@@ -174,6 +174,15 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
+  async read(key: string): Promise<AsyncIterable<Uint8Array> | null> {
+    const object = await this.call(() =>
+      this.client.send(
+        new GetObjectCommand({ Bucket: this.options.bucket, Key: key }),
+      ),
+    );
+    return (object?.Body as Readable | undefined) ?? null;
+  }
+
   private async hash(key: string): Promise<string> {
     const object = await this.call(() =>
       this.client.send(

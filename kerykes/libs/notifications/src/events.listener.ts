@@ -85,6 +85,8 @@ export class EventsListener {
   @OnDomainEvent('polis.person-invitation.expired')
   @OnDomainEvent('polis.person-account.deleted')
   @OnDomainEvent('polis.organization.deletion-requested')
+  @OnDomainEvent('polis.organization-export.ready')
+  @OnDomainEvent('polis.organization-export.failed')
   async onPolisEvent(event: DomainEvent<unknown>): Promise<void> {
     await this.notifications.notify('polis', event);
   }

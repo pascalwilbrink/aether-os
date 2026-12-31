@@ -277,10 +277,13 @@ export interface components {
          *     signal started no extraction because of the skill evolution settings,
          *     Agora's `skill-signal.declined`; never emailed); and for a
          *     meeting's organizer, `meeting_bot_failed` (its notes bot didn't get
-         *     in, or failed in the call, Synaxis's `bot.failed`).
+         *     in, or failed in the call, Synaxis's `bot.failed`); and for whoever
+         *     asked for an organization's export, `organization_export_ready` and
+         *     `organization_export_failed` (Polis's `organization-export.ready` and
+         *     `.failed`: when it expires, never a link to its files).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered" | "person_account_deleted" | "organization_deletion_requested" | "agent_regression" | "skill_candidate_ready" | "skill_signal_declined" | "meeting_bot_failed";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered" | "person_account_deleted" | "organization_deletion_requested" | "agent_regression" | "skill_candidate_ready" | "skill_signal_declined" | "meeting_bot_failed" | "organization_export_ready" | "organization_export_failed";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

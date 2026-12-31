@@ -15,6 +15,7 @@ import { AgentPlacements1797600000000 } from './1797600000000-AgentPlacements.js
 import { OrganizationDeletion1799900000000 } from './1799900000000-OrganizationDeletion.js';
 import { UserTombstones1800000000000 } from './1800000000000-UserTombstones.js';
 import { OrganizationExports1800100000000 } from './1800100000000-OrganizationExports.js';
+import { OrganizationExportPartFiles1800200000000 } from './1800200000000-OrganizationExportPartFiles.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -40,4 +41,5 @@ export const migrations = [
   OrganizationDeletion1799900000000,
   UserTombstones1800000000000,
   OrganizationExports1800100000000,
+  OrganizationExportPartFiles1800200000000,
 ];

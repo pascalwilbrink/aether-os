@@ -1,6 +1,8 @@
 /** Loculus's limits (`FILE_MAX_BYTES`, the URLs' lifetimes, pending files' lifetime). */
 export interface FilesOptions {
   maxBytes: number;
+  /** `ORGANIZATION_FILE_MAX_BYTES`: organization files' limit (export parts). */
+  organizationMaxBytes: number;
   uploadTtlSeconds: number;
   downloadTtlSeconds: number;
   /** `PENDING_FILE_TTL_HOURS`, in milliseconds. */

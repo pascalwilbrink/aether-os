@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Tenant export events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     `tenant-export.completed` and `tenant-export.failed`: every service that
     keeps an organization's data publishes one to its own topic exchange
@@ -60,6 +60,22 @@ components:
                   properties:
                     table: { type: string }
                     rows: { type: integer, minimum: 0 }
+              files:
+                type: array
+                description: |
+                  More zips of the part, beside `fileId`: files' bytes
+                  (Loculus's), at most 2 GiB each, named
+                  `export-<exportId>-<service>-<name>-<n>.zip`, each with a
+                  `manifest.json` of the files it holds and those missing.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [fileId, fileName, sha256, sizeBytes]
+                  properties:
+                    fileId: { type: string, format: uuid }
+                    fileName: { type: string }
+                    sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                    sizeBytes: { type: integer, minimum: 0 }
     tenantExportFailed:
       name: tenant-export.failed
       summary: A service couldn't write or keep its part; the export fails.

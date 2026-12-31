@@ -43,6 +43,14 @@ export interface ExportedTable {
   rows: number;
 }
 
+/** A file of a part beside its main zip: file bytes (`TenantExportRun.addFiles`). */
+export interface TenantExportPartFile {
+  fileId: string;
+  fileName: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
 /** `tenant-export.completed`'s payload. */
 export interface TenantExportCompletedPayload {
   exportId: string;
@@ -53,6 +61,8 @@ export interface TenantExportCompletedPayload {
   sha256: string;
   sizeBytes: number;
   tables: { table: string; rows: number }[];
+  /** More zips of the part: file bytes, at most `filePartMaxBytes` each. */
+  files?: TenantExportPartFile[];
 }
 
 /** `tenant-export.failed`'s payload. */
@@ -64,13 +74,36 @@ export interface TenantExportFailedPayload {
   reason: string;
 }
 
+/** A file whose bytes go into the export (`TenantExportRun.addFiles`). */
+export interface ExportFile {
+  /** Where it goes in its zip, `/`-separated. */
+  path: string;
+  sizeBytes: number;
+  /** Its bytes, or null when they're gone (listed as missing). */
+  open(): Promise<AsyncIterable<Uint8Array> | null>;
+  /** What the zip's manifest says of it beside its path, size and SHA-256. */
+  describe?: Record<string, unknown>;
+}
+
 /** Lines a service adds to its part, beside its tables (`TENANT_EXPORT`). */
 export interface TenantExportRun {
   organizationId: string;
   exportId: string;
   /** Adds `<name>.jsonl` with these objects, one a line. */
   add(name: string, rows: Iterable<object> | AsyncIterable<object>): void;
+  /**
+   * Adds files' bytes, in zips of their own beside the part (Loculus's
+   * files): `export-<exportId>-<service>-<name>-<n>.zip`, each at most
+   * `filePartMaxBytes`, with a `manifest.json` of what it holds.
+   */
+  addFiles(
+    name: string,
+    files: Iterable<ExportFile> | AsyncIterable<ExportFile>,
+  ): void;
 }
+
+/** The largest zip of file bytes, by default (docs/export.md): 2 GiB. */
+export const DEFAULT_FILE_PART_MAX_BYTES = 2 * 1024 ** 3;
 
 export const TENANT_EXPORT_OPTIONS = Symbol('TENANT_EXPORT_OPTIONS');
 
@@ -87,6 +120,8 @@ export interface TenantExportOptions extends Pick<
   exportExclude?: readonly { table: string; columns?: readonly string[] }[];
   /** Columns named like secrets that aren't (`token_count`): exported anyway. */
   exportInclude?: readonly { table: string; column: string }[];
+  /** The largest zip of file bytes (`addFiles`); 2 GiB by default. */
+  filePartMaxBytes?: number;
 }
 
 /**

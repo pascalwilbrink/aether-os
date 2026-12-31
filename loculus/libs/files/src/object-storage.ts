@@ -52,6 +52,9 @@ export abstract class ObjectStorage {
   /** The object under `key`, or null when there's none. */
   abstract inspect(key: string): Promise<StoredObject | null>;
 
+  /** Its bytes, streamed; null when there's nothing under the key. */
+  abstract read(key: string): Promise<AsyncIterable<Uint8Array> | null>;
+
   /** Removes it; nothing there is fine. */
   abstract delete(key: string): Promise<void>;
 

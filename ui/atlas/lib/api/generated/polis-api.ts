@@ -1082,6 +1082,12 @@ export interface components {
                 table: string;
                 rows: number;
             }[];
+            /** @description The part's other zips, beside `fileName`, with files' bytes (Loculus's), at most 2 GiB each. */
+            files: {
+                fileName: string;
+                sha256: string;
+                sizeBytes: number;
+            }[];
             /** @description Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`). */
             reason: string | null;
             reportedAt: components["schemas"]["Timestamp"] | null;

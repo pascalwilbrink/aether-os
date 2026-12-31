@@ -708,3 +708,47 @@ export type PermissionDescription = PolisSchemas["PermissionDescription"];
 /** The platform's fixed roles and what each may do (any token). */
 export const listRoles = (token: string) =>
   call<Roles>(config.polisUrl, "/v1/roles", token);
+
+export type OrganizationExport = PolisSchemas["OrganizationExportResponse"];
+export type OrganizationExportDownload =
+  PolisSchemas["OrganizationExportDownload"];
+
+/** The organization's latest exports, newest first (`docs/export.md`; owners). */
+export const listOrganizationExports = (
+  token: string,
+  organizationId: string,
+) =>
+  call<Page<OrganizationExport>>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/exports?limit=5`,
+    token,
+  );
+
+/**
+ * Asks for an export of the organization's data (owners, signed in within 5
+ * minutes): the same `key` again is the same export, so a form sent twice
+ * asks once.
+ */
+export const requestOrganizationExport = (
+  token: string,
+  organizationId: string,
+  key: string,
+) =>
+  call<OrganizationExport>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/exports`,
+    token,
+    { method: "POST", headers: { "idempotency-key": key } },
+  );
+
+/** Signed URLs for a ready export's manifest and parts (a fresh sign-in). */
+export const downloadOrganizationExport = (
+  token: string,
+  organizationId: string,
+  exportId: string,
+) =>
+  call<OrganizationExportDownload>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/exports/${exportId}/download`,
+    token,
+  );

@@ -160,18 +160,21 @@ export function Tabs({
 }
 
 export function Panel({
+  id,
   title,
   description,
   aside,
   children,
 }: {
+  /** An anchor to link to (`#id`). */
+  id?: string;
   title: string;
   description?: string;
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+    <section id={id} className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
       <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
         <div>
           <h2 className="font-medium text-zinc-900 dark:text-zinc-100">{title}</h2>

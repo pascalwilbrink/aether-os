@@ -116,6 +116,13 @@ export const zOrganizationExportPart = z.object({
       rows: z.int().gte(0),
     }),
   ),
+  files: z.array(
+    z.object({
+      fileName: z.string(),
+      sha256: z.string(),
+      sizeBytes: z.int().gte(0),
+    }),
+  ),
   reason: z.string().nullable(),
   reportedAt: zTimestamp.nullable(),
 });

@@ -2,6 +2,14 @@ import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
 
 import { bigintNumber } from './organization-export.entity.js';
 
+/** One of a part's other zips. */
+export interface OrganizationExportPartFile {
+  fileId: string;
+  fileName: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
 export type OrganizationExportPartStatus = 'pending' | 'completed' | 'failed';
 
 /** One service's part of an export, as it reported (`tenant-export.*`). */
@@ -37,6 +45,10 @@ export class OrganizationExportPartEntity {
 
   @Column({ type: 'jsonb', default: () => `'[]'` })
   tables: { table: string; rows: number }[];
+
+  /** The part's other zips (file bytes, `tenant-export.completed`'s `files`). */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  files: OrganizationExportPartFile[];
 
   @Column({ type: 'text', nullable: true })
   reason: string | null;

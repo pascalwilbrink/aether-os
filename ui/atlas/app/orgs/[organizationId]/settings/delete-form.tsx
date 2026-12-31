@@ -32,6 +32,16 @@ export function DeleteOrganizationForm({
         every service. Until then an owner can keep it. Its members&apos;
         accounts stay: they&apos;re people, not the organization&apos;s.
       </p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        An export is the only copy of its data the organization will have:{" "}
+        <a
+          href="#export"
+          className="text-zinc-900 underline underline-offset-2 dark:text-zinc-100"
+        >
+          export it first
+        </a>{" "}
+        if you want to keep it.
+      </p>
       <label className="block text-sm">
         Type <span className="font-mono font-semibold">{slug}</span> to confirm
         <input

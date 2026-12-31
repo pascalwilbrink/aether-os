@@ -38,6 +38,8 @@ export const POLIS_SUBSCRIPTIONS = [
   'person-invitation.expired',
   'person-account.deleted',
   'organization.deletion-requested',
+  'organization-export.ready',
+  'organization-export.failed',
 ] as const;
 
 /** Hephaestus's events that need people (docs/notifications.md, Notifications). */

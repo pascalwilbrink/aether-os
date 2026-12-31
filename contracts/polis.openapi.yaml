@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.17.0
+  version: 0.18.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -1922,7 +1922,7 @@ components:
     OrganizationExportPart:
       type: object
       additionalProperties: false
-      required: [service, status, fileName, sha256, sizeBytes, tables, reason, reportedAt]
+      required: [service, status, fileName, sha256, sizeBytes, tables, files, reason, reportedAt]
       properties:
         service: { type: string }
         status:
@@ -1941,6 +1941,17 @@ components:
             properties:
               table: { type: string }
               rows: { type: integer, minimum: 0 }
+        files:
+          type: array
+          description: "The part's other zips, beside `fileName`, with files' bytes (Loculus's), at most 2 GiB each."
+          items:
+            type: object
+            additionalProperties: false
+            required: [fileName, sha256, sizeBytes]
+            properties:
+              fileName: { type: string }
+              sha256: { type: string }
+              sizeBytes: { type: integer, minimum: 0 }
         reason:
           type: [string, "null"]
           description: Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`).

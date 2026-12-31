@@ -89,6 +89,7 @@ describe('Organization exports (e2e)', () => {
     organizationId: string,
     eventId: string,
     fileId = '0193a1b2-c3d4-7e5f-8a9b-700000000001',
+    extra: Record<string, unknown> = {},
   ) =>
     app.get(EventInbox).receive('agora', {
       eventId,
@@ -109,6 +110,7 @@ describe('Organization exports (e2e)', () => {
         sha256: 'a'.repeat(64),
         sizeBytes: 100,
         tables: [{ table: 'agents', rows: 2 }],
+        ...extra,
       },
     } as never);
 
@@ -257,6 +259,63 @@ describe('Organization exports (e2e)', () => {
     expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([
       exportId,
     ]);
+  });
+
+  it("offers a part's zips of file bytes with it, and deletes them with it", async () => {
+    const org = await foundOrganization(app, 'acme', OWNER);
+    const { owner, exportId } = await requestExport(org.id);
+    const zip = {
+      fileId: '0193a1b2-c3d4-7e5f-8a9b-700000000009',
+      fileName: `export-${exportId}-agora-files-1.zip`,
+      sha256: 'b'.repeat(64),
+      sizeBytes: 5000,
+    };
+    await agoraPart(
+      exportId,
+      org.id,
+      '0193a1b2-c3d4-7e5f-8a9b-800000000009',
+      undefined,
+      { files: [zip] },
+    );
+    await worker().tick();
+    const state = await owner
+      .get(`/v1/organizations/${org.id}/exports/${exportId}`)
+      .expect(200);
+    expect(state.body.status).toBe('ready');
+    expect(state.body.parts[0]).toMatchObject({
+      service: 'agora',
+      files: [{ fileName: zip.fileName, sha256: zip.sha256, sizeBytes: 5000 }],
+    });
+    expect(state.body.sizeBytes).toBeGreaterThan(5100);
+    const manifest = [...files.kept.values()].find((kept) =>
+      kept.file.fileName.endsWith('manifest.json'),
+    )!;
+    expect(JSON.parse(manifest.bytes.toString('utf8')).parts[0]).toMatchObject({
+      service: 'agora',
+      files: [{ fileName: zip.fileName }],
+    });
+    const download = await owner
+      .get(`/v1/organizations/${org.id}/exports/${exportId}/download`)
+      .expect(200);
+    expect(
+      download.body.parts.map((p: { fileName: string }) => p.fileName),
+    ).toEqual([
+      `export-${exportId}-agora.zip`,
+      zip.fileName,
+      `export-${exportId}-polis.zip`,
+    ]);
+    expect(download.body.parts[1]).toMatchObject({
+      service: 'agora',
+      url: `https://files.test/${zip.fileId}`,
+    });
+
+    await worker().tick(new Date(Date.now() + 8 * DAY_MS));
+    expect(files.removed).toEqual(
+      expect.arrayContaining([
+        zip.fileId,
+        '0193a1b2-c3d4-7e5f-8a9b-700000000001',
+      ]),
+    );
   });
 
   it('fails when a service fails its part, and deletes the parts kept', async () => {

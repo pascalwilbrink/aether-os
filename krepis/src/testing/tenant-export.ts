@@ -70,6 +70,12 @@ export interface ExportedPartForTest {
    * service doesn't keep on purpose (`exportInclude`): empty, always.
    */
   secretColumns: string[];
+  /** The part's zips of file bytes (`addFiles`): each one's entries and manifest. */
+  fileParts: {
+    fileName: string;
+    manifest: Record<string, unknown>;
+    entries: Record<string, Uint8Array>;
+  }[];
 }
 
 /**
@@ -149,8 +155,23 @@ export async function exportOrganizationPart(
     }
     tables[table] = lines;
   }
+  const fileParts: ExportedPartForTest['fileParts'] = [];
+  for (const file of payload.files ?? []) {
+    const entries = unzipSync(
+      new Uint8Array(await partBytes(files, organizationId, file.fileId)),
+    );
+    fileParts.push({
+      fileName: file.fileName,
+      manifest: JSON.parse(decoder.decode(entries['manifest.json'])) as Record<
+        string,
+        unknown
+      >,
+      entries,
+    });
+  }
   return {
     payload,
+    fileParts,
     manifest: JSON.parse(decoder.decode(zip['manifest.json'])) as Record<
       string,
       unknown

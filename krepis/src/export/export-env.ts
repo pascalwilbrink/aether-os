@@ -18,10 +18,7 @@ export const zExportEnv = z.object({
 
 /** What `organizationFilesFromEnv` reads, by name. */
 type ExportEnvName =
-  | 'LOCULUS_URL'
-  | 'PISTIS_ISSUER'
-  | 'PISTIS_CLIENT_ID'
-  | 'PISTIS_CLIENT_SECRET';
+  'LOCULUS_URL' | 'PISTIS_ISSUER' | 'PISTIS_CLIENT_ID' | 'PISTIS_CLIENT_SECRET';
 
 /**
  * The service's `OrganizationFiles`: Loculus with its own token from

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
 import {
@@ -11,9 +12,15 @@ import {
 } from "@aether-os/design";
 import { organizationRoles } from "@aether-os/sign-in";
 
-import { getOrganization, getOrganizationDeletion, getOrganizationSettings } from "@/lib/api/polis";
+import {
+  getOrganization,
+  getOrganizationDeletion,
+  getOrganizationSettings,
+  listOrganizationExports,
+} from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { dayOf, deletionProgress, servicesByProgress } from "@/lib/organization-deletion";
+import { canRequestExport, exportSummary, sizeOf } from "@/lib/organization-exports";
 import { orgPath } from "@/lib/pages";
 import { REQUIRE_MFA_CHOICES, requireMfaChoice } from "@/lib/security-settings";
 
@@ -21,8 +28,15 @@ import { ActionButton } from "../../../components/action-button";
 import { DetailSkeleton, Panel } from "../../../components/detail";
 import { PageTop } from "../../../components/oversight";
 import { setRequireVerifiedEmailAction } from "../invitations/actions";
-import { cancelOrganizationDeletionAction, deleteOrganizationAction, setRequireMfaAction } from "./actions";
+import {
+  cancelOrganizationDeletionAction,
+  deleteOrganizationAction,
+  downloadExportAction,
+  requestExportAction,
+  setRequireMfaAction,
+} from "./actions";
 import { DeleteOrganizationForm } from "./delete-form";
+import { DownloadExportForm, RequestExportForm } from "./export-forms";
 
 type Props = PageProps<"/orgs/[organizationId]/settings">;
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -71,7 +85,9 @@ const ELSEWHERE: { path: string; title: string; text: string; Icon: IconType }[]
  * The organization's settings (Polis): its identifiers for the API and
  * the command line, the invitations setting (`requireVerifiedEmail`, only
  * owners change it), links to the pages where the rest is managed, and
- * deleting the organization (owners; `docs/deletion.md`): while it's being
+ * exporting its data (owners; `docs/export.md`: the latest exports, their
+ * parts while one is written, and downloading a ready one with a fresh
+ * sign-in), and deleting the organization (owners; `docs/deletion.md`): while it's being
  * deleted, when it goes for good, keeping it, and each service's purge.
  */
 export default function SettingsPage({ params }: Props) {
@@ -95,6 +111,11 @@ async function Content({ params }: Pick<Props, "params">) {
   const deleting = organization.status === "deleting";
   const deletion = deleting ? await getOrganizationDeletion(token, organizationId) : null;
   const progress = deletion ? deletionProgress(deletion, new Date()) : null;
+  // Only owners read exports (`org:export`); admins are told so.
+  const exports =
+    isOwner && organization.status !== "deleted"
+      ? (await listOrganizationExports(token, organizationId)).items
+      : [];
 
   return (
     <div className="space-y-6">
@@ -250,6 +271,62 @@ async function Content({ params }: Pick<Props, "params">) {
           ))}
         </ul>
       </section>
+
+      <Panel
+        id="export"
+        title="Export the organization's data"
+        description="Everything Aether-os keeps for it, from every service, in zips you download: its own copy, not a backup."
+      >
+        <div className="space-y-4 border-t border-zinc-200 px-6 py-5 text-sm dark:border-zinc-800">
+          {isOwner ? (
+            <>
+              <p className="text-zinc-500">
+                Every service writes its part (its rows as JSON Lines, and Loculus the files&apos; bytes), then a
+                manifest lists them all with their checksums. Secrets (keys, tokens, passwords) are never in it. You
+                can download it for 7 days, signing in again first; you&apos;re told when it&apos;s ready.
+              </p>
+              {exports.length > 0 ? (
+                <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+                  {exports.map((item) => (
+                    <li key={item.id} className="space-y-2 px-4 py-3">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="text-zinc-900 dark:text-zinc-100">Asked on {dayOf(item.requestedAt)}</span>
+                        <span className="text-zinc-500">
+                          {exportSummary(item)}
+                          {item.status === "ready" && item.expiresAt
+                            ? `: ${sizeOf(item.sizeBytes)}, until ${dayOf(item.expiresAt)}.`
+                            : ""}
+                        </span>
+                      </div>
+                      {item.status === "requested" ? (
+                        <ul className="grid gap-1 text-xs text-zinc-500 sm:grid-cols-3">
+                          {item.parts.map((part) => (
+                            <li key={part.service} className="flex justify-between gap-2">
+                              <span className="font-mono">{part.service}</span>
+                              <span>{part.status === "completed" ? "written" : part.status}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {item.status === "ready" ? (
+                        <DownloadExportForm action={downloadExportAction.bind(null, organizationId, item.id)} />
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {organization.status !== "deleted" ? (
+                <RequestExportForm
+                  action={requestExportAction.bind(null, organizationId, randomUUID())}
+                  disabled={!canRequestExport(exports)}
+                />
+              ) : null}
+            </>
+          ) : (
+            <p className="text-zinc-500">Only the organization&apos;s owners export its data.</p>
+          )}
+        </div>
+      </Panel>
 
       {organization.status === "active" ? (
         <Panel

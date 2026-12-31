@@ -155,6 +155,14 @@ export type OrganizationExportPart = {
     rows: number;
   }>;
   /**
+   * The part's other zips, beside `fileName`, with files' bytes (Loculus's), at most 2 GiB each.
+   */
+  files: Array<{
+    fileName: string;
+    sha256: string;
+    sizeBytes: number;
+  }>;
+  /**
    * Why it failed (`files-not-configured`, `too-large`, `failed`, `timed-out`).
    */
   reason: string | null;

@@ -196,6 +196,11 @@ export class OrganizationExportWorker {
           sha256: part.sha256,
           sizeBytes: part.sizeBytes,
           tables: part.tables,
+          files: part.files.map(({ fileName, sha256, sizeBytes }) => ({
+            fileName,
+            sha256,
+            sizeBytes,
+          })),
           reportedAt: part.reportedAt?.toISOString() ?? null,
         })),
       },

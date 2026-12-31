@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { once } from 'node:events';
 
-import { Zip, ZipDeflate } from 'fflate';
+import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
 /** What was written: its SHA-256 (hex) and size. */
 export interface WrittenZip {
@@ -50,8 +50,14 @@ export class ZipWriter {
     });
   }
 
-  entry(name: string): ZipEntry {
-    const file = new ZipDeflate(name, { level: 6 });
+  /**
+   * A new entry, deflated; `store` keeps the bytes as they are (files that
+   * are compressed already, an export's file bytes).
+   */
+  entry(name: string, options: { store?: boolean } = {}): ZipEntry {
+    const file = options.store
+      ? new ZipPassThrough(name)
+      : new ZipDeflate(name, { level: 6 });
     this.zip.add(file);
     return {
       push: async (bytes) => {
@@ -65,6 +71,11 @@ export class ZipWriter {
         await this.drain();
       },
     };
+  }
+
+  /** Bytes written so far (entries still being deflated aren't all in). */
+  get written(): number {
+    return this.sizeBytes;
   }
 
   /** Ends the zip and the file. */
