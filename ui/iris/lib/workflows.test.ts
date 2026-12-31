@@ -165,6 +165,14 @@ describe("stepOutline", () => {
         move: {
           type: "work",
           transition: { action: "request_changes" },
+          next: "hand",
+        },
+        hand: {
+          type: "work",
+          assign: {
+            assignee: { kind: "team", id: "{{trigger.input.team}}" },
+            role: "reviewer",
+          },
           next: "merged",
         },
         merged: {
@@ -177,6 +185,7 @@ describe("stepOutline", () => {
     expect(outline.map(({ summary }) => summary)).toEqual([
       "Creates a bug work item: “Fix it”.",
       "Moves the run's work item: request changes.",
+      "Makes a team reviewer for the run's work item.",
       "Waits for proxenos.git.pull-request.updated where any of (state is one of merged, closed).",
     ]);
   });

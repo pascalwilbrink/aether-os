@@ -794,6 +794,45 @@ describe('Workflows (e2e)', () => {
     expect(await commands('task.create')).toEqual([]);
   });
 
+  /** A work item Ergon holds, `responsible` the agent. */
+  const workItemFor = (agentId: string) =>
+    ({
+      id: uuidv7(),
+      organizationId: orgId,
+      projectId,
+      parentId: null,
+      departmentId: DEPARTMENT,
+      teamId: null,
+      type: 'task',
+      title: 'the quarterly report',
+      description: 'For the board.',
+      status: 'todo',
+      blocked: false,
+      priority: 'high',
+      needsReview: true,
+      requirements: [],
+      expectedOutcome: null,
+      constraints: [],
+      acceptanceCriteria: [],
+      dueAt: null,
+      startedAt: null,
+      completedAt: null,
+      source: { kind: 'person', reference: null },
+      templateId: null,
+      templateVersion: null,
+      responsible: { kind: 'agent', id: agentId, versionId: null },
+      createdBy: {
+        sub: 'user-1',
+        subType: 'user',
+        agentId: null,
+        agentVersionId: null,
+        taskId: null,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      version: 2,
+    }) as WorkItem;
+
   it('starts a run for work assigned to an agent, its tasks in the work', async () => {
     const { workflowId } = await publishedWorkflow({
       start: 'draft',
@@ -829,42 +868,7 @@ describe('Workflows (e2e)', () => {
         })
         .expect(201)
     ).body as { id: string };
-    const item = {
-      id: uuidv7(),
-      organizationId: orgId,
-      projectId,
-      parentId: null,
-      departmentId: DEPARTMENT,
-      teamId: null,
-      type: 'task',
-      title: 'the quarterly report',
-      description: 'For the board.',
-      status: 'todo',
-      blocked: false,
-      priority: 'high',
-      needsReview: true,
-      requirements: [],
-      expectedOutcome: null,
-      constraints: [],
-      acceptanceCriteria: [],
-      dueAt: null,
-      startedAt: null,
-      completedAt: null,
-      source: { kind: 'person', reference: null },
-      templateId: null,
-      templateVersion: null,
-      responsible: { kind: 'agent', id: AGENT, versionId: null },
-      createdBy: {
-        sub: 'user-1',
-        subType: 'user',
-        agentId: null,
-        agentVersionId: null,
-        taskId: null,
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      version: 2,
-    } as WorkItem;
+    const item = workItemFor(AGENT);
     ergon.workItems.set(item.id, item);
     await app.get(EventInbox).receive('ergon', {
       eventId: uuidv7(),
@@ -927,5 +931,79 @@ describe('Workflows (e2e)', () => {
         workContext: { ...workContext, agentId: FIX_AGENT },
       },
     });
+  });
+  it("doesn't start an automation again for an assignment its own workflow made", async () => {
+    const { workflowId } = await publishedWorkflow({
+      start: 'handOver',
+      steps: {
+        handOver: {
+          type: 'work',
+          assign: { assignee: { kind: 'agent', id: FIX_AGENT } },
+        },
+      },
+    });
+    const automation = (
+      await owner
+        .post(`${project()}/automations`)
+        .send({
+          name: 'Hand work over',
+          trigger: { type: 'ergon.work-assigned' },
+          action: {
+            serviceAccountId: SERVICE_ACCOUNT,
+            workflow: { workflowId },
+          },
+        })
+        .expect(201)
+    ).body as { id: string };
+    const item = workItemFor(AGENT);
+    ergon.workItems.set(item.id, item);
+    const assigned = (agentId: string, commandId?: string) =>
+      app.get(EventInbox).receive('ergon', {
+        eventId: uuidv7(),
+        eventType: 'work-assignment.changed',
+        schemaVersion: 1,
+        aggregateId: uuidv7(),
+        aggregateVersion: 1,
+        occurredAt: new Date(),
+        organizationId: orgId,
+        projectId,
+        actor: { sub: 'kairos', sub_type: 'service' },
+        payload: {
+          change: 'started',
+          assignmentId: uuidv7(),
+          workItemId: item.id,
+          workItemTitle: item.title,
+          assignee: { kind: 'agent', id: agentId, versionId: null },
+          role: 'responsible',
+          reason: null,
+          ...(commandId ? { commandId } : {}),
+        },
+      });
+    const runs = async () =>
+      (
+        await owner
+          .get(`${project()}/automations/${automation.id}/runs`)
+          .expect(200)
+      ).body.items as { id: string; workflowRunId: string }[];
+
+    await assigned(AGENT);
+    const [first] = await runs();
+    const [command] = (await outbox('ergon.commands')).filter(
+      (sent) => sent.eventType === 'work-item.assign',
+    );
+    expect(command.payload).toMatchObject({
+      automationId: automation.id,
+      workItemId: item.id,
+      assignee: { kind: 'agent', id: FIX_AGENT },
+      role: 'responsible',
+    });
+    // Ergon announces the assignment the step made: no second run.
+    ergon.workItems.set(item.id, { ...workItemFor(FIX_AGENT), id: item.id });
+    await assigned(FIX_AGENT, command.eventId);
+    expect(await runs()).toHaveLength(1);
+    expect(first.workflowRunId).toBeTruthy();
+    // A person's assignment of the same agent still starts it.
+    await assigned(FIX_AGENT);
+    expect(await runs()).toHaveLength(2);
   });
 });

@@ -43,6 +43,10 @@ export interface WorkAssignmentChanged {
    * Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
    */
   reason: string | null;
+  /**
+   * The `eventId` of the `work-item.assign` command that started it (Kairos's workflow step run), when a command did; absent otherwise.
+   */
+  commandId?: string;
 }
 
 /**
@@ -216,6 +220,70 @@ export interface WorkHandoffResolved {
    * The assignment accepting it made or kept; null otherwise.
    */
   assignmentId: string | null;
+}
+
+/**
+ * Payload of `work-item.assign`.
+ */
+export interface WorkItemAssign {
+  /**
+   * The Kairos automation that sent it, echoed in the answer.
+   */
+  automationId?: string | null;
+  workItemId: string;
+  assignee: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    /**
+     * An agent's version, for an agent only.
+     */
+    versionId?: string | null;
+  };
+  role: 'responsible' | 'contributor' | 'reviewer' | 'observer';
+  reason?: string | null;
+}
+
+/**
+ * Payload of `work-item.assign-completed`.
+ */
+export interface WorkItemAssignCompleted {
+  /**
+   * The command's `eventId`.
+   */
+  idempotencyKey: string;
+  automationId: string | null;
+  workItemId: string;
+  assignmentId: string;
+  assignee: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    /**
+     * An agent's version, for an agent only.
+     */
+    versionId?: string | null;
+  };
+  role: 'responsible' | 'contributor' | 'reviewer' | 'observer';
+  /**
+   * False when the assignee already held the role.
+   */
+  changed: boolean;
+}
+
+/**
+ * Payload of `work-item.assign-rejected`.
+ */
+export interface WorkItemAssignRejected {
+  /**
+   * The command's `eventId`.
+   */
+  idempotencyKey: string;
+  automationId: string | null;
+  workItemId: string | null;
+  /**
+   * The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `NOT_FOUND`, `UNKNOWN_ASSIGNEE`, `AGENT_ARCHIVED`, `TEAM_ARCHIVED`, `COUNCIL_ARCHIVED`, `WORK_ITEM_CLOSED`, `PROJECT_ARCHIVED`, …).
+   */
+  code: string;
+  message: string;
 }
 
 /**
@@ -519,6 +587,8 @@ export interface ErgonEventPayloads {
   'work-execution.started': WorkExecutionStarted;
   'work-handoff.requested': WorkHandoffRequested;
   'work-handoff.resolved': WorkHandoffResolved;
+  'work-item.assign-completed': WorkItemAssignCompleted;
+  'work-item.assign-rejected': WorkItemAssignRejected;
   'work-item.create-rejected': WorkItemCreateRejected;
   'work-item.created': WorkItemCreated;
   'work-item.status-changed': WorkItemStatusChanged;
@@ -549,6 +619,8 @@ export const ERGON_EVENT_TYPES = [
   'work-execution.started',
   'work-handoff.requested',
   'work-handoff.resolved',
+  'work-item.assign-completed',
+  'work-item.assign-rejected',
   'work-item.create-rejected',
   'work-item.created',
   'work-item.status-changed',
@@ -565,6 +637,7 @@ export const ERGON_EVENT_TYPES = [
 
 /** Every command Ergon accepts, mapped to its payload. */
 export interface ErgonCommandPayloads {
+  'work-item.assign': WorkItemAssign;
   'work-item.create': WorkItemCreate;
   'work-item.transition': WorkItemTransition;
 }
@@ -573,6 +646,7 @@ export type ErgonCommandType = keyof ErgonCommandPayloads;
 
 /** Every command Ergon accepts (on `ergon.commands`). */
 export const ERGON_COMMAND_TYPES = [
+  'work-item.assign',
   'work-item.create',
   'work-item.transition',
 ] as const satisfies readonly ErgonCommandType[];

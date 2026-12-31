@@ -417,6 +417,26 @@ export const zWorkflowWorkCreate = z.object({
   parentId: z.string().max(200).optional(),
 });
 
+/**
+ * Assigns someone to a work item, as Kairos: a new `responsible` one
+ * ends the current one, and an agent made responsible is started by
+ * the project's `ergon.work-assigned` automations (never the one that
+ * started this run). One already holding the role is `unchanged`.
+ *
+ */
+export const zWorkflowWorkAssign = z.object({
+  workItemId: z.string().max(200).optional(),
+  assignee: z.object({
+    kind: z.enum(['person', 'team', 'agent', 'council']),
+    id: z.string().max(200),
+    versionId: z.string().max(200).optional(),
+  }),
+  role: z
+    .enum(['responsible', 'contributor', 'reviewer', 'observer'])
+    .optional(),
+  reason: z.string().max(2000).optional(),
+});
+
 export const zWorkflowWorkTransition = z.object({
   workItemId: z.string().max(200).optional(),
   action: z.enum([
@@ -437,17 +457,21 @@ export const zWorkflowWorkTransition = z.object({
 /**
  * Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
  * of `create` (a new work item in the run's project, Ergon's
- * `work-item.create` command) and `transition` (moves a work item
- * through its lifecycle, `work-item.transition`). Sent through the
- * outbox as Kairos, so it survives Ergon being down; the step waits
- * for Ergon's answer. Results: `outcome` (`created`, `moved`,
- * `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+ * `work-item.create` command), `transition` (moves a work item
+ * through its lifecycle, `work-item.transition`) and `assign` (makes
+ * someone responsible for a work item or a part of it,
+ * `work-item.assign`). Sent through the outbox as Kairos, so it
+ * survives Ergon being down; the step waits for Ergon's answer.
+ * Results: `outcome` (`created`, `moved`, `assigned`, `unchanged`,
+ * `rejected`), `workItemId`, `status`, `assignmentId`,
+ * `failureReason`.
  *
  */
 export const zWorkStep = z.object({
   type: z.literal('work'),
   create: zWorkflowWorkCreate.optional(),
   transition: zWorkflowWorkTransition.optional(),
+  assign: zWorkflowWorkAssign.optional(),
   next: zStepKey.nullish(),
   onFailure: zStepKey.nullish(),
 });

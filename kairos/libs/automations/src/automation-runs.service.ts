@@ -125,15 +125,25 @@ export class AutomationRunsService {
   ): Promise<void> {
     const organizationId = event.organizationId;
     if (!organizationId || !event.projectId) return;
+    // An assignment a workflow's work step made doesn't start that
+    // workflow's own automation again (docs/workflows.md, Acting on work).
+    const sender = event.payload.commandId
+      ? await this.workflowRuns.automationOfCommand(
+          organizationId,
+          event.payload.commandId,
+        )
+      : null;
     const automations = (
       await this.automations.activeForWork(organizationId)
-    ).filter((automation) =>
-      matchesWork(
-        automation.trigger,
-        event.payload,
-        event.projectId,
-        automation.projectId,
-      ),
+    ).filter(
+      (automation) =>
+        automation.id !== sender &&
+        matchesWork(
+          automation.trigger,
+          event.payload,
+          event.projectId,
+          automation.projectId,
+        ),
     );
     if (automations.length === 0) return;
     const { workItemId, assignmentId, assignee, workItemTitle } = event.payload;

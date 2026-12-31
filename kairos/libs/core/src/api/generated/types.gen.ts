@@ -771,17 +771,21 @@ export type ParallelStep = {
 /**
  * Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
  * of `create` (a new work item in the run's project, Ergon's
- * `work-item.create` command) and `transition` (moves a work item
- * through its lifecycle, `work-item.transition`). Sent through the
- * outbox as Kairos, so it survives Ergon being down; the step waits
- * for Ergon's answer. Results: `outcome` (`created`, `moved`,
- * `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+ * `work-item.create` command), `transition` (moves a work item
+ * through its lifecycle, `work-item.transition`) and `assign` (makes
+ * someone responsible for a work item or a part of it,
+ * `work-item.assign`). Sent through the outbox as Kairos, so it
+ * survives Ergon being down; the step waits for Ergon's answer.
+ * Results: `outcome` (`created`, `moved`, `assigned`, `unchanged`,
+ * `rejected`), `workItemId`, `status`, `assignmentId`,
+ * `failureReason`.
  *
  */
 export type WorkStep = {
   type: 'work';
   create?: WorkflowWorkCreate;
   transition?: WorkflowWorkTransition;
+  assign?: WorkflowWorkAssign;
   /**
    * After Ergon did it (or the work item was already there); none ends the run, succeeded.
    */
@@ -828,6 +832,36 @@ export type WorkflowWorkCreate = {
    * The work it's a part of, as a work item's ID once filled in, e.g. `{{trigger.workItem.id}}` or `{{steps.<key>.workItemId}}`.
    */
   parentId?: string;
+};
+
+/**
+ * Assigns someone to a work item, as Kairos: a new `responsible` one
+ * ends the current one, and an agent made responsible is started by
+ * the project's `ergon.work-assigned` automations (never the one that
+ * started this run). One already holding the role is `unchanged`.
+ *
+ */
+export type WorkflowWorkAssign = {
+  /**
+   * The work item, as its ID once filled in (`{{steps.<key>.workItemId}}`, …). Left out, the work item the run is for (Ergon's work started it); without one the step fails at once (`WORK_ITEM_REQUIRED`).
+   */
+  workItemId?: string;
+  assignee: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    /**
+     * Polis's person or team, or Agora's agent or council, as its ID once filled in (`{{trigger.agent.id}}`, …); one that isn't a UUID fails the step at once (`INVALID_ASSIGNEE_ID`).
+     */
+    id: string;
+    /**
+     * An agent's version, for an agent only, as its ID once filled in.
+     */
+    versionId?: string;
+  };
+  /**
+   * Default `responsible`.
+   */
+  role?: 'responsible' | 'contributor' | 'reviewer' | 'observer';
+  reason?: string;
 };
 
 export type WorkflowWorkTransition = {

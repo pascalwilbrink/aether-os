@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -84,6 +84,10 @@ channels:
         { $ref: "#/components/messages/workItemTransitionCompleted" }
       workItemTransitionRejected:
         { $ref: "#/components/messages/workItemTransitionRejected" }
+      workItemAssignCompleted:
+        { $ref: "#/components/messages/workItemAssignCompleted" }
+      workItemAssignRejected:
+        { $ref: "#/components/messages/workItemAssignRejected" }
       workQueueCreated: { $ref: "#/components/messages/workQueueCreated" }
       workQueueUpdated: { $ref: "#/components/messages/workQueueUpdated" }
       workQueueDeleted: { $ref: "#/components/messages/workQueueDeleted" }
@@ -109,6 +113,7 @@ channels:
       workItemCreate: { $ref: "#/components/messages/workItemCreate" }
       workItemTransition:
         { $ref: "#/components/messages/workItemTransition" }
+      workItemAssign: { $ref: "#/components/messages/workItemAssign" }
 
 operations:
   receiveErgonCommands:
@@ -117,6 +122,7 @@ operations:
     messages:
       - $ref: "#/channels/ergonCommands/messages/workItemCreate"
       - $ref: "#/channels/ergonCommands/messages/workItemTransition"
+      - $ref: "#/channels/ergonCommands/messages/workItemAssign"
   publishErgonEvents:
     action: send
     channel: { $ref: "#/channels/ergonEvents" }
@@ -139,6 +145,8 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workItemCreateRejected"
       - $ref: "#/channels/ergonEvents/messages/workItemTransitionCompleted"
       - $ref: "#/channels/ergonEvents/messages/workItemTransitionRejected"
+      - $ref: "#/channels/ergonEvents/messages/workItemAssignCompleted"
+      - $ref: "#/channels/ergonEvents/messages/workItemAssignRejected"
       - $ref: "#/channels/ergonEvents/messages/workQueueCreated"
       - $ref: "#/channels/ergonEvents/messages/workQueueUpdated"
       - $ref: "#/channels/ergonEvents/messages/workQueueDeleted"
@@ -193,6 +201,54 @@ components:
             properties:
               eventType: { const: work-item.transition }
               payload: { $ref: "#/components/schemas/WorkItemTransition" }
+    workItemAssign:
+      name: work-item.assign
+      summary: A command to assign someone to a work item (docs/events.md, Commands); answered with `work-item.assign-completed` or `work-item.assign-rejected`.
+      description: |
+        Handled like `POST …/work-items/{id}/assignments`, as the sending
+        service (its `actor.sub` is the assignment's `assignedBy`; its
+        permission isn't checked, the broker is the trust boundary): only an
+        assignee the organization has, not on closed work, a new
+        `responsible` one ending the current one. An assignee already
+        holding the role keeps that assignment and is answered with
+        `changed` false (never `ALREADY_ASSIGNED`). The answer carries the
+        command's `eventId` as `idempotencyKey`; a redelivered command is
+        deduplicated by Ergon's inbox. A command whose envelope names a
+        project assigns only that project's work. A command that can never
+        succeed (unknown work item or assignee, closed work, an archived
+        project) is answered with `work-item.assign-rejected` and not
+        retried. An assignment it makes is announced as
+        `work-assignment.changed` like any other, so an agent made
+        responsible is started by Kairos's `ergon.work-assigned`
+        automations.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [actor]
+            properties:
+              eventType: { const: work-item.assign }
+              payload: { $ref: "#/components/schemas/WorkItemAssign" }
+    workItemAssignCompleted:
+      name: work-item.assign-completed
+      summary: A `work-item.assign` command was applied, or the assignee already held the role; its aggregate is the assignment.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.assign-completed }
+              payload: { $ref: "#/components/schemas/WorkItemAssignCompleted" }
+    workItemAssignRejected:
+      name: work-item.assign-rejected
+      summary: A `work-item.assign` command couldn't be applied; its aggregate is the command (`aggregateId` = its `eventId`).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.assign-rejected }
+              payload: { $ref: "#/components/schemas/WorkItemAssignRejected" }
     workItemTransitionCompleted:
       name: work-item.transition-completed
       summary: A `work-item.transition` command was applied, or the work item was already where it leads; its aggregate is the work item. A change is also announced as `work-item.status-changed`.
@@ -574,6 +630,84 @@ components:
               reopen,
             ]
         reason: { type: [string, "null"], maxLength: 2000 }
+    CommandAssignee:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [person, team, agent, council] }
+        id: { $ref: "#/components/schemas/Uuid" }
+        versionId:
+          description: An agent's version, for an agent only.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    WorkItemAssign:
+      type: object
+      additionalProperties: false
+      required: [workItemId, assignee, role]
+      properties:
+        automationId:
+          description: The Kairos automation that sent it, echoed in the answer.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        assignee: { $ref: "#/components/schemas/CommandAssignee" }
+        role:
+          { type: string, enum: [responsible, contributor, reviewer, observer] }
+        reason: { type: [string, "null"], maxLength: 2000 }
+    WorkItemAssignCompleted:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          idempotencyKey,
+          automationId,
+          workItemId,
+          assignmentId,
+          assignee,
+          role,
+          changed,
+        ]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        assignmentId:
+          $ref: "#/components/schemas/Uuid"
+          description: The assignment made, or the one the assignee already held.
+        assignee: { $ref: "#/components/schemas/CommandAssignee" }
+        role:
+          { type: string, enum: [responsible, contributor, reviewer, observer] }
+        changed:
+          type: boolean
+          description: False when the assignee already held the role.
+    WorkItemAssignRejected:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, automationId, workItemId, code, message]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        code:
+          type: string
+          description: The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `NOT_FOUND`, `UNKNOWN_ASSIGNEE`, `AGENT_ARCHIVED`, `TEAM_ARCHIVED`, `COUNCIL_ARCHIVED`, `WORK_ITEM_CLOSED`, `PROJECT_ARCHIVED`, …).
+        message: { type: string }
     WorkItemTransitionCompleted:
       type: object
       additionalProperties: false
@@ -692,6 +826,9 @@ components:
         reason:
           type: [string, "null"]
           description: Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
+        commandId:
+          type: string
+          description: The `eventId` of the `work-item.assign` command that started it (Kairos's workflow step run), when a command did; absent otherwise.
     HandoffParty:
       type: object
       additionalProperties: false
