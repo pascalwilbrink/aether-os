@@ -1,6 +1,6 @@
 # Exporting an organization's data
 
-**Status:** design (2026-12-31); steps 1 to 4 built (Krepis's `TenantExportModule`, `org:export`, Polis's exports with its own part; every service writing its part, each with the schema test and an e2e test; Loculus's file bytes in zips of their own; Atlas's Settings section, Kerykes's two notifications). Step 5, the browser suite, to come. It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
+**Status:** design (2026-12-31); steps 1 to 5 built (Krepis's `TenantExportModule`, `org:export`, Polis's exports with its own part; every service writing its part, each with the schema test and an e2e test; Loculus's file bytes in zips of their own; Atlas's Settings section, Kerykes's two notifications; the browser suite asking for an export, following it and downloading it). It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
 
 An organization that leaves Aether-os has to be able to take its data with it, and one that deletes itself should be able to keep a copy first. Today it can't: each service holds its part under the organization's ID, and nothing gathers it. This design gathers it the way the purge deletes it (`deletion.md`, Built so far): Polis asks, every service does its part from the same event, reports back, and Polis puts the answers together.
 
@@ -114,6 +114,11 @@ An organization that leaves Aether-os has to be able to take its data with it, a
 - **Kerykes:** `organization_export_ready` and `organization_export_failed` to whoever asked, while they hold `org:export`, once per export (`organization-export:<id>:ready`, `:failed`), emailed, linking to Settings: the ready one says how large it is and until when, the failed one which services, never a link to the files (migration `OrganizationExportNotifications`).
 - **Atlas's Settings:** for owners, the latest five exports (when asked, where each stands, the size and the day it expires), each service's part while one is written, **Download** for a ready one (a Server Function asking Polis for the signed links when pressed, so they're never in the page before, and asking for a fresh sign-in first when Polis wants one, as deleting does), and **Export the organization's data** (refused while one is being written; the form carries its own `Idempotency-Key`, so sending it twice asks once); admins read that only owners export. The deletion form says an export is the only copy the organization will have and links to it (`#export`).
 - **Mnemon:** nothing to build: it records every `organization-export.*` and `tenant-export.*` event already.
+
+## Decided while building step 5
+
+- **The browser test** (`e2e/browser/management.pw.ts`, after the organization is kept): the owner asks for an export on Settings, confirming it's them on Pistis's form when Polis asks for a fresh sign-in, waits (reloading) until it's ready, presses **Download**, fetches the manifest from its signed link and checks it names the organization, then fetches Polis's part and checks its SHA-256 against the manifest's.
+- **The Flow workflow** runs only some services, so Polis waits only for theirs there (`POLIS__ORGANIZATION_EXPORTING_SERVICES`, `EXPORTING_SERVICES` in `flow.yml`); without it the export would wait for services that never answer and time out after a day.
 
 ## Decisions to make
 
