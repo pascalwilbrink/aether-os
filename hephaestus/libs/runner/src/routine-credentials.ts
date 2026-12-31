@@ -8,6 +8,9 @@ import {
 import {
   AccessControl,
   type ApiTypes,
+  type DomainEvent,
+  OnDomainEvent,
+  type PistisEvents,
   SecretStore,
   SecretStoreUnavailableError,
 } from '@hephaestus/core';
@@ -101,6 +104,39 @@ export class RoutineCredentials {
       );
     }
     return value;
+  }
+
+  /**
+   * An erased account's routine tokens (../docs/deletion.md): every one
+   * under the person's own folder, whichever routine it was for. OpenBao
+   * not answering fails the event, which is delivered again; no OpenBao
+   * configured means none could have been kept.
+   */
+  @OnDomainEvent('pistis.user.deleted')
+  async onUserDeleted(
+    event: DomainEvent<PistisEvents.UserDeleted>,
+  ): Promise<void> {
+    const folder = `users/${event.payload.userId}/claude-routines/`;
+    let names: string[];
+    try {
+      names = await this.secrets.list(folder);
+    } catch (error) {
+      if (
+        error instanceof SecretStoreUnavailableError &&
+        error.reason === 'not-configured'
+      ) {
+        return;
+      }
+      throw error;
+    }
+    for (const name of names.filter((name) => !name.endsWith('/'))) {
+      await this.secrets.delete(`${folder}${name}`);
+    }
+    if (names.length > 0) {
+      this.logger.log(
+        `Deleted ${names.length} routine token(s) of erased user ${event.payload.userId}`,
+      );
+    }
   }
 
   private user(): string {

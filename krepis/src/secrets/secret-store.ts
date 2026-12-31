@@ -12,6 +12,13 @@ export abstract class SecretStore {
 
   /** Removes the secret at `path` with all its versions; nothing there is fine. */
   abstract delete(path: string): Promise<void>;
+
+  /**
+   * The names directly under `folder` (without it; a folder's name ends in
+   * `/`), none when nothing is there. For deleting what someone left under
+   * a path of their own (docs/deletion.md).
+   */
+  abstract list(folder: string): Promise<string[]>;
 }
 
 /**
@@ -43,6 +50,10 @@ export class UnconfiguredSecretStore extends SecretStore {
   }
 
   delete(): Promise<void> {
+    return this.unavailable();
+  }
+
+  list(): Promise<string[]> {
     return this.unavailable();
   }
 

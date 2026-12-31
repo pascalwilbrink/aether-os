@@ -44,6 +44,8 @@ export const ERGON_SUBSCRIPTIONS = [
   'work-item.create-rejected',
   'work-item.transition-completed',
   'work-item.transition-rejected',
+  'work-item.assign-completed',
+  'work-item.assign-rejected',
 ] as const;
 
 /**
@@ -146,7 +148,7 @@ const EXPORT_EXCLUDE: TenantExportOptions['exportExclude'] = [];
       },
       send: {
         hephaestus: ['task.create', 'task.cancel'],
-        ergon: ['work-item.create', 'work-item.transition'],
+        ergon: ['work-item.create', 'work-item.transition', 'work-item.assign'],
       },
       rabbitmq: {
         inject: [ConfigService],

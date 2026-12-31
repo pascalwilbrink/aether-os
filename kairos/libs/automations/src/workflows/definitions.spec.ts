@@ -480,6 +480,60 @@ describe('work steps', () => {
     ]);
   });
 
+  it('assigns work, and reads the assignment', () => {
+    expect(
+      definitionProblems({
+        start: 'assign',
+        steps: {
+          assign: {
+            type: 'work',
+            assign: {
+              assignee: { kind: 'agent', id: '{{trigger.agent.id}}' },
+              reason: 'Picked by {{workflow.id}}',
+            },
+            next: 'check',
+          },
+          check: {
+            type: 'branch',
+            cases: [
+              {
+                when: { field: 'steps.assign.assignmentId', exists: true },
+                next: 'done',
+              },
+            ],
+          },
+          done: { type: 'end', outcome: 'succeeded' },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('wants a version only for an agent, and one of the three', () => {
+    expect(
+      pointers({
+        start: 'team',
+        steps: {
+          team: {
+            type: 'work',
+            assign: {
+              assignee: { kind: 'team', id: 'x', versionId: 'y' },
+              role: 'reviewer',
+            },
+            next: 'all',
+          },
+          all: {
+            type: 'work',
+            transition: { action: 'start' },
+            assign: { assignee: { kind: 'person', id: 'x' } },
+          },
+        },
+      }),
+    ).toEqual([
+      '/definition/steps/team/assign/assignee/versionId',
+      '/definition/steps/all',
+    ]);
+  });
+
   it("keeps an issue's title out of work", () => {
     const problems = definitionProblems({
       start: 'make',

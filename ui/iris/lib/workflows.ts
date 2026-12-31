@@ -62,7 +62,7 @@ export const STEP_TYPES: { type: StepType; label: string; hint: string }[] = [
   { type: "event", label: "Event", hint: "until something happens" },
   { type: "branch", label: "Branch", hint: "go one way or another" },
   { type: "parallel", label: "Parallel", hint: "several paths at once" },
-  { type: "work", label: "Work", hint: "create or move a work item" },
+  { type: "work", label: "Work", hint: "create, move or assign a work item" },
   { type: "end", label: "End", hint: "succeeded or failed" },
 ];
 
@@ -631,7 +631,7 @@ export const RESULT_FIELDS: Record<StepType, string[]> = {
   wait: ["outcome"],
   event: ["outcome", "eventId", "<the event's fields>"],
   branch: ["outcome"],
-  work: ["outcome", "workItemId", "status", "failureReason"],
+  work: ["outcome", "workItemId", "status", "assignmentId", "failureReason"],
   parallel: ["outcome", "branch"],
   end: [],
 };
@@ -658,6 +658,10 @@ export function stepSummary(step: WorkflowStep): string {
       }
       if (step.transition) {
         return `Moves ${step.transition.workItemId ? "a work item" : "the run's work item"}: ${step.transition.action.replace("_", " ")}.`;
+      }
+      if (step.assign) {
+        const { assignee, role } = step.assign;
+        return `Makes ${assignee.kind === "agent" ? "an agent" : `a ${assignee.kind}`} ${role ?? "responsible"} for ${step.assign.workItemId ? "a work item" : "the run's work item"}.`;
       }
       return "Acts on work.";
     case "end":

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -1714,15 +1714,19 @@ components:
       description: |
         Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
         of `create` (a new work item in the run's project, Ergon's
-        `work-item.create` command) and `transition` (moves a work item
-        through its lifecycle, `work-item.transition`). Sent through the
-        outbox as Kairos, so it survives Ergon being down; the step waits
-        for Ergon's answer. Results: `outcome` (`created`, `moved`,
-        `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+        `work-item.create` command), `transition` (moves a work item
+        through its lifecycle, `work-item.transition`) and `assign` (makes
+        someone responsible for a work item or a part of it,
+        `work-item.assign`). Sent through the outbox as Kairos, so it
+        survives Ergon being down; the step waits for Ergon's answer.
+        Results: `outcome` (`created`, `moved`, `assigned`, `unchanged`,
+        `rejected`), `workItemId`, `status`, `assignmentId`,
+        `failureReason`.
       properties:
         type: { type: string, const: work }
         create: { $ref: "#/components/schemas/WorkflowWorkCreate" }
         transition: { $ref: "#/components/schemas/WorkflowWorkTransition" }
+        assign: { $ref: "#/components/schemas/WorkflowWorkAssign" }
         next:
           description: After Ergon did it (or the work item was already there); none ends the run, succeeded.
           oneOf:
@@ -1774,6 +1778,39 @@ components:
           type: string
           maxLength: 200
           description: The work it's a part of, as a work item's ID once filled in, e.g. `{{trigger.workItem.id}}` or `{{steps.<key>.workItemId}}`.
+    WorkflowWorkAssign:
+      type: object
+      additionalProperties: false
+      required: [assignee]
+      description: |
+        Assigns someone to a work item, as Kairos: a new `responsible` one
+        ends the current one, and an agent made responsible is started by
+        the project's `ergon.work-assigned` automations (never the one that
+        started this run). One already holding the role is `unchanged`.
+      properties:
+        workItemId:
+          type: string
+          maxLength: 200
+          description: The work item, as its ID once filled in (`{{steps.<key>.workItemId}}`, …). Left out, the work item the run is for (Ergon's work started it); without one the step fails at once (`WORK_ITEM_REQUIRED`).
+        assignee:
+          type: object
+          additionalProperties: false
+          required: [kind, id]
+          properties:
+            kind: { type: string, enum: [person, team, agent, council] }
+            id:
+              type: string
+              maxLength: 200
+              description: Polis's person or team, or Agora's agent or council, as its ID once filled in (`{{trigger.agent.id}}`, …); one that isn't a UUID fails the step at once (`INVALID_ASSIGNEE_ID`).
+            versionId:
+              type: string
+              maxLength: 200
+              description: An agent's version, for an agent only, as its ID once filled in.
+        role:
+          type: string
+          enum: [responsible, contributor, reviewer, observer]
+          description: Default `responsible`.
+        reason: { type: string, maxLength: 2000 }
     WorkflowWorkTransition:
       type: object
       additionalProperties: false

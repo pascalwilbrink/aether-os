@@ -381,6 +381,107 @@ describe('Workflow work steps (e2e)', () => {
     expect(await ergonCommands('work-item.transition')).toEqual([]);
   });
 
+  it('assigns work and goes on with the assignment', async () => {
+    const workItemId = uuidv7();
+    const agentId = uuidv7();
+    const { workflowId, run } = await startedByHand(
+      {
+        start: 'assign',
+        steps: {
+          assign: {
+            type: 'work',
+            assign: {
+              workItemId: '{{trigger.input.item}}',
+              assignee: { kind: 'agent', id: '{{trigger.input.agent}}' },
+              reason: 'Picked by {{workflow.id}}',
+            },
+            next: 'review',
+          },
+          review: {
+            type: 'work',
+            assign: {
+              workItemId: '{{trigger.input.item}}',
+              assignee: { kind: 'team', id: '{{trigger.input.agent}}' },
+              role: 'reviewer',
+            },
+            onFailure: 'stop',
+          },
+          stop: { type: 'end', outcome: 'failed' },
+        },
+      },
+      { item: workItemId, agent: agentId },
+    );
+    const [command] = await ergonCommands('work-item.assign');
+    expect(command.eventId).toBe(current(run).id);
+    expect(command.payload).toEqual({
+      automationId: null,
+      workItemId,
+      assignee: { kind: 'agent', id: agentId },
+      role: 'responsible',
+      reason: `Picked by ${workflowId}`,
+    });
+    const assignmentId = uuidv7();
+    await answer('work-item.assign-completed', assignmentId, {
+      idempotencyKey: command.eventId,
+      automationId: null,
+      workItemId,
+      assignmentId,
+      assignee: { kind: 'agent', id: agentId, versionId: null },
+      role: 'responsible',
+      changed: true,
+    });
+    let now = await read(workflowId, run.id);
+    expect(now.steps[0].result).toEqual({
+      outcome: 'assigned',
+      workItemId,
+      assignmentId,
+      failureReason: null,
+    });
+    const [, review] = await ergonCommands('work-item.assign');
+    expect(review.payload).toMatchObject({
+      assignee: { kind: 'team', id: agentId },
+      role: 'reviewer',
+    });
+    await answer('work-item.assign-rejected', review.eventId, {
+      idempotencyKey: review.eventId,
+      automationId: null,
+      workItemId,
+      code: 'UNKNOWN_ASSIGNEE',
+      message: 'No such team.',
+    });
+    now = await read(workflowId, run.id);
+    expect(now.steps[1].result).toMatchObject({
+      outcome: 'rejected',
+      failureReason: 'UNKNOWN_ASSIGNEE',
+    });
+    expect(now.status).toBe('failed');
+    expect(current(now).key).toBe('stop');
+  });
+
+  it("refuses at once an assignee that isn't an ID", async () => {
+    const { workflowId, run } = await startedByHand(
+      {
+        start: 'assign',
+        steps: {
+          assign: {
+            type: 'work',
+            assign: {
+              workItemId: uuidv7(),
+              assignee: { kind: 'person', id: '{{trigger.input.who}}' },
+            },
+          },
+        },
+      },
+      { who: 'someone' },
+    );
+    expect(run.steps[0].result).toMatchObject({
+      outcome: 'rejected',
+      failureReason: 'INVALID_ASSIGNEE_ID',
+    });
+    expect((await read(workflowId, run.id)).status).toBe('failed');
+    expect(await ergonCommands('work-item.assign')).toEqual([]);
+  });
+
   it('ignores an answer once the run was cancelled', async () => {
     const { workflowId, run } = await startedByHand({
       start: 'make',

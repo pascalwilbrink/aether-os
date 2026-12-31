@@ -90,6 +90,46 @@ export class WorkAssignmentsService {
   }
 
   /**
+   * The `work-item.assign` command (`WorkItemCommands`): assigns as the
+   * sending service, on a work item that accepts writes and isn't closed;
+   * an assignee already holding the role keeps it (`changed` false).
+   */
+  async assignByCommand(
+    organizationId: string,
+    workItemId: string,
+    request: ApiTypes.WorkAssignmentRequest,
+    sender: ApiTypes.Actor,
+    commandId: string,
+  ): Promise<{
+    projectId: string | null;
+    assignment: WorkAssignmentEntity;
+    changed: boolean;
+  }> {
+    const item = await this.items.get(organizationId, workItemId, true);
+    await this.access.assertAcceptsWrites(item);
+    if (isClosed(item.status)) {
+      throw new WorkItemClosedError(item.id, item.status);
+    }
+    const held = await this.assignments.findOne({
+      where: {
+        workItemId: item.id,
+        assigneeKind: request.assignee.kind,
+        assigneeId: request.assignee.id,
+        role: request.role,
+        status: 'active',
+      },
+    });
+    const assignment = await this.assign(
+      item,
+      request,
+      sender,
+      true,
+      commandId,
+    );
+    return { projectId: item.projectId, assignment, changed: !held };
+  }
+
+  /**
    * Checks the assignee: a version only for an agent (`400`), and one the
    * organization has (`UNKNOWN_ASSIGNEE`, `…_ARCHIVED`).
    */
@@ -150,13 +190,15 @@ export class WorkAssignmentsService {
    * Assigns someone to a locked work item the caller may change (a
    * responsible one ends the current one). With `keepHeld`, an assignee
    * already holding the role keeps that assignment instead of
-   * `ALREADY_ASSIGNED`.
+   * `ALREADY_ASSIGNED`. `commandId` names the command that asked for it,
+   * in `work-assignment.changed`.
    */
   async assign(
     item: WorkItemEntity,
     request: ApiTypes.WorkAssignmentRequest,
     actor: ApiTypes.Actor,
     keepHeld = false,
+    commandId: string | null = null,
   ): Promise<WorkAssignmentEntity> {
     await this.assertAssignable(item.organizationId, request.assignee);
     const now = new Date();
@@ -189,7 +231,7 @@ export class WorkAssignmentsService {
         ? new AlreadyAssignedError(entity.role)
         : error;
     }
-    await this.announce(item, entity, 'started', actor, now);
+    await this.announce(item, entity, 'started', actor, now, commandId);
     return entity;
   }
 
@@ -291,6 +333,7 @@ export class WorkAssignmentsService {
     change: 'started' | 'ended',
     actor: ApiTypes.Actor | null,
     now: Date,
+    commandId: string | null = null,
   ): Promise<void> {
     const assignee = this.mapper.assignee(entity);
     const reason = change === 'started' ? entity.reason : entity.endReason;
@@ -315,6 +358,7 @@ export class WorkAssignmentsService {
         assignee,
         role: entity.role,
         reason,
+        ...(commandId ? { commandId } : {}),
       },
     });
   }

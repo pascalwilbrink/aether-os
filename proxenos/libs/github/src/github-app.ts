@@ -86,6 +86,13 @@ export abstract class GitHubApp {
     installationId: string,
   ): Promise<GitHubInstallation | null>;
 
+  /**
+   * Uninstalls the app from the account the installation is on (as the
+   * app: `DELETE /app/installations/{id}`), for an organization that was
+   * deleted (docs/deletion.md). Already gone is fine.
+   */
+  abstract uninstall(installationId: string): Promise<void>;
+
   /** Every repository the installation covers. */
   abstract repositories(installationId: string): Promise<GitHubRepository[]>;
 

@@ -81,6 +81,17 @@ export class InstallationsService {
     );
   }
 
+  /** GitHub's IDs of the organization's installations GitHub still has (not `deleted`). */
+  async externalIdsOf(organizationId: string): Promise<string[]> {
+    const entities = await this.installations.find({
+      where: { organizationId, provider: 'github' },
+      select: { externalId: true, status: true },
+    });
+    return entities
+      .filter((entity) => entity.status !== 'deleted')
+      .map((entity) => entity.externalId);
+  }
+
   /** The installation with GitHub's ID, if an organization connected it. */
   async findByExternalId(
     externalId: string,

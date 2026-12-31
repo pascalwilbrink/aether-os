@@ -53,7 +53,7 @@ export const STEP_RESULTS: Record<StepType, readonly string[]> = {
   event: ['outcome', 'eventId'],
   branch: ['outcome'],
   end: ['outcome'],
-  work: ['outcome', 'workItemId', 'status', 'failureReason'],
+  work: ['outcome', 'workItemId', 'status', 'assignmentId', 'failureReason'],
   parallel: ['outcome', 'branch'],
 };
 
@@ -215,6 +215,17 @@ function workTextsOf(
     texts.push(
       { pointer: 'transition/workItemId', text: step.transition.workItemId },
       { pointer: 'transition/reason', text: step.transition.reason },
+    );
+  }
+  if (step.assign) {
+    texts.push(
+      { pointer: 'assign/workItemId', text: step.assign.workItemId },
+      { pointer: 'assign/assignee/id', text: step.assign.assignee.id },
+      {
+        pointer: 'assign/assignee/versionId',
+        text: step.assign.assignee.versionId,
+      },
+      { pointer: 'assign/reason', text: step.assign.reason },
     );
   }
   return texts.filter(
@@ -484,7 +495,8 @@ function laneProblems(definition: WorkflowDefinition): Problem[] {
 }
 
 /**
- * A work step's problems: not exactly one of `create` and `transition`, and
+ * A work step's problems: not exactly one of `create`, `transition` and
+ * `assign`, an agent's version on anyone else, and
  * untrusted fields (an issue's title) in its texts, which would become
  * work's content as if a person wrote it (docs/git.md, Untrusted input).
  */
@@ -493,10 +505,21 @@ function workStepProblems(
   at: string,
 ): Problem[] {
   const problems: Problem[] = [];
-  if (!step.create === !step.transition) {
+  if (
+    [step.create, step.transition, step.assign].filter(Boolean).length !== 1
+  ) {
     problems.push({
       pointer: at,
-      detail: 'Give exactly one of create and transition.',
+      detail: 'Give exactly one of create, transition and assign.',
+    });
+  }
+  if (
+    step.assign?.assignee.versionId &&
+    step.assign.assignee.kind !== 'agent'
+  ) {
+    problems.push({
+      pointer: `${at}/assign/assignee/versionId`,
+      detail: 'Only an agent has a version.',
     });
   }
   for (const { pointer, text } of workTextsOf(step)) {
