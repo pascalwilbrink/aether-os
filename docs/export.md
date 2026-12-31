@@ -1,0 +1,93 @@
+# Exporting an organization's data
+
+**Status:** design (2026-12-31), nothing built. It answers the last item of `deletion.md` (Decisions 4: "an export before deleting: later, its own design") and the line in `missing.md` (Deletion: what's left).
+
+An organization that leaves Aether-os has to be able to take its data with it, and one that deletes itself should be able to keep a copy first. Today it can't: each service holds its part under the organization's ID, and nothing gathers it. This design gathers it the way the purge deletes it (`deletion.md`, Built so far): Polis asks, every service does its part from the same event, reports back, and Polis puts the answers together.
+
+## What an export is
+
+- **A snapshot of everything the organization owns, for people to read and other systems to load:** every row every service keeps for the organization, and the bytes of its files. It is **not a backup**: it can't be restored into Aether-os (there's no import, below), and it isn't one point in time across the platform (each service's part is consistent on its own; `backups.md` is the platform's own restore).
+- **The organization's, not a person's.** Members' own accounts (Pistis's users, sign-ins, second factors) belong to them, not to the organization, as for erasure (`deletion.md`, the table at the top): what the export says about people is what the organization itself holds, its persons, memberships and the names it shows in Atlas.
+- **Never secrets.** Nothing from OpenBao, and no hashes of anything that grants access (password credentials, API keys, tokens, webhook and bot secrets). Where the organization had a secret, the export says so without it: the model key's provider and its last four characters, a tool server's authentication kind and hint, the Recall.ai connection's region.
+
+## Asking, and who may
+
+- The organization's **owners**, in Atlas (Settings, **Export the organization's data**, beside Delete this organization), and only people: a new permission `org:export`, held by owners only and refused to service accounts and sessions, as `org:delete` is (Krepis's table). It needs a fresh sign-in (`@RequireRecentSignIn(300)`, `mfa.md`, Fresh sign-in): an export is everything the organization has, and a stolen session shouldn't be enough to take it.
+- **Polis:** `POST /v1/organizations/{organizationId}/exports` (`org:export`; `Idempotency-Key`) creates an export (`requested`) and publishes `organization-export.requested` (`exportId`, `organizationId`, `requestedBy`). `GET …/exports` (newest first) and `GET …/exports/{exportId}` (`org:export`): its status, each service's part as it reports, and once it's ready, the download.
+- **When:** while the organization is `active`, `suspended` or `deleting` (the grace period is when it's needed most: Atlas's deletion form suggests exporting first). Not once it's `deleted`: the purge has started, and an export started before is cancelled (`organization-export.cancelled`, `reason: organization-deleted`).
+- **Limits:** one export running per organization at a time (`EXPORT_IN_PROGRESS`), at most three a day (`ORGANIZATION_EXPORTS_PER_DAY`, Krepis's rate limits as `organizations.export`).
+- **Writes go on** while it runs. Each service reads its part in one snapshot, so a part is consistent; a change made between two services' snapshots shows in one and not the other. Owners who want it still can suspend the organization first.
+
+## Each service's part
+
+**Krepis** gives every service the machinery, as it does for the purge: a `TenantExportModule.forRoot(options)`, imported by every service in `ORGANIZATION_EXPORTING_SERVICES` (by default the same list as `ORGANIZATION_PURGING_SERVICES`, plus Polis itself).
+
+- **Which rows:** the same as the purge's, found the same way (`TenantPurger`'s discovery, shared): every table with an `organization_id` column, those reached from one through foreign keys or the service's declared `references`, the `organizationColumns` and `tableColumns` it already declares; never `inbox`, `outbox`, `migrations`, `access_changes`, `rate_limit_windows`, nor what `exclude` names. A new table with an `organization_id` is exported without anyone remembering to, as it's purged.
+- **Which columns:** all, but those the service names in `exportExclude` (`{ table, columns }`, or a whole table) and those Krepis leaves out by name for every service (`*_hash`, `*_secret`, `*_token`, `password*`, `credential*`). A test in Krepis runs on every service's migrated schema (as the purge's does) and fails when a column with such a name isn't left out, or one left out by name isn't a secret (then it's named in `exportInclude`, deliberately). The list per service, for the first build:
+  - **Pistis:** the organization's service accounts, their API keys (name, prefix, scopes, `projectId`, `agentIds`, created, last used, disabled; never `key_hash`), its sign-in and failed sign-in events (IDs only, as Mnemon has them). Not its users.
+  - **Polis:** the organization, departments, persons (with their names and addresses: the organization's own records), teams, projects, memberships (the user's `sub`, with the name and address from Polis's copy of users at the time, as Atlas shows them), invitations (the invited address, role, status; never the token's hash), agent placements.
+  - **Proxenos:** installations, repositories, links, pull requests, webhook deliveries' headers without their payloads (GitHub's, not the organization's, and large), the Recall.ai connection without its key.
+  - **Pylon:** model keys' metadata (provider, last four, who and when), budgets, usage (every metered call, without prompts: Pylon keeps none).
+  - **Hephaestus:** tasks, executions, artifacts, activity (as retained), reviews, templates, sessions and their messages, tool servers (URL, authentication kind, the credential's hint), routine runs without their report tokens.
+  - Every other service: all its rows, nothing left out but what the rule above catches.
+- **How it's read:** from `organization-export.requested` (each service subscribes, `TENANT_EXPORT_SUBSCRIPTIONS`), in one read-only `REPEATABLE READ` transaction, table by table in batches of a thousand ordered by primary key, so memory stays flat. Rows are written as **JSON Lines**, one file per table (`<table>.jsonl`: columns by their database names; `timestamptz` as ISO 8601 in UTC, `jsonb` as JSON, `bytea` base64, `uuid` and `numeric` as strings), streamed into a zip (`<service>.zip`, with `manifest.json`: the service, its latest migration's name, each table's columns and row count, when the snapshot was taken).
+- **Where it goes:** **Loculus**, as an organization file (`/v1/organizations/{id}/files`, the service's own token with `files:manage`, `files.md`): declared with its size and SHA-256 once the zip is written to a temporary file, uploaded to the signed `PUT`, completed. Krepis gains the client for that (`OrganizationFiles`, from Loculus's contract), since most services don't call Loculus today; `LOCULUS_URL` becomes a variable of every exporting service.
+- **Then:** `tenant-export.completed` (`exportId`, `service`, `fileId`, `sha256`, `sizeBytes`, rows per table) or `tenant-export.failed` (`exportId`, `service`, `reason`), in the same way `tenant-purge.completed` is published. The work is idempotent on the export's ID: a redelivered event finds the part it already uploaded (by name, `export-<exportId>-<service>.zip`) and reports it again.
+- **What isn't rows** (a local event `krepis.tenant-export`, as `TENANT_PURGE` is for the purge): **Loculus** adds the bytes of the organization's files, project files and the organization's own, in parts of at most 2 GiB (`loculus-files-<n>.zip`, `files/<projectId or organization>/<fileId>/<fileName>`, each file's ID, SHA-256 and size in the part's manifest, so the rows elsewhere that name a file ID find it), read from storage and streamed into each zip. **Seshat** leaves out embeddings (`embedding` vectors: large, and made again from the passages by any reader). Nobody else has anything outside its rows.
+
+## Putting it together
+
+- **Polis** follows the parts (`organization_export_parts`: export, service, status, file, checksum, size, rows) as `tenant-export.*` arrive, and once every service in `ORGANIZATION_EXPORTING_SERVICES` has reported, writes the export's own `manifest.json` (the export's ID, the organization's ID and slug, who asked and when, each part's file, checksum, size and service, when each snapshot was taken, the format's version `1`) as one more organization file, marks the export `ready` and publishes `organization-export.ready`.
+- **A service that fails or doesn't report within `ORGANIZATION_EXPORT_TIMEOUT_HOURS` (24):** the export becomes `failed` with the parts that did report listed (`organization-export.failed`, the services missing). Its parts are deleted at once; the owner asks again. A partial export is never offered as a whole one.
+- **Downloading** (`GET …/exports/{exportId}/download`, `org:export`, the fresh sign-in again): the manifest and every part, each with a fresh signed download URL from Loculus (Polis's own token with `files:manage`, 15 minutes), never stored. Each download is published (`organization-export.downloaded`, who, the export) so it's in the audit log.
+- **Expiry:** an export's files are deleted from Loculus 7 days after it's ready (`ORGANIZATION_EXPORT_RETENTION_DAYS`), by Polis's poller, and it becomes `expired` (`organization-export.expired`). Its row stays as the record of who exported what and when.
+- **The purge** deletes exports with everything else: their parts are the organization's files in Loculus, and Polis's export rows have its `organization_id`.
+
+## Telling people
+
+- **Kerykes:** `organization_export_ready` to whoever asked (in the inbox and by email, linking to Atlas's Settings), and `organization_export_failed` likewise. The email names the export and when it expires, never a link to the files.
+- **Mnemon** records every `organization-export.*` event, so the audit log shows each request, failure, download and expiry.
+- **Atlas** (Settings): **Export the organization's data** for owners (admins read that only owners can), the latest exports with their status, size and expiry, a part list while it runs (as the purge's progress is shown), and **Download** (the manifest and parts as links, each opened in turn; or one by one). Atlas's deletion form says that an export is the only copy the organization will have, and links to it.
+
+## The format, for readers
+
+- A **directory of zips**, not one archive: parts are made by different services and the file bytes can be large; the manifest ties them together and every part's checksum is in it.
+- Each service's tables are its own schema: the export documents them by the service's migration name and each table's columns, not by a stable public schema. A reader that loads them somewhere else works from the manifest. A **stable, documented format** (per resource, as the APIs' responses are) is the next step if organizations need one: it would come from the services' API mappers rather than their tables.
+- IDs are kept as they are, so references between services' tables (an artifact's `fileId`, a task's `agentVersionId`, an assignment's `personId`) can be followed across parts.
+
+## Security
+
+- Everything the organization has is in an export, so: owners only, people only, a fresh sign-in for asking and for downloading, signed URLs that live 15 minutes, every download recorded, files deleted after 7 days.
+- The leave-out rule (column names, the schema test, each service's `exportExclude`) is what keeps secrets out; adding a column that holds one without a matching name is caught only by review. The schema test lists every exported column of every service in a snapshot file (`export-columns.snap`), so a new one shows in the pull request that adds it.
+- Erased people stay erased: an export reads Polis's copy of users as it is, so a tombstone exports as a tombstone (`deletion.md`, Accounts).
+
+## API and events
+
+| Who | Route or event | |
+|---|---|---|
+| Polis | `POST /v1/organizations/{id}/exports` (`org:export`, fresh sign-in, `Idempotency-Key`) | `organization-export.requested`; `EXPORT_IN_PROGRESS`, `ORGANIZATION_DELETED` |
+| Polis | `GET …/exports`, `GET …/exports/{exportId}` (`org:export`) | Status and parts |
+| Polis | `GET …/exports/{exportId}/download` (`org:export`, fresh sign-in) | Signed URLs; `organization-export.downloaded` |
+| Every exporting service | `tenant-export.completed`, `tenant-export.failed` | Polis |
+| Polis | `organization-export.ready`, `.failed`, `.expired`, `.cancelled` | Kerykes, Mnemon |
+
+`org:export` is new (owners only, people only, Krepis's table); `contracts/polis.openapi.yaml` and `polis.asyncapi.yaml` get the routes and events, every exporting service's AsyncAPI `tenant-export.*`.
+
+## Build order
+
+1. **Krepis and Polis:** `TenantExportModule` (discovery shared with the purge, the column rule, JSON Lines into a zip, `OrganizationFiles` to Loculus, `tenant-export.*`), `org:export`; Polis's exports, parts, manifest, timeout, expiry and download, with Polis exporting its own part; the schema test on Polis.
+2. **Every service:** the module imported, `exportExclude` written, the schema test and its snapshot on every migrated schema, an e2e test per service (a seeded organization, the event, a part whose rows match and whose columns have no secrets).
+3. **Loculus's file bytes** and Seshat's embeddings left out.
+4. **Atlas, Kerykes and Mnemon:** the Settings section, the download, the deletion form's pointer; the two notifications; the audit entries (nothing to build in Mnemon beyond the events).
+5. **The browser suite:** asking for an export, following it, downloading it (`e2e/browser/management.pw.ts`).
+
+## Decisions to make
+
+Proposed answers, to agree before building:
+
+1. **Members' names and addresses:** included, from Polis's copy of users, because the organization already sees them in Atlas and holds them as its persons. (Alternative: subs only, and the persons' own records.)
+2. **One archive or parts:** parts with a manifest (above), since services make them separately and files can be large.
+3. **The format:** the services' own tables as JSON Lines, documented by their migration names (above), and a stable per-resource format only if asked for.
+4. **An import:** not now. Moving an organization between deployments of Aether-os would need it, with IDs kept and every service's checks run; its own design when someone needs it.
+5. **Exporting a project alone:** not now; the same machinery with `projectId` (as the purge has `purgeProject`) when asked for.
+6. **Retention:** 7 days after it's ready, per deployment.

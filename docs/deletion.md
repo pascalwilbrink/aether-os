@@ -124,4 +124,4 @@ The open questions, answered as proposed (2026-12-27):
 1. **The grace period:** per deployment, `ORGANIZATION_DELETION_GRACE_DAYS`, 30 by default.
 2. **Persons on account erasure:** left to the organization.
 3. **The audit log on account erasure:** the sub stays until the entry's retention ends.
-4. **An export before deleting:** later, its own design.
+4. **An export before deleting:** its own design, `export.md` (proposed 2026-12-31, not built).
