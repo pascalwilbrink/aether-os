@@ -32,10 +32,6 @@ export interface WorkflowRunWorkContext {
   'createdAt',
   'id',
 ])
-// Waits and approval timeouts that are due (WorkflowRunner).
-@Index('ix_workflow_runs_wake_at', ['wakeAt'], {
-  where: `status = 'running' AND wake_at IS NOT NULL`,
-})
 export class WorkflowRunEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -77,7 +73,10 @@ export class WorkflowRunEntity {
   @Column({ type: 'text' })
   status: WorkflowRunStatus;
 
-  /** The step running or waiting; null once the run ended. */
+  /**
+   * The step running or waiting on the main path (a parallel step while
+   * its branches run); null once the run ended.
+   */
   @Column({ type: 'text', nullable: true })
   currentStep: string | null;
 
@@ -115,10 +114,6 @@ export class WorkflowRunEntity {
   /** How many steps it ran (at most MAX_STEP_RUNS). */
   @Column({ type: 'integer' })
   stepCount: number;
-
-  /** When its wait ends or its approval times out (WorkflowRunner). */
-  @Column({ type: 'timestamptz', nullable: true })
-  wakeAt: Date | null;
 
   @Column({ type: 'jsonb', nullable: true })
   failure: WorkflowRunFailure | null;

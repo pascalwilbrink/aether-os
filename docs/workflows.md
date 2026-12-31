@@ -2,7 +2,7 @@
 
 How Kairos runs work in steps: tasks one after another, waits, approvals by people, and branches that choose what comes next. Ergon (`../ergon/CLAUDE.md`) and Episteme (`../episteme/CLAUDE.md`) both leave configurable processes to Kairos.
 
-Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run; Iris's pages (2026-12-24), with a step-by-step editor, a form per step type beside the JSON (2026-12-25). Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
+Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), `parallel` steps (several branches at once, 2026-12-31), cancelling a run; Iris's pages (2026-12-24), with a step-by-step editor, a form per step type beside the JSON (2026-12-25). Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
 
 ## Decisions
 
@@ -21,7 +21,7 @@ Status: **built in its first form** (Kairos, `../kairos`): definitions and their
 | Workflow | A named process in one project: `active` or `archived`; its published version (if any); its own service account, once a start by hand needed one. Managed by project admins (`automation:manage`), read by members (`automation:read`). |
 | Version | A **definition** (the steps), numbered 1, 2, …: `draft` (replaced with `PUT`), `published` (one at a time) or `deprecated`. |
 | Run | One time a workflow ran: the version it pinned, the automation (and automation run) that started it or the person who started it by hand, the work item it's for (Ergon's work started it), the trigger's fields, the service account its tasks run as, the repository link they work in, its current step, `running` → `succeeded`, `failed` or `cancelled`. |
-| Step run | One time a step ran (a step can run again in a loop): its key, type, status, result, and for a task step the task. |
+| Step run | One time a step ran (a step can run again in a loop): its key, type, status, result, and for a task step the task; a step in a parallel step's branch also names that step's run (`parentStepRunId`) and the branch, a parallel step its branches' states. |
 
 ## Definitions
 
@@ -50,22 +50,23 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 | `branch` | Takes the first of its `cases` (1 to 20) whose `when` holds. | that case's `next`, else `otherwise` (none: the run ends, succeeded) |
 | `end` | Ends the run `succeeded` or `failed`, with a `message`. | – |
 | `work` | Acts in Ergon (Acting on work, below): `create` makes a work item in the run's project, `transition` moves one through its lifecycle. | `next` when Ergon did it (or the work item was already there); `onFailure` when Ergon refused it (none: the run fails, `STEP_FAILED`) |
+| `parallel` | Runs its `branches` (2 to 10 steps, each starting a path of its own) at once, joined by `join`: `all` (the default) or `any` (Running steps in parallel, below). | `next` when every branch succeeded (`any`: the first one); `onFailure` when one failed (`any`: all of them) (none: the path it's on fails as its branch did) |
 
 **Fields.** Texts (titles, instructions, template inputs) and conditions use the same names:
 
 - `trigger.*`: the fields of the automation's trigger, as in `automations.md` (`trigger.issue.number`, `trigger.schedule.date`, `trigger.task.id`, `trigger.workItem.id`, `trigger.workItem.title`, `trigger.agent.id`, …), or a start by hand's inputs (`trigger.input.<name>`). A workflow doesn't know which automations start it, so any trigger's fields are accepted when it's saved; one the trigger didn't have is empty in a text and missing in a condition. `trigger.issue.title` stays untrusted (`git.md`, Untrusted input): it's never pasted into a task's text but sent as an untrusted input, as automations do.
-- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; event: `received`, `timed_out`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`; an event step `eventId` and the event's own fields (`steps.merged.pullRequest.url`), missing when it timed out; a work step `workItemId`, `status` (where the work item is now) and `failureReason` (its outcome `created`, `moved`, `unchanged` or `rejected`).
+- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; event: `received`, `timed_out`; branch: `matched`, `otherwise`; parallel: `succeeded`, `failed`, with `branch`, the branch that decided it); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`; an event step `eventId` and the event's own fields (`steps.merged.pullRequest.url`), missing when it timed out; a work step `workItemId`, `status` (where the work item is now) and `failureReason` (its outcome `created`, `moved`, `unchanged` or `rejected`).
 - `run.id`, `workflow.id`, `automation.id` (missing in a run started by hand).
 
 **Conditions:** `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`, `{ "field": "…", "equals": <string, number, boolean or null> }`, `{ "field": "…", "in": [...] }`, `{ "field": "…", "exists": true }`; at most 5 deep. A missing field equals nothing (not even `null`) and doesn't `exist`.
 
-**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; an event step's `event` is in the catalogue, its `when` names that event's fields, and the `{{…}}` in its values name known fields; a work step has exactly one of `create` and `transition`, and no untrusted field in its texts; a loop must pass through a `task`, `wait`, `event`, `approval` or `work` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
+**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; an event step's `event` is in the catalogue, its `when` names that event's fields, and the `{{…}}` in its values name known fields; a work step has exactly one of `create` and `transition`, and no untrusted field in its texts; a parallel step's branches are 2 to 10 different steps, not itself, and a branch's steps are its own (a step reached from two branches, or from a branch and the main path, is refused), parallel steps at most 3 deep; a loop must pass through a `task`, `wait`, `event`, `approval`, `work` or `parallel` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
 
 ## Running
 
 1. An automation whose action is `workflow: { workflowId }` fires (any trigger), or a person starts a run by hand (below). The automation's run is `created` with the workflow run's ID (`workflowRunId`); a workflow with no published version, or archived, makes the automation run `rejected` (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED`). Saving the automation checks the workflow is in its project and not archived.
 2. The workflow run pins the published version, the trigger's fields, the service account and the repository link, publishes `workflow-run.started`, and runs steps from `start` in the same transaction until one has to wait: a task step's `task.create` (its idempotency key the step run's ID), a wait's or approval's `wake_at`, an event step's event. Branches and ends run at once.
-3. What a step waits for moves it on, each in a transaction with the run locked: Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled` (one handled before its task's `task.created` is held, `workflow_task_cancellations`, and ends the step once the task is known; held ones are forgotten after a day, since every cancelled task Kairos doesn't know lands there); the catalogue's events for event steps (below); the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval and event timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
+3. What a step waits for moves it on, each in a transaction with the run locked (waits and timeouts are found by step run, `wake_at` on `workflow_step_runs`, since a run waits in several steps at once while a parallel step's branches run): Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled` (one handled before its task's `task.created` is held, `workflow_task_cancellations`, and ends the step once the task is known; held ones are forgotten after a day, since every cancelled task Kairos doesn't know lands there); the catalogue's events for event steps (below); the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval and event timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
 4. A run ends `succeeded`, `failed` (with a code and message: `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`) or `cancelled` (`POST …/runs/{runId}/cancel`, `automation:manage`: a running task is cancelled with Hephaestus's `task.cancel`), and publishes `workflow-run.ended`.
 
 - **No endless runs:** at most **200 step runs** per run (**Proposal**); the next fails the run `STEP_LIMIT_REACHED`.
@@ -93,6 +94,22 @@ An event step waits for one of the event triggers' catalogue (`GET /v1/automatio
 - **Which events:** those of the run's project (for a push or a pull request, any project the repository is linked to), from any actor, Aether-os's own too: a step waits for one event and then goes on, so it can't loop the way an automation could. Events from before the step started don't count, nor events once it timed out or the run was cancelled. Each event moves every run waiting for it whose condition holds (the inbox's transaction, each run locked; a redelivered event finds nothing waiting).
 - **Before automations:** when one event both ends waits and fires automations, the waits go first, so a run the event starts never takes that same event for one of its own steps.
 - **Result:** `outcome` `received`, `eventId`, and the event's fields (`steps.merged.pullRequest.url`); on a timeout `outcome` `timed_out` and `eventId` null.
+
+### Running steps in parallel
+
+```json
+"checks": { "type": "parallel", "branches": ["tests", "review"], "join": "all", "next": "ship", "onFailure": "fix" },
+"tests":  { "type": "task", "task": { "agentId": "…", "title": "Run the suite", "instructions": "…" } },
+"review": { "type": "approval", "title": "Looks right?", "next": "docs" },
+"docs":   { "type": "task", "template": { "templateId": "…" } }
+```
+
+A parallel step starts each of its `branches` at once, each a path (here `tests`, and `review` then `docs`) run as the main path is: a step's `next` within the branch, a step with nowhere to go ending the branch succeeded, a failure that would fail the run (no `onFailure`, an `end` step that fails, `AGENT_REQUIRED`, …) failing the branch; an `end` step ends its branch, not the run.
+
+- **Joining:** with `join: all` the step goes on to `next` once every branch succeeded, and to `onFailure` as soon as one fails; with `join: any`, to `next` on the first success and to `onFailure` once all have failed. Without `onFailure`, the deciding branch's failure (its code, message and step) fails the path the parallel step is on: the run, or the branch it's in.
+- **Once decided**, what still runs in the other branches is cancelled: their tasks with `task.cancel`, approvals and waits no longer decidable (`409`), branches that hadn't started never start. The step's result: `outcome` (`succeeded` or `failed`) and `branch` (the branch that decided it).
+- **A branch's steps are its own:** no step is reached from two branches, or from a branch and the main path (checked when the version is saved), so a step always knows which branch it's in; branches don't join each other, only at their parallel step. Parallel steps nest, at most 3 deep.
+- **The run's `currentStep`** is the main path's step: the parallel step while its branches run. Its step runs say where they are (`parentStepRunId`, `branch`), and the parallel step's run lists its branches and their states (`running`, `succeeded`, `failed`, `cancelled`). The 200 step runs count every branch's; reaching it ends the whole run. Cancelling the run cancels every branch.
 
 ### Started by Ergon's work
 
@@ -149,6 +166,6 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 
 ## Not yet
 
-- Waiting for any of several events in one step, and for events outside the catalogue. Running steps in parallel, a task step that takes the work item's own brief.
+- Waiting for any of several events in one step, and for events outside the catalogue. A task step that takes the work item's own brief.
 - Work steps that assign work, comment on it or link artifacts to it (Ergon has commands for creating and moving work only).
 - Events for the definitions (`workflow.*`), as Agora's.

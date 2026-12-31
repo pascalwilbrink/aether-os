@@ -502,3 +502,98 @@ describe('work steps', () => {
     ]);
   });
 });
+
+describe('parallel steps', () => {
+  const parallel = (
+    branches: string[],
+    extra: Record<string, unknown> = {},
+  ) => ({ type: 'parallel' as const, branches, ...extra });
+
+  it('accepts branches of their own, joined, and reads their results', () => {
+    expect(
+      definitionProblems({
+        start: 'both',
+        steps: {
+          both: parallel(['review', 'tests'], {
+            join: 'all',
+            next: 'ship',
+            onFailure: 'stop',
+          }),
+          review: task('reviewed'),
+          reviewed: { type: 'wait', duration: 'PT1H' },
+          tests: task(),
+          ship: {
+            ...task(),
+            task: {
+              agentId: AGENT,
+              title: 'Ship {{steps.review.taskId}}',
+              instructions: 'Decided by {{steps.both.branch}}.',
+            },
+          },
+          stop: { type: 'end', outcome: 'failed' },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('points at branches that are missing or the step itself', () => {
+    expect(
+      pointers({
+        start: 'both',
+        steps: { both: parallel(['both', 'gone']) },
+      }),
+    ).toEqual([
+      '/definition/steps/both/branches/0',
+      '/definition/steps/both/branches/1',
+    ]);
+  });
+
+  it('refuses a step on two branches, or on a branch and the main path', () => {
+    const shared = definitionProblems({
+      start: 'both',
+      steps: {
+        both: parallel(['a', 'b']),
+        a: task('common'),
+        b: task('common'),
+        common: task(),
+      },
+    });
+    expect(shared).toEqual([
+      {
+        pointer: '/definition/steps/common',
+        detail:
+          "common is on both's branch a and on both's branch b: a branch's steps are its own.",
+      },
+    ]);
+    const outside = definitionProblems({
+      start: 'both',
+      steps: {
+        both: parallel(['a', 'b'], { next: 'a' }),
+        a: task(),
+        b: task(),
+      },
+    });
+    expect(outside.map((problem) => problem.pointer)).toEqual([
+      '/definition/steps/a',
+    ]);
+  });
+
+  it('nests parallel steps at most 3 deep', () => {
+    const steps: WorkflowDefinition['steps'] = {};
+    for (let depth = 1; depth <= 4; depth += 1) {
+      steps[`p${depth}`] = parallel([
+        depth < 4 ? `p${depth + 1}` : 'x4',
+        `y${depth}`,
+      ]);
+      steps[`y${depth}`] = task();
+    }
+    steps.x4 = task();
+    expect(pointers({ start: 'p1', steps })).toEqual(['/definition/steps/p4']);
+    delete steps.p4;
+    delete steps.x4;
+    delete steps.y4;
+    steps.p3 = parallel(['x3', 'y3']);
+    steps.x3 = task();
+    expect(pointers({ start: 'p1', steps })).toEqual([]);
+  });
+});

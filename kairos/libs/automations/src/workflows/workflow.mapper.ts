@@ -8,7 +8,11 @@ import {
   WorkflowRunEntity,
   type WorkflowRunWorkContext,
 } from './workflow-run.entity.js';
-import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
+import {
+  MAIN_PATH,
+  WorkflowStepRunEntity,
+  type StepLane,
+} from './workflow-step-run.entity.js';
 import { WorkflowVersionEntity } from './workflow-version.entity.js';
 import { WorkflowEntity } from './workflow.entity.js';
 
@@ -130,7 +134,6 @@ export class WorkflowMapper {
       currentStepRunId: null,
       results: {},
       stepCount: 0,
-      wakeAt: null,
       failure: null,
       createdAt: now,
       updatedAt: now,
@@ -144,6 +147,7 @@ export class WorkflowMapper {
     key: string,
     type: StepType,
     now: Date,
+    lane: StepLane = MAIN_PATH,
   ): WorkflowStepRunEntity {
     return Object.assign(new WorkflowStepRunEntity(), {
       id: uuidv7(),
@@ -153,6 +157,9 @@ export class WorkflowMapper {
       key,
       type,
       status: 'running',
+      parentStepRunId: lane.parentStepRunId,
+      branch: lane.branch,
+      branches: null,
       taskId: null,
       result: null,
       wakeAt: null,
@@ -196,6 +203,10 @@ export class WorkflowMapper {
         key: step.key,
         type: step.type,
         status: step.status,
+        parentStepRunId: step.parentStepRunId,
+        branch: step.branch,
+        branches:
+          step.branches?.map(({ key, status }) => ({ key, status })) ?? null,
         taskId: step.taskId,
         result: step.result,
         event: step.event

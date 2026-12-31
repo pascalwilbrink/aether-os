@@ -74,12 +74,12 @@ export class WorkflowRunner
   async tick(now = new Date()): Promise<number> {
     await this.cancellations.prune(new Date(now.getTime() - HELD_FOR_MS));
     let woke = 0;
-    for (const runId of await this.runs.due(now, BATCH)) {
+    for (const stepRunId of await this.runs.due(now, BATCH)) {
       try {
-        if (await this.wake(runId, now)) woke += 1;
+        if (await this.wake(stepRunId, now)) woke += 1;
       } catch (error) {
         this.logger.error(
-          `Workflow run ${runId} failed to wake: ${error instanceof Error ? error.message : String(error)}`,
+          `Workflow step run ${stepRunId} failed to wake: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     }
@@ -87,7 +87,7 @@ export class WorkflowRunner
   }
 
   @Transactional()
-  private wake(runId: string, now: Date): Promise<boolean> {
-    return this.runs.wake(runId, now);
+  private wake(stepRunId: string, now: Date): Promise<boolean> {
+    return this.runs.wake(stepRunId, now);
   }
 }

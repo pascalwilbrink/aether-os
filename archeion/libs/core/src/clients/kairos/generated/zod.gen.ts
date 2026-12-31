@@ -370,6 +370,27 @@ export const zEndStep = z.object({
 });
 
 /**
+ * Runs its branches at once (`../docs/workflows.md`, Running steps in
+ * parallel): each branch starts at the step it names and goes on by
+ * its steps' own `next`, a step with no `next` ending the branch,
+ * succeeded, and a failure that would fail the run failing the
+ * branch. A branch's steps are its own: no step is reached from two
+ * branches, or from a branch and outside it. With `join: all` (the
+ * default) it goes on to `next` once every branch succeeded, to
+ * `onFailure` as soon as one fails; with `any`, to `next` as soon as
+ * one succeeds, to `onFailure` once all failed. Whatever still runs
+ * in the other branches is then cancelled. At most 3 deep.
+ *
+ */
+export const zParallelStep = z.object({
+  type: z.literal('parallel'),
+  branches: z.array(zStepKey).min(2).max(10),
+  join: z.enum(['all', 'any']).optional().default('all'),
+  next: zStepKey.nullish(),
+  onFailure: zStepKey.nullish(),
+});
+
+/**
  * The new work item. Its texts may use the run's fields (`{{…}}`),
  * except untrusted ones (an issue's title). Created as Kairos, its
  * source `automation`, in the run's project.
@@ -555,6 +576,7 @@ export const zWorkflowStep = z.union([
   zBranchStep,
   zEndStep,
   zWorkStep,
+  zParallelStep,
 ]);
 
 /**
@@ -641,7 +663,7 @@ export const zWorkflowRunResponse = z.object({
 });
 
 /**
- * `running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run.
+ * `running`: its task is; `waiting`: a wait, an approval, an event step or a parallel step's branches; `completed`; `cancelled` with the run, or with its branch.
  */
 export const zWorkflowStepRunStatus = z.enum([
   'running',
@@ -653,8 +675,27 @@ export const zWorkflowStepRunStatus = z.enum([
 export const zWorkflowStepRunResponse = z.object({
   id: z.uuid(),
   key: z.string(),
-  type: z.enum(['task', 'wait', 'approval', 'event', 'branch', 'end', 'work']),
+  type: z.enum([
+    'task',
+    'wait',
+    'approval',
+    'event',
+    'branch',
+    'end',
+    'work',
+    'parallel',
+  ]),
   status: zWorkflowStepRunStatus,
+  parentStepRunId: z.uuid().nullable(),
+  branch: z.string().nullable(),
+  branches: z
+    .array(
+      z.object({
+        key: z.string(),
+        status: z.enum(['running', 'succeeded', 'failed', 'cancelled']),
+      }),
+    )
+    .nullable(),
   taskId: z.uuid().nullable(),
   event: z
     .object({

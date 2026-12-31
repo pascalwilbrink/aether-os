@@ -11,6 +11,7 @@ import { WorkflowEventSteps1798400000000 } from './1798400000000-WorkflowEventSt
 
 /** Every migration, oldest first. */
 import { OrganizationStates1798600000000 } from './1798600000000-OrganizationStates.js';
+import { ParallelSteps1798800000000 } from './1798800000000-ParallelSteps.js';
 
 export const migrations = [
   Initial1795074571663,
@@ -24,4 +25,5 @@ export const migrations = [
   WorkflowStarts1798200000000,
   WorkflowEventSteps1798400000000,
   OrganizationStates1798600000000,
+  ParallelSteps1798800000000,
 ];

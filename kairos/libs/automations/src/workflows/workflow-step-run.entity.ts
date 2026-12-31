@@ -6,6 +6,29 @@ import type { Condition, StepResult, StepType } from './definitions.js';
 
 export type StepRunStatus = ApiTypes.WorkflowStepRunStatus;
 
+/** The path a step runs on: the main path, or a parallel step's branch. */
+export interface StepLane {
+  parentStepRunId: string | null;
+  branch: string | null;
+}
+
+export const MAIN_PATH: StepLane = { parentStepRunId: null, branch: null };
+
+/** The path a step run is on. */
+export function laneOf(step: {
+  parentStepRunId: string | null;
+  branch: string | null;
+}): StepLane {
+  return { parentStepRunId: step.parentStepRunId, branch: step.branch };
+}
+
+/** How one of a parallel step's branches went, and why it failed. */
+export interface BranchState {
+  key: string;
+  status: 'running' | 'succeeded' | 'failed' | 'cancelled';
+  failure?: Exclude<ApiTypes.WorkflowRunFailure, null> | null;
+}
+
 /**
  * One time a step of a run ran. A task step's ID is its `task.create`
  * command's idempotency key; an approval's is what people decide on.
@@ -25,6 +48,14 @@ export type StepRunStatus = ApiTypes.WorkflowStepRunStatus;
 // Event steps waiting for their event (docs/workflows.md, Waiting for an event).
 @Index('ix_workflow_step_runs_waiting_event', ['organizationId', 'event'], {
   where: `status = 'waiting' AND event IS NOT NULL`,
+})
+// Waits and approval and event timeouts that are due (WorkflowRunner).
+@Index('ix_workflow_step_runs_wake_at', ['wakeAt'], {
+  where: `status = 'waiting' AND wake_at IS NOT NULL`,
+})
+// A parallel step's branches' steps (cancelled once it's decided).
+@Index('ix_workflow_step_runs_parent_step_run_id', ['parentStepRunId'], {
+  where: 'parent_step_run_id IS NOT NULL',
 })
 export class WorkflowStepRunEntity {
   @PrimaryColumn({ type: 'uuid' })
@@ -48,6 +79,18 @@ export class WorkflowStepRunEntity {
 
   @Column({ type: 'text' })
   status: StepRunStatus;
+
+  /** The parallel step's run whose branch it's in; null outside any branch. */
+  @Column({ type: 'uuid', nullable: true })
+  parentStepRunId: string | null;
+
+  /** The branch it's in (the step it starts at); null outside any branch. */
+  @Column({ type: 'text', nullable: true })
+  branch: string | null;
+
+  /** A parallel step's branches and how each went; null for other steps. */
+  @Column({ type: 'jsonb', nullable: true })
+  branches: BranchState[] | null;
 
   @Column({ type: 'uuid', nullable: true })
   taskId: string | null;
