@@ -1093,7 +1093,7 @@ export function withPlanning(
     `When this task is too big to do well in one run, split it with submit_plan instead of doing it: up to ${MAX_PLAN_ENTRIES} entries, each a task one run can finish, with its own brief and acceptance criteria, and \`dependsOn\` for the order. ` +
       "Each entry becomes a subtask, run by this task's agent unless the entry names another, in the same repository (sharing this task's branch); this task then waits for them, and succeeds when they all have. " +
       'A plan is your outcome: submit it last, and only when the subtasks will do all the work. ' +
-      'Group entries that belong together with `parentKey` (a group runs nothing itself and succeeds when its parts have), mark milestones the work reaches with `milestones` and `milestoneKey`, start an entry from a task template of the project with `template`, give it files to start from with `inputFiles`, and pass on what an entry it waits for produced with `inputs` (its text goes into the later subtask’s prompt, its files into its sandbox). ' +
+      'Group entries that belong together with `parentKey` (a group runs nothing itself and succeeds when its parts have), mark milestones the work reaches with `milestones` and `milestoneKey`, start an entry from a task template of the project with `template`, give it files to start from with `inputFiles`, pass on what an entry it waits for produced with `inputs` (its text goes into the later subtask’s prompt, its files into its sandbox), and say which of your task’s requirements and constraints an entry takes on with `satisfies` (by their keys: they and the criteria that check them become the subtask’s, so every requirement is checked where it’s done). ' +
       `Plans nest at most ${MAX_PLAN_DEPTH} levels deep, with at most ${MAX_TREE_TASKS} tasks in the tree.`,
   ].join('\n');
   return planFailure ? withPlanFailure(planning, planFailure) : planning;
@@ -1271,6 +1271,13 @@ function submitPlanTool(artifacts: ArtifactSink) {
               .optional()
               .describe(
                 "What entries this one waits for produced, given to its subtask: their primary artifact, or the one for a deliverable (deliverableKey). Only entries it waits for (dependsOn, its milestone's, its groups')",
+              ),
+            satisfies: z
+              .array(z.string().min(1).max(100))
+              .max(50)
+              .optional()
+              .describe(
+                "Keys of your task's requirements and constraints this entry takes on: they're added to its subtask with your task's criteria that check them. Once any entry has it, every requirement of your task needs an entry that takes it on",
               ),
             template: z
               .object({

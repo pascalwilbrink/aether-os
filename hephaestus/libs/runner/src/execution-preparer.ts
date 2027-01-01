@@ -135,8 +135,9 @@ export class ExecutionPreparer {
     task: TaskResponse,
     token: string,
     sandbox: Sandbox | null,
+    options: { links?: boolean } = {},
   ): ReturnType<TaskInputs['prepare']> {
-    return this.inputs_.prepare(task, token, sandbox);
+    return this.inputs_.prepare(task, token, sandbox, options);
   }
 
   /** The task's scaffold in its sandbox, after the checkout (docs/archeion.md). */

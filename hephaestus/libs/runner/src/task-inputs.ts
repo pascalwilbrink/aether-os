@@ -15,6 +15,7 @@ import type {
 import type {
   AgentInputArtifact,
   AgentInputFile,
+  AgentLinkedFile,
   ArtifactSink,
 } from './agent-runtime.js';
 import type { CurationTools, SkillCuration } from './skill-curation.js';
@@ -123,18 +124,51 @@ export class TaskInputs {
    * input artifacts' files in `/workspace/inputs` (named apart), and its
    * input artifacts (docs/tasks.md, Inputs from dependencies) resolved,
    * their text for the prompt. An input artifact it can't use fails the
-   * execution without retrying.
+   * execution without retrying. With `links` (a routine, which has no
+   * sandbox: docs/routines.md, Inputs) nothing is copied: the files are
+   * described (available, within the size limit) as `linkedFiles`, for
+   * the routine to download.
    */
   async prepare(
     task: TaskResponse,
     token: string,
     sandbox: Sandbox | null,
+    { links = false }: { links?: boolean } = {},
   ): Promise<{
     inputFiles: AgentInputFile[];
     inputArtifacts: AgentInputArtifact[];
+    linkedFiles: AgentLinkedFile[];
   }> {
     const resolved = await this.resolveArtifacts(task);
     const artifactFiles = resolved.filter((artifact) => artifact.file);
+    if (links) {
+      const linkedFiles: AgentLinkedFile[] = [];
+      for (const [fileId, artifactId] of [
+        ...task.inputFiles.map(({ fileId }) => [fileId, null] as const),
+        ...artifactFiles.map(
+          (artifact) => [artifact.file!.fileId, artifact.artifactId] as const,
+        ),
+      ]) {
+        try {
+          const file = await this.files.describe(
+            task,
+            token,
+            fileId,
+            this.maxBytes,
+          );
+          linkedFiles.push({ ...file, artifactId });
+        } catch (error) {
+          throw inputFileFailure(error);
+        }
+      }
+      return {
+        inputFiles: [],
+        inputArtifacts: resolved.map((artifact) =>
+          agentInputOf(artifact, null),
+        ),
+        linkedFiles,
+      };
+    }
     const copied = await this.copy(
       task,
       token,
@@ -156,18 +190,10 @@ export class TaskInputs {
     );
     return {
       inputFiles,
-      inputArtifacts: resolved.map((artifact) => ({
-        artifactId: artifact.artifactId,
-        taskId: artifact.taskId,
-        kind: artifact.kind,
-        title: artifact.title,
-        deliverableKey: artifact.deliverableKey,
-        text: artifact.text,
-        truncated: artifact.truncated,
-        path: filePaths.get(artifact.artifactId) ?? null,
-        fileName: artifact.file?.fileName ?? null,
-        pullRequest: artifact.pullRequest,
-      })),
+      inputArtifacts: resolved.map((artifact) =>
+        agentInputOf(artifact, filePaths.get(artifact.artifactId) ?? null),
+      ),
+      linkedFiles: [],
     };
   }
 
@@ -224,14 +250,7 @@ export class TaskInputs {
           await this.files.fetch(task, token, fileId, this.maxBytes),
         );
       } catch (error) {
-        if (error instanceof FileStoreError) {
-          throw new RunnerFailure(
-            `An input file can't be read: ${error.message}`,
-            'infrastructure',
-            error.retryable,
-          );
-        }
-        throw error;
+        throw inputFileFailure(error);
       }
     }
     const names = inputNames(fetched.map((file) => file.fileName));
@@ -264,4 +283,33 @@ export class TaskInputs {
     }
     return copied;
   }
+}
+
+function agentInputOf(
+  artifact: InputArtifact,
+  path: string | null,
+): AgentInputArtifact {
+  return {
+    artifactId: artifact.artifactId,
+    taskId: artifact.taskId,
+    kind: artifact.kind,
+    title: artifact.title,
+    deliverableKey: artifact.deliverableKey,
+    text: artifact.text,
+    truncated: artifact.truncated,
+    path,
+    fileName: artifact.file?.fileName ?? null,
+    pullRequest: artifact.pullRequest,
+  };
+}
+
+/** A file that can't be read: gone, pending or too large, or Loculus down. */
+function inputFileFailure(error: unknown): unknown {
+  return error instanceof FileStoreError
+    ? new RunnerFailure(
+        `An input file can't be read: ${error.message}`,
+        'infrastructure',
+        error.retryable,
+      )
+    : error;
 }

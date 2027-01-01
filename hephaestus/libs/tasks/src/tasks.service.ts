@@ -1211,6 +1211,12 @@ export class TasksService {
     review: ApiTypes.TaskReviewSettings;
     depth: number;
     treeSize: number;
+    /** What its plan's entries can take on (`satisfies`). */
+    parent: {
+      requirements: ApiTypes.TaskItem[];
+      constraints: ApiTypes.TaskItem[];
+      acceptanceCriteria: ApiTypes.AcceptanceCriterion[];
+    };
   }> {
     const task = await this.tasks.findOneByOrFail({
       organizationId,
@@ -1240,6 +1246,11 @@ export class TasksService {
       },
       depth,
       treeSize: tree.length,
+      parent: {
+        requirements: task.requirements,
+        constraints: task.constraints,
+        acceptanceCriteria: task.acceptanceCriteria,
+      },
     };
   }
 

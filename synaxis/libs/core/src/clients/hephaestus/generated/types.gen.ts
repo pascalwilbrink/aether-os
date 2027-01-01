@@ -1491,6 +1491,17 @@ export type TaskPlanEntry = {
    */
   inputs?: Array<TaskPlanEntryInput>;
   /**
+   * Keys of the planning task's requirements and constraints this
+   * entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+   * added to its subtask's requirements or constraints, with the
+   * planning task's criteria that check it (`requirementKey`), so
+   * the subtask is verified on it. Every requirement of the planning
+   * task must be taken on by some entry that runs (not a group),
+   * else the plan is refused; constraints are optional.
+   *
+   */
+  satisfies?: Array<string>;
+  /**
    * A task template of the project or organization the subtask is
    * made from: its brief, agent and criteria, with the entry's
    * requirements, constraints, deliverables and criteria added. The
@@ -5823,6 +5834,42 @@ export type ReportRoutineRunResponses = {
 
 export type ReportRoutineRunResponse =
   ReportRoutineRunResponses[keyof ReportRoutineRunResponses];
+
+export type GetRoutineRunInputData = {
+  body?: never;
+  path: {
+    routineRunId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/routine-runs/{routineRunId}/inputs/{fileId}';
+};
+
+export type GetRoutineRunInputErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type GetRoutineRunInputError =
+  GetRoutineRunInputErrors[keyof GetRoutineRunInputErrors];
 
 export type CreateMeetingSessionData = {
   body: MeetingSessionRequest;

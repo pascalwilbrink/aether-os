@@ -546,6 +546,92 @@ describe('Task plans (e2e)', () => {
     expect(await subtasks(taskId)).toHaveLength(0);
   });
 
+  describe("entries taking on the planning task's requirements (satisfies)", () => {
+    const brief = {
+      requirements: [
+        { key: 'login', description: 'People sign in.' },
+        { key: 'logout', description: 'People sign out.' },
+      ],
+      constraints: [{ key: 'no-deps', description: 'No new dependencies.' }],
+      acceptanceCriteria: [
+        {
+          key: 'login-reviewed',
+          description: 'Someone tried signing in.',
+          requirementKey: 'login',
+          check: { type: 'manual' },
+        },
+      ],
+    };
+
+    it('gives each subtask the requirements, constraints and criteria it takes on', async () => {
+      submitted = plan([
+        {
+          key: 'in',
+          title: 'Sign in',
+          description: 'Add signing in.',
+          satisfies: ['login', 'no-deps'],
+        },
+        {
+          key: 'out',
+          title: 'Sign out',
+          description: 'Add signing out.',
+          requirements: [{ key: 'button', description: 'A button.' }],
+          satisfies: ['logout'],
+        },
+      ]);
+      const taskId = await planningTask(brief);
+      const runner = app.get(TaskRunner);
+      await runner.tick();
+      await runner.drain();
+
+      expect((await task(taskId)).status).toBe('waiting');
+      const children = await subtasks(taskId);
+      const signIn = children.find((child) => child.title === 'Sign in')!;
+      const signOut = children.find((child) => child.title === 'Sign out')!;
+      expect(signIn).toMatchObject({
+        requirements: [{ key: 'login', description: 'People sign in.' }],
+        constraints: [{ key: 'no-deps', description: 'No new dependencies.' }],
+        acceptanceCriteria: [
+          expect.objectContaining({
+            key: 'login-reviewed',
+            requirementKey: 'login',
+            source: 'task',
+          }),
+        ],
+      });
+      expect(signOut).toMatchObject({
+        requirements: [
+          { key: 'button', description: 'A button.' },
+          { key: 'logout', description: 'People sign out.' },
+        ],
+        constraints: [],
+        acceptanceCriteria: [],
+      });
+    });
+
+    it('refuses a plan that leaves a requirement to no one', async () => {
+      submitted = plan([
+        {
+          key: 'in',
+          title: 'Sign in',
+          description: 'Add signing in.',
+          satisfies: ['login', 'gone'],
+        },
+      ]);
+      const taskId = await planningTask(brief);
+      const runner = app.get(TaskRunner);
+      await runner.tick();
+      await runner.drain();
+
+      expect(rejections).toHaveLength(1);
+      expect(rejections[0]).toContain(
+        "in satisfies gone, which isn't one of your task's requirements or constraints",
+      );
+      expect(rejections[0]).toContain('No entry satisfies logout');
+      expect(await subtasks(taskId)).toHaveLength(0);
+    });
+  });
+
   it('refuses another agent that cannot run, and a dependency cycle', async () => {
     const other = (await publishedAgent(app, orgId, versionBody)).agentId;
     await archiveAgent(app, orgId, other, 3);

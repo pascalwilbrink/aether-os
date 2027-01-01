@@ -306,10 +306,19 @@ export class TaskRunner
         );
         await this.executions.recordScaffold(executionId, scaffold);
       }
-      const { inputFiles, inputArtifacts } = await this.untilStopped(
-        this.preparer.inputs(task, token, sandbox),
-        signal,
-      );
+      // A routine has no sandbox: it downloads its files (docs/routines.md).
+      const { inputFiles, inputArtifacts, linkedFiles } =
+        await this.untilStopped(
+          this.preparer.inputs(task, token, sandbox, {
+            links: agentVersion.runtime.engine === 'routine',
+          }),
+          signal,
+        );
+      for (const file of linkedFiles) {
+        activity.log(
+          `Input file ${file.fileName} (${file.fileId}) for the routine to download`,
+        );
+      }
       for (const artifact of inputArtifacts) {
         activity.log(
           `Input artifact ${artifact.title} (${artifact.kind}, ${artifact.artifactId}) from task ${artifact.taskId}${artifact.path ? ` at ${artifact.path}` : ''}`,
@@ -376,6 +385,7 @@ export class TaskRunner
         },
         inputFiles,
         inputArtifacts,
+        linkedFiles,
         scaffold,
         context,
         artifacts: sink,

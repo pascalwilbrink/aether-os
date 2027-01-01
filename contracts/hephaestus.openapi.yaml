@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.55.0
+  version: 0.56.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1435,6 +1435,40 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/routine-runs/{routineRunId}/inputs/{fileId}:
+    parameters:
+      - name: routineRunId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: fileId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [routines]
+      operationId: getRoutineRunInput
+      security: []
+      x-permission: "none: the run's report token as `Authorization: Bearer`"
+      description: |
+        A file the routine's task starts from (../docs/routines.md, Inputs):
+        one of its input files, or an input artifact's file, named in the
+        run's payload. Redirects to a fresh signed download from Loculus,
+        asked for with the task's own token, so a link never expires
+        before the routine gets to it. Only while the run is open (before
+        its report, end or cancellation: `ROUTINE_RUN_CLOSED`); a file the
+        run wasn't given is a 404.
+      responses:
+        "302":
+          description: The file's signed download
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/meeting-sessions:
     parameters:
@@ -4052,6 +4086,18 @@ components:
             `/workspace/inputs`. Only entries its task waits for (else the
             plan is refused).
           items: { $ref: "#/components/schemas/TaskPlanEntryInput" }
+        satisfies:
+          type: array
+          maxItems: 50
+          description: |
+            Keys of the planning task's requirements and constraints this
+            entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+            added to its subtask's requirements or constraints, with the
+            planning task's criteria that check it (`requirementKey`), so
+            the subtask is verified on it. Every requirement of the planning
+            task must be taken on by some entry that runs (not a group),
+            else the plan is refused; constraints are optional.
+          items: { type: string, minLength: 1, maxLength: 100 }
         template:
           oneOf:
             - $ref: "#/components/schemas/TaskPlanEntryTemplate"

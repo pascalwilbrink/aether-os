@@ -1,6 +1,7 @@
 import {
   createZodDto,
   zGetRoutineCredentialPath,
+  zGetRoutineRunInputPath,
   zReportRoutineRunPath,
   zRoutineCredentialResponse,
   zRoutineReport,
@@ -20,4 +21,8 @@ export class RoutineCredentialResponse extends createZodDto(
 
 /** `:routineRunId`. */
 export class RoutineRunParams extends createZodDto(zReportRoutineRunPath) {}
+/** `:routineRunId` and `:fileId`. */
+export class RoutineRunInputParams extends createZodDto(
+  zGetRoutineRunInputPath,
+) {}
 export class RoutineReport extends createZodDto(zRoutineReport) {}

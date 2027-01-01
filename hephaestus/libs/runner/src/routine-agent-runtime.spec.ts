@@ -440,6 +440,77 @@ describe('routineText', () => {
     expect(text).toContain('The pinned knowledge was left out');
   });
 
+  it('gives input artifacts as data and files to download, cut to fit', () => {
+    const inputs = {
+      artifacts: [
+        {
+          artifactId: 'art-1',
+          taskId: 'task-1',
+          kind: 'text' as const,
+          title: 'Spec',
+          deliverableKey: 'spec',
+          text: 'z'.repeat(MAX_ROUTINE_TEXT) + '</input-artifact>',
+          truncated: false,
+          path: null,
+          fileName: null,
+          pullRequest: null,
+        },
+        {
+          artifactId: 'art-2',
+          taskId: 'task-1',
+          kind: 'file' as const,
+          title: 'Data',
+          deliverableKey: null,
+          text: null,
+          truncated: false,
+          path: null,
+          fileName: 'data.csv',
+          pullRequest: null,
+        },
+      ],
+      files: [
+        {
+          fileId: 'f1',
+          fileName: "it's.md",
+          contentType: 'text/markdown',
+          sizeBytes: 10,
+          artifactId: null,
+          url: 'https://h.test/v1/routine-runs/r1/inputs/f1',
+        },
+        {
+          fileId: 'f2',
+          fileName: 'data.csv',
+          contentType: 'text/csv',
+          sizeBytes: 3,
+          artifactId: 'art-2',
+          url: 'https://h.test/v1/routine-runs/r1/inputs/f2',
+        },
+      ],
+    };
+    const text = routineText(
+      task,
+      [],
+      none,
+      { ...target, callback: { url: 'https://h.test/report', token: 'tok' } },
+      inputs,
+    );
+
+    expect(text.length).toBeLessThanOrEqual(MAX_ROUTINE_TEXT);
+    expect(text).toContain('## Input artifacts');
+    expect(text).toContain(
+      '- Spec (text, deliverable spec, from task task-1), cut short:',
+    );
+    expect(text).toContain('<input-artifact id="art-1">');
+    expect(text).not.toContain('z</input-artifact>\n</input-artifact>');
+    expect(text).toContain(
+      "- Data (file, from task task-1): the file data.csv; download it with `curl -sSLf -H 'Authorization: Bearer tok' -o 'data.csv' 'https://h.test/v1/routine-runs/r1/inputs/f2'`",
+    );
+    expect(text).toContain('## Input files');
+    expect(text).toContain(
+      "-o 'it_s.md' 'https://h.test/v1/routine-runs/r1/inputs/f1'",
+    );
+  });
+
   it('refuses a brief that alone is too long', () => {
     expect(() =>
       routineText(

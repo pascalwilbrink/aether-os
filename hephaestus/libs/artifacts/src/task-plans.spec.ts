@@ -5,7 +5,9 @@ import {
   effectiveDependencies,
   planNesting,
   planProblems,
+  satisfiedBy,
   type PlanInput,
+  type PlanParent,
 } from './task-plans.js';
 
 function entry(
@@ -395,5 +397,104 @@ describe('creationOrder', () => {
         entry('model'),
       ]).map((e) => e.key),
     ).toEqual(['docs', 'model', 'api']);
+  });
+});
+
+describe('satisfies', () => {
+  const parent: PlanParent = {
+    requirements: [
+      { key: 'login', description: 'People sign in.' },
+      { key: 'logout', description: 'People sign out.' },
+    ],
+    constraints: [{ key: 'no-deps', description: 'No new dependencies.' }],
+    acceptanceCriteria: [
+      {
+        key: 'login-tests',
+        description: 'The login tests pass.',
+        requirementKey: 'login',
+        check: { type: 'command', command: 'pnpm test login' },
+        source: 'task',
+      },
+      {
+        key: 'lint',
+        description: 'Lint passes.',
+        check: { type: 'command', command: 'pnpm lint' },
+        source: 'task',
+      },
+    ],
+  };
+
+  it('accepts a plan whose entries take on every requirement', () => {
+    expect(
+      planProblems(
+        plan([
+          entry('in', { satisfies: ['login', 'no-deps'] }),
+          entry('out', { satisfies: ['logout'] }),
+        ]),
+        false,
+        parent,
+      ),
+    ).toEqual([]);
+  });
+
+  it('needs nothing when no entry names any', () => {
+    expect(planProblems(plan([entry('all')]), false, parent)).toEqual([]);
+  });
+
+  it('refuses unknown keys, repeats, groups, clashes and requirements left over', () => {
+    expect(
+      planProblems(
+        plan([
+          entry('group', { satisfies: ['logout'] }),
+          entry('part', {
+            parentKey: 'group',
+            satisfies: ['login', 'login', 'gone'],
+            requirements: [{ key: 'login', description: 'Mine.' }],
+            acceptanceCriteria: [
+              {
+                key: 'login-tests',
+                description: 'Mine too.',
+                check: { type: 'manual' },
+              },
+            ],
+          }),
+        ]),
+        false,
+        parent,
+      ),
+    ).toEqual([
+      "group has parts, so it doesn't run itself: give its parts requirements to satisfy instead.",
+      'part: The key login is used twice among the requirements and constraints.',
+      'part has its own requirement or constraint login and satisfies yours: name it in one place.',
+      'part has a criterion login-tests, and so has the requirement login it satisfies: rename its own.',
+      'part names login in satisfies twice.',
+      "part satisfies gone, which isn't one of your task's requirements or constraints (login, logout, no-deps).",
+      'No entry satisfies logout: every requirement of your task needs an entry that takes it on.',
+    ]);
+  });
+
+  it("adds the items and the criteria that check them to the entry's own", () => {
+    const taken = satisfiedBy(
+      entry('in', {
+        satisfies: ['login', 'no-deps'],
+        requirements: [{ key: 'form', description: 'A form.' }],
+      }),
+      parent,
+    );
+    expect(taken).toEqual({
+      requirements: [
+        { key: 'form', description: 'A form.' },
+        { key: 'login', description: 'People sign in.' },
+      ],
+      constraints: [{ key: 'no-deps', description: 'No new dependencies.' }],
+      acceptanceCriteria: [
+        {
+          key: 'login-tests',
+          description: 'The login tests pass.',
+          requirementKey: 'login',
+          check: { type: 'command', command: 'pnpm test login' },
+        },
+      ],
+    });
   });
 });

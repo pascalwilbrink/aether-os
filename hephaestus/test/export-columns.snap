@@ -198,7 +198,8 @@
       "base_sha",
       "report",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "input_file_ids"
     ],
     "leftOut": [
       "report_token_hash"

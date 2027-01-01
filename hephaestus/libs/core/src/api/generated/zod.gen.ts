@@ -677,6 +677,7 @@ export const zTaskPlanEntry = z.object({
     milestoneKey: z.string().nullish(),
     inputFiles: z.array(zTaskInputFile).max(20).optional(),
     inputs: z.array(zTaskPlanEntryInput).max(10).optional(),
+    satisfies: z.array(z.string().min(1).max(100)).max(50).optional(),
     template: zTaskPlanEntryTemplate.nullish()
 });
 
@@ -2402,6 +2403,11 @@ export const zReportRoutineRunPath = z.object({
  * Recorded
  */
 export const zReportRoutineRunResponse = z.void();
+
+export const zGetRoutineRunInputPath = z.object({
+    routineRunId: z.uuid(),
+    fileId: z.uuid()
+});
 
 export const zCreateMeetingSessionBody = zMeetingSessionRequest;
 

@@ -9,6 +9,7 @@ import {
   Param,
   Post,
   Put,
+  Redirect,
 } from '@nestjs/common';
 
 import {
@@ -23,10 +24,12 @@ import {
   RoutineCredentialParams,
   RoutineCredentialResponse,
   RoutineReport,
+  RoutineRunInputParams,
   RoutineRunParams,
   SetRoutineCredentialRequest,
 } from './dto/routines.dto.js';
 import { RoutineCredentials } from './routine-credentials.js';
+import { RoutineInputs } from './routine-inputs.js';
 import { RoutineRunsService } from './routine-runs.service.js';
 
 /** A person's routine tokens (../docs/routines.md): their own only. */
@@ -62,7 +65,10 @@ export class RoutineCredentialsController {
 /** Where routines' runs report (../docs/routines.md, Reporting: callback). */
 @Controller('routine-runs')
 export class RoutineRunsController {
-  constructor(private readonly runs: RoutineRunsService) {}
+  constructor(
+    private readonly runs: RoutineRunsService,
+    private readonly inputs: RoutineInputs,
+  ) {}
 
   /** No Pistis token: the run's one-time report token. */
   @Post(':routineRunId/report')
@@ -74,7 +80,29 @@ export class RoutineRunsController {
     @Headers('authorization') authorization: string | undefined,
     @Body() report: RoutineReport,
   ) {
-    const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
-    await this.runs.report(routineRunId, token, report);
+    await this.runs.report(routineRunId, bearerOf(authorization), report);
   }
+
+  /** A file of the run's task: a redirect to a fresh signed download. */
+  @Get(':routineRunId/inputs/:fileId')
+  @Public()
+  @RateLimit(...RATE_LIMITS.routineInputsRefused)
+  @Redirect()
+  async input(
+    @Param() { routineRunId, fileId }: RoutineRunInputParams,
+    @Headers('authorization') authorization: string | undefined,
+  ) {
+    return {
+      url: await this.inputs.downloadUrl(
+        routineRunId,
+        bearerOf(authorization),
+        fileId,
+      ),
+      statusCode: HttpStatus.FOUND,
+    };
+  }
+}
+
+function bearerOf(authorization: string | undefined): string | undefined {
+  return /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
 }

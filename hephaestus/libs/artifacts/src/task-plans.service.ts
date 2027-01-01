@@ -23,6 +23,7 @@ import {
   MAX_TREE_TASKS,
   planNesting,
   planProblems,
+  satisfiedBy,
   type PlanInput,
 } from './task-plans.js';
 
@@ -51,7 +52,7 @@ export class TaskPlansService {
     plan: PlanInput,
   ): Promise<string[]> {
     const context = await this.tasks.planningContext(organizationId, taskId);
-    const problems = planProblems(plan, context.hasRepository);
+    const problems = planProblems(plan, context.hasRepository, context.parent);
     if (context.depth >= MAX_PLAN_DEPTH) {
       problems.push(
         `This task is ${context.depth} levels below its top-level task; tasks that deep can't plan. Do the work yourself.`,
@@ -228,10 +229,8 @@ function subtaskOf(
     ...(entry.expectedOutcome
       ? { expectedOutcome: entry.expectedOutcome }
       : {}),
-    requirements: entry.requirements ?? [],
-    constraints: entry.constraints ?? [],
+    ...satisfiedBy(entry, context.parent),
     deliverables: entry.deliverables ?? [],
-    acceptanceCriteria: entry.acceptanceCriteria ?? [],
     ...(entry.inputFiles?.length ? { inputFiles: entry.inputFiles } : {}),
     agentId,
     serviceAccountId: context.serviceAccountId,
@@ -254,10 +253,8 @@ function fromTemplate(
     serviceAccountId: context.serviceAccountId,
     parentTaskId,
     dependsOn,
-    requirements: entry.requirements ?? [],
-    constraints: entry.constraints ?? [],
+    ...satisfiedBy(entry, context.parent),
     deliverables: entry.deliverables ?? [],
-    acceptanceCriteria: entry.acceptanceCriteria ?? [],
     // The template's agent isn't known here; a reviewing agent stays only
     // when it isn't the planner's (who wouldn't review its own plan's work).
     review: reviewFor(context, context.agentId),

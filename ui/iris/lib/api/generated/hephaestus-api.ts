@@ -927,6 +927,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routine-runs/{routineRunId}/inputs/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A file the routine's task starts from (../docs/routines.md, Inputs):
+         *     one of its input files, or an input artifact's file, named in the
+         *     run's payload. Redirects to a fresh signed download from Loculus,
+         *     asked for with the task's own token, so a link never expires
+         *     before the routine gets to it. Only while the run is open (before
+         *     its report, end or cancellation: `ROUTINE_RUN_CLOSED`); a file the
+         *     run wasn't given is a 404.
+         */
+        get: operations["getRoutineRunInput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meeting-sessions": {
         parameters: {
             query?: never;
@@ -2647,6 +2675,16 @@ export interface components {
              *     plan is refused).
              */
             inputs?: components["schemas"]["TaskPlanEntryInput"][];
+            /**
+             * @description Keys of the planning task's requirements and constraints this
+             *     entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+             *     added to its subtask's requirements or constraints, with the
+             *     planning task's criteria that check it (`requirementKey`), so
+             *     the subtask is verified on it. Every requirement of the planning
+             *     task must be taken on by some entry that runs (not a group),
+             *     else the plan is refused; constraints are optional.
+             */
+            satisfies?: string[];
             /**
              * @description A task template of the project or organization the subtask is
              *     made from: its brief, agent and criteria, with the entry's
@@ -5358,6 +5396,32 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    getRoutineRunInput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's signed download */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     createMeetingSession: {

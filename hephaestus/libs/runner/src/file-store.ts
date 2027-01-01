@@ -62,6 +62,32 @@ export abstract class FileStore {
     fileId: string,
     maxBytes: number,
   ): Promise<FetchedFile>;
+
+  /**
+   * A file of the task's project described without its bytes, available
+   * and at most `maxBytes`: what a routine is told it may download.
+   */
+  abstract describe(
+    task: TaskResponse,
+    taskToken: string,
+    fileId: string,
+    maxBytes: number,
+  ): Promise<DescribedFile>;
+
+  /** A fresh signed download of a file of the task's project. */
+  abstract downloadUrl(
+    task: TaskResponse,
+    taskToken: string,
+    fileId: string,
+  ): Promise<string>;
+}
+
+/** A file of the project, as Loculus describes it. */
+export interface DescribedFile {
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export class NoFileStore extends FileStore {
@@ -74,6 +100,18 @@ export class NoFileStore extends FileStore {
   }
 
   fetch(): Promise<FetchedFile> {
+    return Promise.reject(
+      new FileStoreError('Files can’t be read here (no Loculus).'),
+    );
+  }
+
+  describe(): Promise<DescribedFile> {
+    return Promise.reject(
+      new FileStoreError('Files can’t be read here (no Loculus).'),
+    );
+  }
+
+  downloadUrl(): Promise<string> {
     return Promise.reject(
       new FileStoreError('Files can’t be read here (no Loculus).'),
     );
@@ -203,6 +241,56 @@ export class LoculusFileStore extends FileStore {
       );
     }
     return { fileName: file.fileName, contentType: file.contentType, bytes };
+  }
+
+  async describe(
+    task: TaskResponse,
+    taskToken: string,
+    fileId: string,
+    maxBytes: number,
+  ): Promise<DescribedFile> {
+    const file = await this.call(() =>
+      LoculusApi.getFile({
+        client: this.client(taskToken),
+        path: {
+          organizationId: task.organizationId,
+          projectId: task.projectId,
+          fileId,
+        },
+      }),
+    );
+    if (file.status !== 'available') {
+      throw new FileStoreError(`File ${fileId} isn't uploaded yet.`);
+    }
+    if (file.sizeBytes > maxBytes) {
+      throw new FileStoreError(
+        `File ${file.fileName} is ${file.sizeBytes} bytes; a task's files are at most ${maxBytes}.`,
+      );
+    }
+    return {
+      fileId,
+      fileName: file.fileName,
+      contentType: file.contentType,
+      sizeBytes: file.sizeBytes,
+    };
+  }
+
+  async downloadUrl(
+    task: TaskResponse,
+    taskToken: string,
+    fileId: string,
+  ): Promise<string> {
+    const { url } = await this.call(() =>
+      LoculusApi.getFileDownload({
+        client: this.client(taskToken),
+        path: {
+          organizationId: task.organizationId,
+          projectId: task.projectId,
+          fileId,
+        },
+      }),
+    );
+    return url;
   }
 
   private client(taskToken: string) {

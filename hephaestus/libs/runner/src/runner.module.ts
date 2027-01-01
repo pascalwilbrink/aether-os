@@ -26,6 +26,7 @@ import { RoutineAgentRuntime } from './routine-agent-runtime.js';
 import { HttpRoutineApi, RoutineApi } from './routine-api.js';
 import { RoutineCredentials } from './routine-credentials.js';
 import { RoutineRunEntity } from './routine-run.entity.js';
+import { RoutineInputs } from './routine-inputs.js';
 import { RoutineRunsService } from './routine-runs.service.js';
 import {
   RoutineCredentialsController,
@@ -171,6 +172,7 @@ import {
     },
     { provide: GitHubBranches, useFactory: () => new GitHubBranches() },
     RoutineRunsService,
+    RoutineInputs,
     RoutineCredentials,
     {
       provide: RoutineAgentRuntime,

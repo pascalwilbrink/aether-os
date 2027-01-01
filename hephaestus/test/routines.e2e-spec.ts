@@ -6,7 +6,12 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { EventInbox, SecretStore, type DomainEvent } from '@hephaestus/core';
 import { PolicyChecks } from '@hephaestus/policies';
+import type { TaskResponse } from '@hephaestus/tasks';
 import {
+  FileStore,
+  FileStoreError,
+  type FetchedFile,
+  type StoredFile,
   GitHubBranches,
   RepositoryTokens,
   RoutineAgentRuntime,
@@ -33,6 +38,35 @@ import {
 const SERVICE_ACCOUNT = '0193a1b2-c3d4-7e5f-8a9b-0000000000aa';
 const OWNER = 'user-1';
 const CALLBACK = 'http://hephaestus.test/';
+const INPUT_FILE = '0193a1b2-c3d4-7e5f-8a9b-0000000000f1';
+
+/** Loculus as a routine's downloads see it: one file, and fresh links. */
+class FakeInputFiles extends FileStore {
+  readonly available = true;
+  links = 0;
+  store(): Promise<StoredFile> {
+    throw new Error('not used');
+  }
+  fetch(): Promise<FetchedFile> {
+    throw new Error('a routine gets no copies');
+  }
+  describe(_task: TaskResponse, _token: string, fileId: string) {
+    return fileId === INPUT_FILE
+      ? Promise.resolve({
+          fileId,
+          fileName: 'brief.md',
+          contentType: 'text/markdown',
+          sizeBytes: 42,
+        })
+      : Promise.reject(new FileStoreError(`File ${fileId} not found`));
+  }
+  downloadUrl(_task: TaskResponse, _token: string, fileId: string) {
+    this.links += 1;
+    return Promise.resolve(
+      `https://storage.test/${fileId}?signature=${this.links}`,
+    );
+  }
+}
 
 /** Anthropic's API, recording what it was asked to start. */
 class FakeRoutineApi extends RoutineApi {
@@ -97,6 +131,8 @@ describe('Claude Code routines (e2e)', () => {
         .useValue(new FakeTaskTokens())
         .overrideProvider(SandboxProvisioner)
         .useValue(sandboxes)
+        .overrideProvider(FileStore)
+        .useValue(new FakeInputFiles())
         .overrideProvider(RoutineAgentRuntime)
         .useFactory({
           inject: [RoutineRunsService, PolicyChecks],
@@ -345,6 +381,60 @@ describe('Claude Code routines (e2e)', () => {
         token,
       };
     }
+
+    it('gives the routine its input files to download until it reports', async () => {
+      await owner
+        .post(base)
+        .set('idempotency-key', 'with-file')
+        .send(brief({ inputFiles: [{ fileId: INPUT_FILE }] }))
+        .expect(201);
+      const runner = app.get(TaskRunner);
+      const { draining, path, token } = await started(runner);
+      const text = api.fired[0]!.text;
+      expect(text).toContain('## Input files');
+      const input = path.replace(/\/report$/, `/inputs/${INPUT_FILE}`);
+      expect(text).toContain(
+        `curl -sSLf -H 'Authorization: Bearer ${token}' -o 'brief.md' '${new URL(input, CALLBACK).toString()}'`,
+      );
+
+      const server = app.getHttpServer();
+      const first = await request(server)
+        .get(input)
+        .set('authorization', `Bearer ${token}`)
+        .expect(302);
+      expect(first.headers.location).toBe(
+        `https://storage.test/${INPUT_FILE}?signature=1`,
+      );
+      // A fresh link each time.
+      expect(
+        (
+          await request(server)
+            .get(input)
+            .set('authorization', `Bearer ${token}`)
+            .expect(302)
+        ).headers.location,
+      ).toBe(`https://storage.test/${INPUT_FILE}?signature=2`);
+      await request(server)
+        .get(input)
+        .set('authorization', 'Bearer not-the-token')
+        .expect(401);
+      await request(server)
+        .get(path.replace(/\/report$/, `/inputs/${uuidv7()}`))
+        .set('authorization', `Bearer ${token}`)
+        .expect(404);
+
+      await report(path, token, 'Read it.');
+      await draining;
+      // Once it reported, its links are closed.
+      expect(
+        (
+          await request(server)
+            .get(input)
+            .set('authorization', `Bearer ${token}`)
+            .expect(409)
+        ).body.code,
+      ).toBe('ROUTINE_RUN_CLOSED');
+    });
 
     it('starts the routine, takes its report through the callback and shows its session', async () => {
       const taskId = (

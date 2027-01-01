@@ -18,6 +18,7 @@ import type { TaskResponse } from '@hephaestus/tasks';
 import {
   FileStore,
   FileStoreError,
+  type DescribedFile,
   type FetchedFile,
   type StoredFile,
 } from './file-store.js';
@@ -88,6 +89,12 @@ class OneFile extends FileStore {
       contentType: 'application/zip',
       bytes: this.bytes,
     });
+  }
+  describe(): Promise<DescribedFile> {
+    throw new Error('not used');
+  }
+  downloadUrl(): Promise<string> {
+    throw new Error('not used');
   }
 }
 

@@ -82,6 +82,8 @@ import type {
   GetRoutineCredentialData,
   GetRoutineCredentialErrors,
   GetRoutineCredentialResponses,
+  GetRoutineRunInputData,
+  GetRoutineRunInputErrors,
   GetSessionData,
   GetSessionErrors,
   GetSessionResponses,
@@ -1359,6 +1361,25 @@ export const reportRoutineRun = <ThrowOnError extends boolean = false>(
       ...options.headers,
     },
   });
+
+/**
+ * A file the routine's task starts from (../docs/routines.md, Inputs):
+ * one of its input files, or an input artifact's file, named in the
+ * run's payload. Redirects to a fresh signed download from Loculus,
+ * asked for with the task's own token, so a link never expires
+ * before the routine gets to it. Only while the run is open (before
+ * its report, end or cancellation: `ROUTINE_RUN_CLOSED`); a file the
+ * run wasn't given is a 404.
+ *
+ */
+export const getRoutineRunInput = <ThrowOnError extends boolean = false>(
+  options: Options<GetRoutineRunInputData, ThrowOnError>,
+): RequestResult<unknown, GetRoutineRunInputErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    unknown,
+    GetRoutineRunInputErrors,
+    ThrowOnError
+  >({ url: '/v1/routine-runs/{routineRunId}/inputs/{fileId}', ...options });
 
 /**
  * Opens the session of a meeting's conversation with agents
