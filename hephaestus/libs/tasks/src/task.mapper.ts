@@ -96,6 +96,7 @@ export class TaskMapper {
       inputFileIds: [
         ...new Set((task.dto.inputFiles ?? []).map((file) => file.fileId)),
       ],
+      inputArtifacts: inputArtifactsOf(task.dto.inputArtifacts ?? []),
       context: task.context.map(contextOf),
       contextContent: task.context,
       taskTemplateId: task.template?.templateId ?? null,
@@ -192,6 +193,7 @@ export class TaskMapper {
             }
           : null,
       inputFiles: entity.inputFileIds.map((fileId) => ({ fileId })),
+      inputArtifacts: entity.inputArtifacts,
       context: entity.context,
       taskTemplateId: entity.taskTemplateId,
       taskTemplateVersion: entity.taskTemplateVersion,
@@ -225,4 +227,20 @@ function contextOf(pinned: PinnedKnowledge): ApiTypes.PinnedTaskContext {
     type: pinned.type,
     title: pinned.title,
   };
+}
+
+/** A task's input artifacts, each once (docs/tasks.md, Inputs from dependencies). */
+export function inputArtifactsOf(
+  inputs: readonly ApiTypes.TaskInputArtifact[],
+): ApiTypes.TaskInputArtifact[] {
+  const seen = new Set<string>();
+  return inputs.filter((input) => {
+    const key =
+      'artifactId' in input
+        ? `artifact:${input.artifactId}`
+        : `task:${input.taskId}:${input.deliverableKey ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

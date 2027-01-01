@@ -94,6 +94,7 @@ export function planProblems(
         entry.deliverables?.length ? 'deliverables' : null,
         entry.acceptanceCriteria?.length ? 'acceptance criteria' : null,
         entry.inputFiles?.length ? 'input files' : null,
+        entry.inputs?.length ? 'inputs' : null,
       ].filter((part) => part !== null);
       if (runs.length > 0) {
         problems.push(
@@ -185,6 +186,57 @@ export function planProblems(
     problems.push(
       `The entries depend on each other in a cycle: ${cycle.join(' → ')}.`,
     );
+  }
+  problems.push(...inputProblems(entries, dependencies, groups));
+  return problems;
+}
+
+/**
+ * Each entry's `inputs` name entries its task waits for (so they've
+ * succeeded before it starts), once each, and a deliverable the named entry
+ * has (a template's deliverables aren't known here; a group has none).
+ */
+function inputProblems(
+  entries: Entry[],
+  dependencies: Map<string, string[]>,
+  groups: Set<string>,
+): string[] {
+  const problems: string[] = [];
+  const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+  for (const entry of entries) {
+    const seen = new Set<string>();
+    for (const input of entry.inputs ?? []) {
+      const id = `${input.entryKey}/${input.deliverableKey ?? ''}`;
+      if (seen.has(id)) {
+        problems.push(`${entry.key} names the input ${id} twice.`);
+        continue;
+      }
+      seen.add(id);
+      const source = byKey.get(input.entryKey);
+      if (!source) {
+        problems.push(
+          `${entry.key} takes an input from ${input.entryKey}, which isn't an entry of the plan.`,
+        );
+      } else if (!dependencies.get(entry.key)!.includes(input.entryKey)) {
+        problems.push(
+          `${entry.key} takes an input from ${input.entryKey} without waiting for it: add it to ${entry.key}'s dependsOn.`,
+        );
+      } else if (input.deliverableKey && groups.has(input.entryKey)) {
+        problems.push(
+          `${entry.key} takes the deliverable ${input.deliverableKey} of ${input.entryKey}, a group, which has no deliverables: name the part that has it.`,
+        );
+      } else if (
+        input.deliverableKey &&
+        !source.template &&
+        !(source.deliverables ?? []).some(
+          (deliverable) => deliverable.key === input.deliverableKey,
+        )
+      ) {
+        problems.push(
+          `${entry.key} takes the deliverable ${input.deliverableKey} of ${input.entryKey}, which has no such deliverable.`,
+        );
+      }
+    }
   }
   return problems;
 }

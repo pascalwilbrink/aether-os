@@ -41,3 +41,16 @@ export class TaskReviewRoundsExhaustedError extends DomainError {
     );
   }
 }
+
+/**
+ * An input artifact a task can't start from (docs/tasks.md, Inputs from
+ * dependencies): gone, not final, another project's, a `verification`, or
+ * a dependency that hasn't succeeded or left none for its deliverable.
+ * The runner fails the execution without retrying.
+ */
+export class InputArtifactUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InputArtifactUnavailableError';
+  }
+}

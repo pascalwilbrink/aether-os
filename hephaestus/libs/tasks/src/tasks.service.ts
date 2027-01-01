@@ -305,6 +305,14 @@ export class TasksService {
       await this.applyConcurrency(organizationId, projectId, dto.concurrency);
     }
     const dependsOn = [...new Set(dto.dependsOn ?? [])];
+    const notDependedOn = (dto.inputArtifacts ?? []).find(
+      (input) => 'taskId' in input && !dependsOn.includes(input.taskId),
+    );
+    if (notDependedOn && 'taskId' in notDependedOn) {
+      throw new TaskFieldsInvalidError(
+        `The input artifact of task ${notDependedOn.taskId} needs that task in dependsOn, so it has succeeded before this one starts`,
+      );
+    }
     const ready = await this.dependenciesSucceeded(
       organizationId,
       topLevelTaskId,
@@ -430,6 +438,7 @@ export class TasksService {
     if (task.scaffold) needs.push('scaffold');
     if (task.context.length > 0) needs.push('context');
     if (task.untrustedInputs.length > 0) needs.push('untrusted_inputs');
+    if (task.inputArtifacts.length > 0) needs.push('input_artifacts');
     return {
       taskId: task.id,
       organizationId: task.organizationId,

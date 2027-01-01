@@ -216,6 +216,14 @@ export class TaskEntity {
   inputFileIds: string[];
 
   /**
+   * Artifacts it starts from (docs/tasks.md, Inputs from dependencies): a
+   * task it depends on (its primary artifact, or a deliverable's) or an
+   * artifact by ID, read when it runs.
+   */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  inputArtifacts: ApiTypes.TaskInputArtifact[];
+
+  /**
    * The knowledge pinned on it (docs/tasks.md, `context`): each item and the
    * version it got. Their text is in `contextContent`.
    */

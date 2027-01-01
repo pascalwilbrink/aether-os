@@ -399,7 +399,8 @@
       "evidence_task_ids",
       "repository_base_commit",
       "repository_start_commit",
-      "on_behalf_of"
+      "on_behalf_of",
+      "input_artifacts"
     ]
   },
   "tool_servers": {

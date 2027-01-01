@@ -1,5 +1,10 @@
 import { posix } from 'node:path';
 
+import {
+  InputArtifactUnavailableError,
+  type ArtifactsService,
+  type InputArtifact,
+} from '@hephaestus/artifacts';
 import type { ApiTypes } from '@hephaestus/core';
 import type {
   PinnedKnowledge,
@@ -7,7 +12,11 @@ import type {
   TasksService,
 } from '@hephaestus/tasks';
 
-import type { AgentInputFile, ArtifactSink } from './agent-runtime.js';
+import type {
+  AgentInputArtifact,
+  AgentInputFile,
+  ArtifactSink,
+} from './agent-runtime.js';
 import type { CurationTools, SkillCuration } from './skill-curation.js';
 import { FileStore, FileStoreError } from './file-store.js';
 import { RunnerFailure } from './runner.errors.js';
@@ -55,6 +64,7 @@ export class TaskInputs {
     >,
     private readonly scaffolds?: TaskScaffolds,
     private readonly curation?: SkillCuration,
+    private readonly artifacts?: Pick<ArtifactsService, 'inputsFor'>,
   ) {}
 
   /** A curator's tools, for a version with `skill_curation` (`SkillCuration`). */
@@ -108,23 +118,107 @@ export class TaskInputs {
     return this.tasks.pinnedContext(task.organizationId, task.id);
   }
 
+  /**
+   * What the task starts from, before its agent runs: its input files and
+   * input artifacts' files in `/workspace/inputs` (named apart), and its
+   * input artifacts (docs/tasks.md, Inputs from dependencies) resolved,
+   * their text for the prompt. An input artifact it can't use fails the
+   * execution without retrying.
+   */
+  async prepare(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+  ): Promise<{
+    inputFiles: AgentInputFile[];
+    inputArtifacts: AgentInputArtifact[];
+  }> {
+    const resolved = await this.resolveArtifacts(task);
+    const artifactFiles = resolved.filter((artifact) => artifact.file);
+    const copied = await this.copy(
+      task,
+      token,
+      sandbox,
+      [
+        ...task.inputFiles.map(({ fileId }) => fileId),
+        ...artifactFiles.map((artifact) => artifact.file!.fileId),
+      ],
+      artifactFiles.length > 0 && task.inputFiles.length === 0
+        ? "The task's input artifacts include files, which go into its sandbox, and its agent version runs without one (runtime.sandboxRequired)"
+        : undefined,
+    );
+    const inputFiles = copied.slice(0, task.inputFiles.length);
+    const filePaths = new Map(
+      artifactFiles.map((artifact, index) => [
+        artifact.artifactId,
+        copied[task.inputFiles.length + index]!.path,
+      ]),
+    );
+    return {
+      inputFiles,
+      inputArtifacts: resolved.map((artifact) => ({
+        artifactId: artifact.artifactId,
+        taskId: artifact.taskId,
+        kind: artifact.kind,
+        title: artifact.title,
+        deliverableKey: artifact.deliverableKey,
+        text: artifact.text,
+        truncated: artifact.truncated,
+        path: filePaths.get(artifact.artifactId) ?? null,
+        fileName: artifact.file?.fileName ?? null,
+        pullRequest: artifact.pullRequest,
+      })),
+    };
+  }
+
+  private async resolveArtifacts(task: TaskResponse): Promise<InputArtifact[]> {
+    if ((task.inputArtifacts ?? []).length === 0) return [];
+    if (!this.artifacts) {
+      throw new RunnerFailure(
+        "The task has input artifacts and this runner can't read them",
+        'infrastructure',
+        false,
+      );
+    }
+    try {
+      return await this.artifacts.inputsFor(task);
+    } catch (error) {
+      if (error instanceof InputArtifactUnavailableError) {
+        throw new RunnerFailure(error.message, 'infrastructure', false);
+      }
+      throw error;
+    }
+  }
+
+  /** The given files of the task's project, copied into `/workspace/inputs`. */
   async copyInto(
     task: TaskResponse,
     token: string,
     sandbox: Sandbox | null,
   ): Promise<AgentInputFile[]> {
-    if (task.inputFiles.length === 0) {
+    return this.copy(
+      task,
+      token,
+      sandbox,
+      task.inputFiles.map(({ fileId }) => fileId),
+    );
+  }
+
+  private async copy(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+    fileIds: string[],
+    noSandbox = "The task's input files go into its sandbox, and its agent version runs without one (runtime.sandboxRequired)",
+  ): Promise<AgentInputFile[]> {
+    if (fileIds.length === 0) {
       return [];
     }
     if (!sandbox?.exec) {
-      throw new RunnerFailure(
-        "The task's input files go into its sandbox, and its agent version runs without one (runtime.sandboxRequired)",
-        'infrastructure',
-        false,
-      );
+      throw new RunnerFailure(noSandbox, 'infrastructure', false);
     }
     const fetched = [];
-    for (const { fileId } of task.inputFiles) {
+    for (const fileId of fileIds) {
       try {
         fetched.push(
           await this.files.fetch(task, token, fileId, this.maxBytes),

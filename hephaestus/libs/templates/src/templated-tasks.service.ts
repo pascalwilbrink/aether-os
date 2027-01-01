@@ -118,6 +118,9 @@ export class TemplatedTasksService {
         ],
         untrustedInputs: request.untrustedInputs,
         ...(from.inputFiles?.length ? { inputFiles: from.inputFiles } : {}),
+        ...(request.inputArtifacts?.length
+          ? { inputArtifacts: request.inputArtifacts }
+          : {}),
         evidence: request.evidence,
         onBehalfOf: request.onBehalfOf,
         agentId: effective.agentId,

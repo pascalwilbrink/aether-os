@@ -42,7 +42,7 @@ export class ExecutionPreparer {
     private readonly provisioner: SandboxProvisioner,
     private readonly repositories: RepositoryCheckouts,
     private readonly pylon: Pylon,
-    private readonly inputs: TaskInputs,
+    private readonly inputs_: TaskInputs,
   ) {}
 
   /**
@@ -124,7 +124,19 @@ export class ExecutionPreparer {
     token: string,
     sandbox: Sandbox | null,
   ): Promise<AgentInputFile[]> {
-    return this.inputs.copyInto(task, token, sandbox);
+    return this.inputs_.copyInto(task, token, sandbox);
+  }
+
+  /**
+   * The task's input files and input artifacts (docs/tasks.md, Inputs from
+   * dependencies): files in its sandbox, text for the prompt.
+   */
+  inputs(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+  ): ReturnType<TaskInputs['prepare']> {
+    return this.inputs_.prepare(task, token, sandbox);
   }
 
   /** The task's scaffold in its sandbox, after the checkout (docs/archeion.md). */
@@ -134,7 +146,7 @@ export class ExecutionPreparer {
     sandbox: Sandbox | null,
     checkout: Checkout | null,
   ): Promise<ApiTypes.ExecutionScaffold | null> {
-    return this.inputs.scaffold(task, token, sandbox, checkout);
+    return this.inputs_.scaffold(task, token, sandbox, checkout);
   }
 
   /** A curator's tools for the run, or null (`TaskInputs.curationFor`). */
@@ -144,7 +156,7 @@ export class ExecutionPreparer {
     executionId: string,
     sink: ArtifactSink,
   ): CurationTools | null {
-    return this.inputs.curationFor(
+    return this.inputs_.curationFor(
       task,
       agentVersion.capabilities,
       executionId,
@@ -154,12 +166,12 @@ export class ExecutionPreparer {
 
   /** The task with its brief as given, for the agent's prompt (`TaskInputs.forPrompt`). */
   forPrompt(task: TaskResponse): Promise<TaskResponse> {
-    return this.inputs.forPrompt(task);
+    return this.inputs_.forPrompt(task);
   }
 
   /** The knowledge pinned on the task, for the agent's prompt. */
   context(task: TaskResponse): Promise<PinnedKnowledge[]> {
-    return this.inputs.context(task);
+    return this.inputs_.context(task);
   }
 
   /** What the agent committed, out of the sandbox and into Hephaestus's clone. */

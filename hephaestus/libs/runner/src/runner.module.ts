@@ -10,7 +10,7 @@ import {
   type Env,
 } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
-import { ArtifactsModule } from '@hephaestus/artifacts';
+import { ArtifactsModule, ArtifactsService } from '@hephaestus/artifacts';
 import { ModelGateway, ModelsModule } from '@hephaestus/models';
 import { PoliciesModule, PolicyChecks } from '@hephaestus/policies';
 import { SkillsModule, SkillsService } from '@hephaestus/skills';
@@ -329,6 +329,7 @@ import {
         TasksService,
         ScaffoldRenderer,
         SkillCuration,
+        ArtifactsService,
       ],
       useFactory: (
         files: FileStore,
@@ -336,6 +337,7 @@ import {
         tasks: TasksService,
         renderer: ScaffoldRenderer,
         curation: SkillCuration,
+        artifacts: ArtifactsService,
       ) => {
         const maxBytes = config.get('TASK_FILE_MAX_BYTES', { infer: true });
         return new TaskInputs(
@@ -344,6 +346,7 @@ import {
           tasks,
           new TaskScaffolds(renderer, files, maxBytes),
           curation,
+          artifacts,
         );
       },
     },
