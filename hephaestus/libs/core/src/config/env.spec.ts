@@ -65,6 +65,7 @@ describe('zEnv', () => {
       OPA_TIMEOUT_MS: 5000,
       POLICY_MAX_DENIED_TOOL_CALLS: 5,
       TASK_FILE_MAX_BYTES: 25 * 1024 * 1024,
+      WORKSPACE_SNAPSHOT_MAX_BYTES: 100 * 1024 * 1024,
       SANDBOX_PROXY_IMAGE: 'node:22-alpine',
       SANDBOX_EGRESS_NETWORK: 'bridge',
       // Rate limits: the routes' own, a default per caller.

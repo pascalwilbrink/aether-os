@@ -203,6 +203,59 @@ describe('task.create commands (e2e)', () => {
     ]);
   });
 
+  it('creates a task from a predefined plan (Kairos’s automation templates)', async () => {
+    await deliver(
+      command({
+        planned: {
+          task: task().task,
+          plan: {
+            summary: 'One thing, then another.',
+            entries: [
+              { key: 'one', title: 'One', description: 'First.' },
+              {
+                key: 'two',
+                title: 'Two',
+                description: 'Then.',
+                dependsOn: ['one'],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const all = await tasks();
+    const top = all.find((created) => created.parentTaskId === null)!;
+    expect(top).toMatchObject({
+      status: 'waiting',
+      plan: { predefined: true },
+    });
+    expect(
+      all.filter((created) => created.parentTaskId === top.id),
+    ).toHaveLength(2);
+
+    await deliver(
+      command({
+        planned: {
+          task: task().task,
+          plan: {
+            summary: 'Broken.',
+            entries: [
+              {
+                key: 'one',
+                title: 'One',
+                description: 'First.',
+                dependsOn: ['missing'],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    expect(
+      (await published('task.create-rejected')).map((event) => event.code),
+    ).toEqual(['TASK_PLAN_INVALID']);
+  });
+
   it("pins a draft whose trial is open for platform services' tasks only (Kriterion's evaluations)", async () => {
     const draft = await openTrial(app, orgId, agentId, {
       ...versionBody,

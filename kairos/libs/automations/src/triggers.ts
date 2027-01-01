@@ -135,19 +135,22 @@ export function actionProblems(
 ): { pointer: string; detail: string }[] {
   const problems: { pointer: string; detail: string }[] = [];
   const work = trigger.type === 'ergon.work-assigned';
-  const given = [action.task, action.template, action.workflow].filter(
-    (entry) => entry !== undefined,
-  ).length;
-  if (work && (action.task || action.template)) {
+  const given = [
+    action.task,
+    action.template,
+    action.plan,
+    action.workflow,
+  ].filter((entry) => entry !== undefined).length;
+  if (work && (action.task || action.template || action.plan)) {
     problems.push({
       pointer: '/action',
       detail:
-        "A work trigger's task is the work item's: give neither task nor template (a workflow is fine).",
+        "A work trigger's task is the work item's: give no task, template or plan (a workflow is fine).",
     });
   } else if (!work && given !== 1) {
     problems.push({
       pointer: '/action',
-      detail: 'Give exactly one of task, template and workflow.',
+      detail: 'Give exactly one of task, template, plan and workflow.',
     });
   }
   if (action.workflow) {
@@ -180,7 +183,10 @@ export function actionProblems(
           'A reviewing agent looks at results a person approves: name their kinds in reviewArtifactKinds.',
       });
     }
-    if (action.reviewAgent.agentId === action.task?.agentId) {
+    if (
+      action.reviewAgent.agentId ===
+      (action.task?.agentId ?? action.plan?.agentId)
+    ) {
       problems.push({
         pointer: '/action/reviewAgent',
         detail: "An agent can't review its own work: choose another one.",
@@ -207,6 +213,12 @@ export function actionProblems(
       ([name, value]) =>
         [`/action/template/inputs/${name}`, value] as [string, string],
     ),
+    ...(action.plan
+      ? ([
+          ['/action/plan/title', action.plan.title],
+          ['/action/plan/instructions', action.plan.instructions],
+        ] as [string, string][])
+      : []),
     ...(action.concurrency
       ? ([['/action/concurrency/key', action.concurrency.key]] as [
           string,
@@ -214,7 +226,22 @@ export function actionProblems(
         ][])
       : []),
   ];
-  for (const [pointer, text] of texts) {
+  if (action.plan) problems.push(...planEntryProblems(action.plan));
+  // A plan's other texts go to its subtasks, which get no untrusted inputs
+  // (docs/tasks.md, Predefined plans): there only trusted fields.
+  const planTexts = action.plan ? planTextsOf(action.plan) : [];
+  for (const [pointer, text] of planTexts) {
+    const untrusted = placeholdersIn(text).filter((name) =>
+      UNTRUSTED_FIELDS.has(name),
+    );
+    if (untrusted.length > 0) {
+      problems.push({
+        pointer,
+        detail: `${untrusted.map((name) => `{{${name}}}`).join(', ')} can be used only in the plan's own title and instructions, where the agent sees it as data.`,
+      });
+    }
+  }
+  for (const [pointer, text] of [...texts, ...planTexts]) {
     const unknown = placeholdersIn(text).filter(
       (name) => !fields.includes(name),
     );
@@ -557,4 +584,132 @@ export function taskOutcomeFieldsOf(
     'task.primaryArtifactId': event.primaryArtifactId ?? '',
     'agent.id': event.agentId,
   };
+}
+
+/**
+ * The texts of a plan action that go into its plan (its summary, and its
+ * entries' title, description, expected outcome and template inputs), by
+ * JSON Pointer.
+ */
+export function planTextsOf(
+  plan: ApiTypes.AutomationPlanAction,
+): [string, string][] {
+  const texts: [string, string][] = [['/action/plan/summary', plan.summary]];
+  plan.entries.forEach((entry, index) => {
+    const at = `/action/plan/entries/${index}`;
+    for (const name of ['title', 'description', 'expectedOutcome']) {
+      if (typeof entry[name] === 'string') {
+        texts.push([`${at}/${name}`, entry[name]]);
+      }
+    }
+    for (const [name, value] of Object.entries(templateInputsOf(entry))) {
+      texts.push([`${at}/template/inputs/${name}`, value]);
+    }
+  });
+  return texts;
+}
+
+/** An entry's template inputs, when it has a template with string inputs. */
+function templateInputsOf(
+  entry: Record<string, unknown>,
+): Record<string, string> {
+  const template = entry.template as { inputs?: unknown } | undefined;
+  const inputs = template?.inputs;
+  if (!inputs || typeof inputs !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(inputs).filter(
+      (pair): pair is [string, string] => typeof pair[1] === 'string',
+    ),
+  );
+}
+
+/** A plan action's plan with the event's fields filled in (`renderForTask`). */
+export function renderPlan(
+  plan: ApiTypes.AutomationPlanAction,
+  fields: Record<string, string>,
+): {
+  summary: string;
+  entries: Record<string, unknown>[];
+  milestones?: Record<string, unknown>[];
+  outcomeEntryKey?: string | null;
+} {
+  const render = (text: string) => renderForTask(text, fields);
+  return {
+    summary: render(plan.summary),
+    entries: plan.entries.map((entry) => {
+      const rendered: Record<string, unknown> = { ...entry };
+      for (const name of ['title', 'description', 'expectedOutcome']) {
+        if (typeof entry[name] === 'string') {
+          rendered[name] = render(entry[name]);
+        }
+      }
+      const inputs = templateInputsOf(entry);
+      if (Object.keys(inputs).length > 0) {
+        rendered.template = {
+          ...(entry.template as Record<string, unknown>),
+          inputs: Object.fromEntries(
+            Object.entries(inputs).map(([name, value]) => [
+              name,
+              render(value),
+            ]),
+          ),
+        };
+      }
+      return rendered;
+    }),
+    ...(plan.milestones ? { milestones: plan.milestones } : {}),
+    ...(plan.outcomeEntryKey !== undefined
+      ? { outcomeEntryKey: plan.outcomeEntryKey }
+      : {}),
+  };
+}
+
+const ENTRY_KEY = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/** What a plan's entries need for Kairos to save it; Hephaestus checks the rest. */
+function planEntryProblems(
+  plan: ApiTypes.AutomationPlanAction,
+): { pointer: string; detail: string }[] {
+  const problems: { pointer: string; detail: string }[] = [];
+  const keys = new Set<string>();
+  plan.entries.forEach((entry, index) => {
+    const at = `/action/plan/entries/${index}`;
+    const { key, title, description } = entry;
+    if (typeof key !== 'string' || !ENTRY_KEY.test(key)) {
+      problems.push({
+        pointer: `${at}/key`,
+        detail: 'A key of lower-case letters, digits and dashes, at most 63.',
+      });
+    } else if (keys.has(key)) {
+      problems.push({ pointer: `${at}/key`, detail: `${key} is used twice.` });
+    } else {
+      keys.add(key);
+    }
+    if (typeof title !== 'string' || title.length < 1 || title.length > 200) {
+      problems.push({
+        pointer: `${at}/title`,
+        detail: 'A title of 1 to 200 characters.',
+      });
+    }
+    if (
+      typeof description !== 'string' ||
+      description.length < 1 ||
+      description.length > 100000
+    ) {
+      problems.push({
+        pointer: `${at}/description`,
+        detail: 'A description of 1 to 100,000 characters.',
+      });
+    }
+  });
+  if (
+    typeof plan.outcomeEntryKey === 'string' &&
+    !keys.has(plan.outcomeEntryKey)
+  ) {
+    problems.push({
+      pointer: '/action/plan/outcomeEntryKey',
+      detail: 'Name one of the entries.',
+    });
+  }
+  return problems;
 }

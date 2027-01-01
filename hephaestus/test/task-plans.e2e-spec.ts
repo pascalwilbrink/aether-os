@@ -808,4 +808,181 @@ describe('Task plans (e2e)', () => {
       attempt: 1,
     });
   });
+
+  describe('predefined plans (docs/tasks.md, Predefined plans)', () => {
+    function planned(
+      extra: Record<string, unknown> = {},
+      planExtra: Record<string, unknown> = {},
+    ) {
+      return owner
+        .post(`/v1/organizations/${orgId}/projects/${projectId}/planned-tasks`)
+        .set('idempotency-key', `planned-${Math.random()}`)
+        .send({
+          task: {
+            title: 'Add invoices',
+            description: 'Customers need invoices.',
+            agentId,
+            serviceAccountId: SERVICE_ACCOUNT,
+            ...extra,
+          },
+          plan: {
+            summary: 'Model first, then the API on it.',
+            entries: twoSteps.entries,
+            outcomeEntryKey: 'api',
+            ...planExtra,
+          },
+        });
+    }
+
+    it('makes the given plan into subtasks at once; the task never runs and succeeds with them', async () => {
+      const created = (await planned().expect(201)).body;
+      expect(created).toMatchObject({
+        status: 'waiting',
+        plan: {
+          artifactId: expect.any(String),
+          outcomeEntryKey: 'api',
+          revision: 0,
+          predefined: true,
+        },
+      });
+      const children = await subtasks(created.id);
+      expect(children.map((child) => child.title).sort()).toEqual([
+        'Add the API',
+        'Add the model',
+      ]);
+      expect(children[0].origin).toMatchObject({
+        kind: 'task-plan',
+        planArtifactId: created.plan.artifactId,
+      });
+      const [artifact] = (
+        await owner.get(`${base}/${created.id}/artifacts`).expect(200)
+      ).body.items;
+      expect(artifact).toMatchObject({
+        id: created.plan.artifactId,
+        kind: 'task_plan',
+        status: 'final',
+        primary: true,
+        executionId: null,
+      });
+
+      const ran: string[] = [];
+      const behaviour = runtime.behaviour;
+      runtime.behaviour = async (input) => {
+        ran.push(input.task.title);
+        return behaviour(input);
+      };
+      await runAll();
+      expect(ran.sort()).toEqual(['Add the API', 'Add the model']);
+      const api = (await subtasks(created.id)).find(
+        (child) => child.title === 'Add the API',
+      )!;
+      expect(await task(created.id)).toMatchObject({
+        status: 'succeeded',
+        primaryArtifactId: api.primaryArtifactId,
+      });
+      expect(
+        (await owner.get(`${base}/${created.id}/executions`).expect(200)).body
+          .items,
+      ).toEqual([]);
+    });
+
+    it('returns the same task for the same key', async () => {
+      const key = `planned-${Math.random()}`;
+      const body = {
+        task: {
+          title: 'Add invoices',
+          description: 'Customers need invoices.',
+          agentId,
+          serviceAccountId: SERVICE_ACCOUNT,
+        },
+        plan: { summary: 'Both.', entries: twoSteps.entries },
+      };
+      const url = `/v1/organizations/${orgId}/projects/${projectId}/planned-tasks`;
+      const first = (
+        await owner.post(url).set('idempotency-key', key).send(body).expect(201)
+      ).body;
+      const again = (
+        await owner.post(url).set('idempotency-key', key).send(body).expect(200)
+      ).body;
+      expect(again.id).toBe(first.id);
+      expect(await subtasks(first.id)).toHaveLength(2);
+    });
+
+    it('fails when a subtask fails, with no agent revising it, and refuses a retry', async () => {
+      failSubtask = 'Add the model';
+      const created = (await planned().expect(201)).body;
+      await runAll();
+      expect(await task(created.id)).toMatchObject({
+        status: 'failed',
+        failureReason: 'subtask_failed',
+        planFailure: null,
+      });
+      const refused = await owner
+        .post(`${base}/${created.id}/retry`)
+        .send({})
+        .expect(409);
+      expect(refused.body.code).toBe('TASK_PLAN_INVALID');
+    });
+
+    it('splits its requirements with satisfies, with their criteria', async () => {
+      const created = (
+        await planned(
+          {
+            requirements: [{ key: 'REQ-1', description: 'Invoices exist.' }],
+            acceptanceCriteria: [
+              {
+                key: 'REQ-1.1',
+                description: 'An invoice can be read.',
+                requirementKey: 'REQ-1',
+                check: { type: 'manual' },
+              },
+            ],
+          },
+          {
+            entries: [
+              { ...twoSteps.entries[0] },
+              { ...twoSteps.entries[1], satisfies: ['REQ-1'] },
+            ],
+          },
+        ).expect(201)
+      ).body;
+      const api = (await subtasks(created.id)).find(
+        (child) => child.title === 'Add the API',
+      )!;
+      expect(api.requirements).toEqual([
+        { key: 'REQ-1', description: 'Invoices exist.' },
+      ]);
+      expect(api.acceptanceCriteria).toEqual([
+        expect.objectContaining({ key: 'REQ-1.1', requirementKey: 'REQ-1' }),
+      ]);
+    });
+
+    it('refuses a plan that can’t be made, and leaves nothing behind', async () => {
+      const bad = await planned(
+        {},
+        {
+          entries: [
+            { ...twoSteps.entries[0] },
+            { ...twoSteps.entries[1], dependsOn: ['nothing'] },
+          ],
+        },
+      ).expect(409);
+      expect(bad.body.code).toBe('TASK_PLAN_INVALID');
+      const unchecked = await planned({
+        acceptanceCriteria: [
+          {
+            key: 'tests',
+            description: 'Tests pass.',
+            check: { type: 'manual' },
+          },
+        ],
+      }).expect(409);
+      expect(unchecked.body.detail).toContain('tests');
+      const sub = await planned({ deliverables: [], dependsOn: [] }, {}).expect(
+        201,
+      );
+      expect(sub.body.status).toBe('waiting');
+      expect((await owner.get(base).expect(200)).body.items).toHaveLength(3);
+    });
+  });
 });

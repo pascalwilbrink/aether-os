@@ -34,6 +34,9 @@ import type {
   CreateMeetingSessionData,
   CreateMeetingSessionErrors,
   CreateMeetingSessionResponses,
+  CreatePlannedTaskData,
+  CreatePlannedTaskErrors,
+  CreatePlannedTaskResponses,
   CreateSessionData,
   CreateSessionErrors,
   CreateSessionResponses,
@@ -621,6 +624,43 @@ export const createTaskFromTemplate = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/task-templates/{templateId}/tasks',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A top-level task whose plan is given instead of made by its agent
+ * (docs/tasks.md, Predefined plans; Kairos's automation templates).
+ * The plan is checked as `submit_plan` checks one, kept as the task's
+ * primary `task_plan` artifact (final, made by no execution), and its
+ * entries become subtasks at once: the task is created `waiting` and
+ * never runs itself. Its agent is the entries' default. It succeeds
+ * when they all have and fails when one fails or is cancelled (no
+ * agent revises a predefined plan), and it can't be retried. Its
+ * requirements (and a spec's) are split with the entries'
+ * `satisfies`; criteria must name a requirement or constraint, since
+ * the task itself checks nothing. `TASK_PLAN_INVALID` lists the plan's
+ * problems. Like creating a task: `Idempotency-Key` required, 201 or
+ * 200.
+ *
+ */
+export const createPlannedTask = <ThrowOnError extends boolean = false>(
+  options: Options<CreatePlannedTaskData, ThrowOnError>,
+): RequestResult<
+  CreatePlannedTaskResponses,
+  CreatePlannedTaskErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreatePlannedTaskResponses,
+    CreatePlannedTaskErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/planned-tasks',
     ...options,
     headers: {
       'Content-Type': 'application/json',

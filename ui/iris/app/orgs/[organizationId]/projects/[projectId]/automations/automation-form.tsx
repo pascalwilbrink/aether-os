@@ -67,8 +67,10 @@ export function AutomationForm({
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const values = state.values ?? defaults;
-  const [kind, setKind] = useState<"task" | "template" | "workflow">(
-    values.kind === "template" || values.kind === "workflow"
+  const [kind, setKind] = useState<"task" | "template" | "plan" | "workflow">(
+    values.kind === "template" ||
+      values.kind === "plan" ||
+      values.kind === "workflow"
       ? values.kind
       : "task",
   );
@@ -84,9 +86,11 @@ export function AutomationForm({
   // A work trigger starts the work item's task or a workflow.
   const kinds = work
     ? (["task", "workflow"] as const)
-    : (["task", "template", "workflow"] as const);
-  // Switching to a work trigger, a template's task becomes the work item's.
-  const shownKind = work && kind === "template" ? "task" : kind;
+    : (["task", "template", "plan", "workflow"] as const);
+  // Switching to a work trigger, a template's or a plan's task becomes the
+  // work item's.
+  const shownKind =
+    work && (kind === "template" || kind === "plan") ? "task" : kind;
   const workflow = shownKind === "workflow";
   const select = (
     name: string,
@@ -420,7 +424,9 @@ export function AutomationForm({
                 ? "A workflow"
                 : value === "template"
                   ? "A task from a template"
-                  : work
+                  : value === "plan"
+                    ? "A task with a plan written here"
+                    : work
                     ? "The work item's task"
                     : "A task written here"}
             </label>
@@ -451,7 +457,7 @@ export function AutomationForm({
           </p>
         ) : (
           <>
-            {kind === "task" ? (
+            {kind === "task" || kind === "plan" ? (
               options.agents.length === 0 ? (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   A task needs an agent with a published version: create one
@@ -481,6 +487,29 @@ export function AutomationForm({
                       className={inputClass}
                     />
                   </label>
+                  {kind === "plan" ? (
+                    <label className="block text-sm">
+                      Plan{" "}
+                      <span className="text-zinc-500">
+                        (JSON: summary, entries, milestones, outcomeEntryKey)
+                      </span>
+                      <textarea
+                        name="plan"
+                        rows={10}
+                        defaultValue={values.plan}
+                        placeholder={PLAN_PLACEHOLDER}
+                        className={`${inputClass} font-mono`}
+                      />
+                      <span className="mt-1 block text-xs text-zinc-500">
+                        Each entry becomes a subtask as soon as it fires, as
+                        an agent&apos;s submit_plan would make them; the task
+                        itself never runs, and succeeds once they all have.
+                        Entries run the agent above unless they name their
+                        own. The trigger&apos;s untrusted fields (the issue&apos;s
+                        title) can only be in the title and instructions.
+                      </span>
+                    </label>
+                  ) : null}
                 </>
               )
             ) : options.templates.length === 0 ? (
@@ -708,3 +737,12 @@ function EventConditionEditor({
     </>
   );
 }
+
+const PLAN_PLACEHOLDER = `{
+  "summary": "Reproduce, then fix.",
+  "entries": [
+    { "key": "reproduce", "title": "Reproduce #{{issue.number}}", "description": "Write a failing test." },
+    { "key": "fix", "title": "Fix it", "description": "Make the test pass.", "dependsOn": ["reproduce"] }
+  ],
+  "outcomeEntryKey": "fix"
+}`;

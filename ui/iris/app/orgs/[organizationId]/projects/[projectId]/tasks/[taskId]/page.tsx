@@ -413,6 +413,7 @@ async function TaskView({
                   </ul>
                 </details>
               ) : null}
+              <WorkspaceNote workspace={execution.workspace} />
               <AgentReviews
                 reviews={execution.agentReviews}
                 reviewer={reviewer ?? "another agent"}
@@ -1040,5 +1041,36 @@ async function InputFiles({
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Whether an execution started from the workspace an earlier one kept, and
+ * whether it kept its own while the task waited (docs/tasks.md, Sandboxes
+ * across long waits).
+ */
+function WorkspaceNote({
+  workspace,
+}: {
+  workspace: {
+    restoredFrom: string | null;
+    kept: { sizeBytes: number } | null;
+    notKept: string | null;
+  };
+}) {
+  const notes = [
+    workspace.restoredFrom
+      ? "Started from the workspace the execution before it kept."
+      : null,
+    workspace.kept
+      ? `Kept its workspace while the task waits (${formatBytes(workspace.kept.sizeBytes)}).`
+      : null,
+    workspace.notKept ? `Kept no workspace: ${workspace.notKept}.` : null,
+  ].filter((note): note is string => note !== null);
+  if (notes.length === 0) return null;
+  return (
+    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      {notes.join(" ")}
+    </p>
   );
 }

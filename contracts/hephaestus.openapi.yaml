@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.57.0
+  version: 0.58.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -484,6 +484,61 @@ paths:
           application/json:
             schema:
               { $ref: "#/components/schemas/CreateTaskFromTemplateRequest" }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "200":
+          description: Already created with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/planned-tasks:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [tasks]
+      operationId: createPlannedTask
+      x-permission: "`task:create` in the project"
+      description: |
+        A top-level task whose plan is given instead of made by its agent
+        (docs/tasks.md, Predefined plans; Kairos's automation templates).
+        The plan is checked as `submit_plan` checks one, kept as the task's
+        primary `task_plan` artifact (final, made by no execution), and its
+        entries become subtasks at once: the task is created `waiting` and
+        never runs itself. Its agent is the entries' default. It succeeds
+        when they all have and fails when one fails or is cancelled (no
+        agent revises a predefined plan), and it can't be retried. Its
+        requirements (and a spec's) are split with the entries'
+        `satisfies`; criteria must name a requirement or constraint, since
+        the task itself checks nothing. `TASK_PLAN_INVALID` lists the plan's
+        problems. Like creating a task: `Idempotency-Key` required, 201 or
+        200.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePlannedTaskRequest" }
       responses:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -2173,6 +2228,7 @@ components:
         - TASK_CRITERIA_INVALID
         - TASK_FIELDS_INVALID
         - TASK_SPEC_INVALID
+        - TASK_PLAN_INVALID
         - TASK_DEPENDENCY_INVALID
         - TASK_INVALID_TRANSITION
         - TASK_NOT_FINISHED
@@ -3449,6 +3505,34 @@ components:
               type: array
               items:
                 { $ref: "#/components/schemas/TaskTemplateVersionResponse" }
+    CreatePlannedTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [task, plan]
+      properties:
+        task:
+          $ref: "#/components/schemas/CreateTaskRequest"
+          description: The task itself, top-level (no `parentTaskId` or `dependsOn`), without deliverables.
+        plan: { $ref: "#/components/schemas/PredefinedTaskPlan" }
+    PredefinedTaskPlan:
+      type: object
+      additionalProperties: false
+      required: [summary, entries]
+      description: A `task_plan`'s content, given instead of made by an agent.
+      properties:
+        summary: { type: string, minLength: 1, maxLength: 4000 }
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/TaskPlanEntry" }
+        milestones:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/TaskPlanMilestone" }
+        outcomeEntryKey:
+          type: [string, "null"]
+          description: The entry whose primary artifact becomes the task's; null or left out keeps the plan.
     CreateTaskFromTemplateRequest:
       type: object
       additionalProperties: false
@@ -3918,7 +4002,10 @@ components:
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         taskId: { type: string, format: uuid }
-        executionId: { type: string, format: uuid }
+        executionId:
+          type: [string, "null"]
+          format: uuid
+          description: The execution that made it; null for a predefined plan (`POST …/planned-tasks`), which no execution made.
         agentVersionId: { type: string, format: uuid }
         kind: { type: string }
         status: { $ref: "#/components/schemas/ArtifactStatus" }
@@ -4492,6 +4579,7 @@ components:
           sandbox,
           agentReviews,
           scaffold,
+          workspace,
           routineRuns,
           traceId,
           startedAt,
@@ -4537,6 +4625,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ExecutionScaffold"
             - { type: "null" }
+        workspace: { $ref: "#/components/schemas/ExecutionWorkspace" }
         routineRuns:
           type: array
           description: |
@@ -4553,6 +4642,38 @@ components:
           pattern: "^[0-9a-f]{32}$"
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
+    ExecutionWorkspace:
+      type: object
+      additionalProperties: false
+      required: [restoredFrom, kept, notKept]
+      description: |
+        The sandbox's `/workspace` across long waits (docs/tasks.md,
+        Sandboxes across long waits): an execution that leaves its task
+        waiting (for a review, its subtasks or a budget) keeps it, without
+        the repository, the input files and the skills (which the next
+        execution brings again), as a file of the task's project in
+        Loculus; the next execution starts from it. Empty for an agent
+        version without a sandbox.
+      properties:
+        restoredFrom:
+          type: [string, "null"]
+          format: uuid
+          description: The earlier execution whose workspace this one started from.
+        kept:
+          description: The workspace this execution kept when it ended; null when it kept none.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [fileId, sha256, sizeBytes, keptAt]
+              properties:
+                fileId: { type: string, format: uuid }
+                sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                sizeBytes: { type: integer, minimum: 0 }
+                keptAt: { type: string, format: date-time }
+            - { type: "null" }
+        notKept:
+          type: [string, "null"]
+          description: Why an execution that left its task waiting kept no workspace (too large, no Loculus, the sandbox couldn't archive it).
     ExecutionRoutineRun:
       type: object
       additionalProperties: false
@@ -5202,6 +5323,9 @@ components:
             0 for the task's first plan in this attempt; each revised plan,
             made after a subtask failed (docs/tasks.md, Subtask failure),
             counts one more.
+        predefined:
+          type: boolean
+          description: The plan was given when the task was created (`POST …/planned-tasks`), not made by its agent, so no agent revises it when a subtask fails.
     TaskPlanFailure:
       type: object
       additionalProperties: false

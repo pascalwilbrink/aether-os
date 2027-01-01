@@ -25,6 +25,11 @@ import { fileNameOf } from './sandbox-files.js';
 import type { Checkout } from './repository-checkouts.js';
 import type { Sandbox } from './sandbox-provisioner.js';
 import type { TaskScaffolds } from './task-scaffolds.js';
+import type {
+  KeepOutcome,
+  KeptWorkspace,
+  WorkspaceSnapshots,
+} from './workspace-snapshots.js';
 
 /** Where a task's input files are in its sandbox. */
 export const INPUTS_DIRECTORY = '/workspace/inputs';
@@ -66,7 +71,34 @@ export class TaskInputs {
     private readonly scaffolds?: TaskScaffolds,
     private readonly curation?: SkillCuration,
     private readonly artifacts?: Pick<ArtifactsService, 'inputsFor'>,
+    private readonly workspaces?: WorkspaceSnapshots,
   ) {}
+
+  /**
+   * Keeps the sandbox's workspace across a long wait (`WorkspaceSnapshots`);
+   * never throws.
+   */
+  keepWorkspace(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+    executionId: string,
+  ): Promise<KeepOutcome> {
+    if (!this.workspaces) {
+      return Promise.resolve({ kept: null, notKept: null });
+    }
+    return this.workspaces.keep(task, token, sandbox, executionId);
+  }
+
+  /** Unpacks a workspace an earlier execution kept into the sandbox. */
+  async restoreWorkspace(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox,
+    kept: KeptWorkspace,
+  ): Promise<void> {
+    await this.workspaces?.restore(task, token, sandbox, kept);
+  }
 
   /** A curator's tools, for a version with `skill_curation` (`SkillCuration`). */
   curationFor(

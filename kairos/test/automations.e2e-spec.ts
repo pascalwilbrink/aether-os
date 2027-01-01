@@ -479,6 +479,103 @@ describe('Automations (e2e)', () => {
     }
   });
 
+  it('sends a plan as a task from a predefined plan (an automation template)', async () => {
+    const response = await owner
+      .post(automations())
+      .send(
+        body({
+          name: 'Plan it',
+          action: {
+            serviceAccountId: SERVICE_ACCOUNT,
+            plan: {
+              agentId: AGENT,
+              title: 'Fix {{issue.title}}',
+              instructions: 'Fix issue {{issue.number}}.',
+              summary: 'Reproduce, then fix.',
+              entries: [
+                {
+                  key: 'reproduce',
+                  title: 'Reproduce #{{issue.number}}',
+                  description: 'In {{repository}}.',
+                },
+                {
+                  key: 'fix',
+                  title: 'Fix it',
+                  description: 'Make the test pass.',
+                  dependsOn: ['reproduce'],
+                },
+              ],
+              outcomeEntryKey: 'fix',
+            },
+            workInRepository: false,
+          },
+        }),
+      )
+      .expect(201);
+    const planned = response.body;
+    await deliver('proxenos', issueEvent('github.issue.opened'));
+    const [command] = await outbox('hephaestus.commands');
+    expect(command.payload).toEqual({
+      automationId: planned.id,
+      planned: {
+        task: {
+          agentId: AGENT,
+          title: 'Fix {{issue.title}}',
+          description: 'Fix issue 12.',
+          serviceAccountId: SERVICE_ACCOUNT,
+          onBehalfOf: 'user-1',
+          untrustedInputs: [
+            {
+              name: 'issue.title',
+              source: 'GitHub issue #12 in acme/api, opened by @ada',
+              value: 'Login fails for uppercase emails',
+            },
+          ],
+        },
+        plan: {
+          summary: 'Reproduce, then fix.',
+          entries: [
+            {
+              key: 'reproduce',
+              title: 'Reproduce #12',
+              description: 'In acme/api.',
+            },
+            {
+              key: 'fix',
+              title: 'Fix it',
+              description: 'Make the test pass.',
+              dependsOn: ['reproduce'],
+            },
+          ],
+          outcomeEntryKey: 'fix',
+        },
+      },
+    });
+
+    const refused = await owner
+      .post(`/v1/organizations/${orgId}/projects/${projectId}/automations`)
+      .send({
+        name: 'Untrusted in an entry',
+        trigger: { type: 'github.issue', event: 'github.issue.opened' },
+        action: {
+          serviceAccountId: SERVICE_ACCOUNT,
+          plan: {
+            agentId: AGENT,
+            title: 'Fix',
+            instructions: 'Fix.',
+            summary: 'One step.',
+            entries: [
+              { key: 'fix', title: 'Fix', description: '{{issue.title}}' },
+            ],
+          },
+        },
+      })
+      .expect(400);
+    expect(
+      refused.body.errors.map((error: { pointer: string }) => error.pointer),
+    ).toEqual(['/action/plan/entries/0/description']);
+  });
+
   it("fills in a template with the event, and follows Hephaestus's answers", async () => {
     const fromTemplate = await create({
       name: 'From a template',

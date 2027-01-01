@@ -251,6 +251,7 @@ export class TaskRunner
     ];
     let sandbox: Sandbox | null = null;
     let checkout: Checkout | null = null;
+    let token: string | null = null;
     // What people follow in Iris (docs/tasks.md, Activity).
     const activity = this.executions.activityFor(executionId);
     activity.log(
@@ -275,7 +276,7 @@ export class TaskRunner
           false,
         );
       }
-      const token = await this.untilStopped(this.preparer.token(task), signal);
+      token = await this.untilStopped(this.preparer.token(task), signal);
       sandbox = await this.untilStopped(
         this.preparer.sandbox(task, executionId, agentVersion, signal),
         signal,
@@ -305,6 +306,23 @@ export class TaskRunner
             : `Scaffolded ${task.scaffold?.name}@${task.scaffold?.version} in ${scaffold.directory}: ${scaffold.written.length} written, ${scaffold.replaced.length} replaced, ${scaffold.skipped.length} left`,
         );
         await this.executions.recordScaffold(executionId, scaffold);
+      }
+      // What it worked on before a long wait, over the scaffold and before
+      // the inputs (docs/tasks.md, Sandboxes across long waits).
+      if (sandbox?.exec) {
+        const earlier = await this.executions.keptWorkspace(task.id);
+        if (earlier) {
+          await this.untilStopped(
+            this.preparer.restoreWorkspace(task, token, sandbox, earlier.kept),
+            signal,
+          );
+          await this.executions.recordWorkspace(executionId, {
+            restoredFrom: earlier.executionId,
+          });
+          activity.log(
+            `Workspace restored from execution ${earlier.executionId} (${earlier.kept.sizeBytes} bytes)`,
+          );
+        }
       }
       // A routine has no sandbox: it downloads its files (docs/routines.md).
       const { inputFiles, inputArtifacts, linkedFiles } =
@@ -406,6 +424,9 @@ export class TaskRunner
       await this.failed(executionId, error, activity);
     } finally {
       timers.forEach(clearTimeout);
+      if (sandbox && token) {
+        await this.keepWorkspace(task, executionId, token, sandbox, activity);
+      }
       if (checkout) {
         await this.preparer.cleanup(checkout);
       }
@@ -906,6 +927,48 @@ export class TaskRunner
       'infrastructure',
       error instanceof Error ? error.message : String(error),
     );
+  }
+
+  /**
+   * Keeps the sandbox's workspace when the execution left its task waiting
+   * (docs/tasks.md, Sandboxes across long waits), before the sandbox goes;
+   * never throws: a workspace not kept only means starting afresh.
+   */
+  private async keepWorkspace(
+    task: TaskResponse,
+    executionId: string,
+    token: string,
+    sandbox: Sandbox,
+    activity: ExecutionActivity,
+  ): Promise<void> {
+    try {
+      if (!(await this.executions.leftWaiting(task.organizationId, task.id))) {
+        return;
+      }
+      const outcome = await this.preparer.keepWorkspace(
+        task,
+        token,
+        sandbox,
+        executionId,
+      );
+      if (outcome.kept) {
+        await this.executions.recordWorkspace(executionId, {
+          kept: outcome.kept,
+        });
+        activity.log(
+          `Workspace kept for the next execution (${outcome.kept.sizeBytes} bytes)`,
+        );
+      } else if (outcome.notKept) {
+        await this.executions.recordWorkspace(executionId, {
+          notKept: outcome.notKept,
+        });
+        activity.log(`Workspace not kept: ${outcome.notKept}`, 'warn');
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Keeping execution ${executionId}'s workspace failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   private async destroy(

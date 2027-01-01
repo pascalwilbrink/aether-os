@@ -9,6 +9,7 @@ import {
   fieldsOf,
   requestOf,
   triggerSummary,
+  planOf,
 } from "./automations";
 
 const fields = (overrides: Record<string, string> = {}) => ({
@@ -560,5 +561,38 @@ describe("automations", () => {
         fields({ trigger: "ergon.work-assigned", kind: "workflow", workflowId: "wf-1" }),
       ),
     ).toMatchObject({ request: { action: { workflow: { workflowId: "wf-1" } } } });
+  });
+});
+
+describe("planOf", () => {
+  it("reads a plan, and says what's missing", () => {
+    expect(
+      planOf(
+        JSON.stringify({
+          summary: "Two steps.",
+          entries: [
+            { key: "a", title: "A", description: "First." },
+            { key: "b", title: "B", description: "Then.", dependsOn: ["a"] },
+          ],
+          outcomeEntryKey: "b",
+        }),
+      ),
+    ).toEqual({
+      plan: {
+        summary: "Two steps.",
+        entries: [
+          { key: "a", title: "A", description: "First." },
+          { key: "b", title: "B", description: "Then.", dependsOn: ["a"] },
+        ],
+        outcomeEntryKey: "b",
+      },
+    });
+    expect(planOf("{")).toEqual({ error: "The plan isn't valid JSON." });
+    expect(planOf(JSON.stringify({ summary: "x", entries: [] }))).toEqual({
+      error: "A plan has 1 to 20 entries.",
+    });
+    expect(
+      planOf(JSON.stringify({ summary: "x", entries: [{ key: "a" }] })),
+    ).toEqual({ error: "Every entry has a key, a title and a description." });
   });
 });

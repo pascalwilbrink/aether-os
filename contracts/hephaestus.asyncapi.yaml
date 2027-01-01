@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.17.0
+  version: 0.18.0
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -403,7 +403,7 @@ components:
     TaskCreate:
       type: object
       additionalProperties: false
-      description: Exactly one of `task` and `template`.
+      description: Exactly one of `task`, `template` and `planned`.
       properties:
         automationId:
           description: The Kairos automation that sent it, echoed in `task.create-rejected`.
@@ -426,6 +426,13 @@ components:
             `CreateTaskFromTemplateRequest` of `hephaestus.openapi.yaml`
             (serviceAccountId, version, inputs, and the optional fields),
             validated against that schema.
+        planned:
+          type: object
+          description: |
+            A task from a predefined plan: a `CreatePlannedTaskRequest` of
+            `hephaestus.openapi.yaml` (`task` and `plan`), validated against
+            that schema, as `POST …/planned-tasks` takes it (Kairos's
+            automation templates).
     TaskCancel:
       type: object
       additionalProperties: false

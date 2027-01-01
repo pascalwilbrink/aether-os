@@ -9,8 +9,10 @@ import {
   runAsPrincipal,
   Transactional,
   ValidationProblemException,
+  zCreatePlannedTaskRequest,
   zCreateTaskFromTemplateRequest,
   zCreateTaskRequest,
+  type ApiTypes,
   type DomainEvent,
   type HephaestusEventTypes,
   type Principal,
@@ -21,7 +23,9 @@ import {
   type TaskResponse,
 } from '@hephaestus/tasks';
 
-import { TemplatedTasksService } from './templated-tasks.service.js';
+import { TemplatedTasksService } from '@hephaestus/templates';
+
+import { TaskPlansService } from './task-plans.service.js';
 
 type TaskCreate = HephaestusEventTypes.TaskCreate;
 type TaskCancel = HephaestusEventTypes.TaskCancel;
@@ -37,6 +41,10 @@ const zTaskCreate = z.union([
     template: zCreateTaskFromTemplateRequest
       .extend({ templateId: z.uuid() })
       .strict(),
+  }),
+  z.strictObject({
+    automationId: z.uuid().nullish(),
+    planned: zCreatePlannedTaskRequest.strict(),
   }),
 ]);
 
@@ -70,6 +78,7 @@ export class TaskCommands {
     private readonly tasks: TaskBudgetsService,
     private readonly allTasks: TasksService,
     private readonly templated: TemplatedTasksService,
+    private readonly plans: TaskPlansService,
     private readonly events: HephaestusEvents,
   ) {}
 
@@ -210,6 +219,15 @@ export class TaskCommands {
           organizationId,
           projectId,
           payload.task,
+          command.eventId,
+          null,
+        );
+      }
+      if ('planned' in payload) {
+        return this.plans.createPredefined(
+          organizationId,
+          projectId,
+          payload.planned as ApiTypes.CreatePlannedTaskRequest,
           command.eventId,
           null,
         );

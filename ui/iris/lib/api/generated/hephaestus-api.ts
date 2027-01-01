@@ -344,6 +344,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/planned-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A top-level task whose plan is given instead of made by its agent
+         *     (docs/tasks.md, Predefined plans; Kairos's automation templates).
+         *     The plan is checked as `submit_plan` checks one, kept as the task's
+         *     primary `task_plan` artifact (final, made by no execution), and its
+         *     entries become subtasks at once: the task is created `waiting` and
+         *     never runs itself. Its agent is the entries' default. It succeeds
+         *     when they all have and fails when one fails or is cancelled (no
+         *     agent revises a predefined plan), and it can't be retried. Its
+         *     requirements (and a spec's) are split with the entries'
+         *     `satisfies`; criteria must name a requirement or constraint, since
+         *     the task itself checks nothing. `TASK_PLAN_INVALID` lists the plan's
+         *     problems. Like creating a task: `Idempotency-Key` required, 201 or
+         *     200.
+         */
+        post: operations["createPlannedTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks": {
         parameters: {
             query?: never;
@@ -1467,7 +1501,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_SPEC_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_SPEC_INVALID" | "TASK_PLAN_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -2291,6 +2325,19 @@ export interface components {
         TaskTemplateVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["TaskTemplateVersionResponse"][];
         };
+        CreatePlannedTaskRequest: {
+            /** @description The task itself, top-level (no `parentTaskId` or `dependsOn`), without deliverables. */
+            task: components["schemas"]["CreateTaskRequest"];
+            plan: components["schemas"]["PredefinedTaskPlan"];
+        };
+        /** @description A `task_plan`'s content, given instead of made by an agent. */
+        PredefinedTaskPlan: {
+            summary: string;
+            entries: components["schemas"]["TaskPlanEntry"][];
+            milestones?: components["schemas"]["TaskPlanMilestone"][];
+            /** @description The entry whose primary artifact becomes the task's; null or left out keeps the plan. */
+            outcomeEntryKey?: string | null;
+        };
         CreateTaskFromTemplateRequest: {
             /** @description The latest if left out. */
             version?: number;
@@ -2552,8 +2599,11 @@ export interface components {
             projectId: string;
             /** Format: uuid */
             taskId: string;
-            /** Format: uuid */
-            executionId: string;
+            /**
+             * Format: uuid
+             * @description The execution that made it; null for a predefined plan (`POST …/planned-tasks`), which no execution made.
+             */
+            executionId: string | null;
             /** Format: uuid */
             agentVersionId: string;
             kind: string;
@@ -2939,6 +2989,7 @@ export interface components {
             agentReviews: components["schemas"]["AgentReview"][];
             /** @description What the task's scaffold wrote in this execution; null without one, or before it was written. */
             scaffold: components["schemas"]["ExecutionScaffold"] | null;
+            workspace: components["schemas"]["ExecutionWorkspace"];
             /**
              * @description The runs of the owner's Claude Code routine the execution started
              *     (docs/routines.md), oldest first: one per round, each with its
@@ -2955,6 +3006,33 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt: string | null;
+        };
+        /**
+         * @description The sandbox's `/workspace` across long waits (docs/tasks.md,
+         *     Sandboxes across long waits): an execution that leaves its task
+         *     waiting (for a review, its subtasks or a budget) keeps it, without
+         *     the repository, the input files and the skills (which the next
+         *     execution brings again), as a file of the task's project in
+         *     Loculus; the next execution starts from it. Empty for an agent
+         *     version without a sandbox.
+         */
+        ExecutionWorkspace: {
+            /**
+             * Format: uuid
+             * @description The earlier execution whose workspace this one started from.
+             */
+            restoredFrom: string | null;
+            /** @description The workspace this execution kept when it ended; null when it kept none. */
+            kept: {
+                /** Format: uuid */
+                fileId: string;
+                sha256: string;
+                sizeBytes: number;
+                /** Format: date-time */
+                keptAt: string;
+            } | null;
+            /** @description Why an execution that left its task waiting kept no workspace (too large, no Loculus, the sandbox couldn't archive it). */
+            notKept: string | null;
         };
         ExecutionRoutineRun: {
             /** @description 1, 2, … within the execution. */
@@ -3362,6 +3440,8 @@ export interface components {
              *     counts one more.
              */
             revision: number;
+            /** @description The plan was given when the task was created (`POST …/planned-tasks`), not made by its agent, so no agent revises it when a subtask fails. */
+            predefined?: boolean;
         };
         /**
          * @description A subtask of the task's plan failed and the planning task's agent
@@ -4285,6 +4365,53 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTaskFromTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Already created with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createPlannedTask: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlannedTaskRequest"];
             };
         };
         responses: {

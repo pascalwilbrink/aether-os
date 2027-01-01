@@ -68,6 +68,7 @@ import { HttpKnowledgeBase, KnowledgeBase } from './knowledge-base.js';
 import { RepositoryCheckouts } from './repository-checkouts.js';
 import { SandboxFiles } from './sandbox-files.js';
 import { SkillCuration } from './skill-curation.js';
+import { WorkspaceSnapshots } from './workspace-snapshots.js';
 import { TaskInputs } from './task-inputs.js';
 import {
   ArcheionScaffoldRenderer,
@@ -349,6 +350,10 @@ import {
           new TaskScaffolds(renderer, files, maxBytes),
           curation,
           artifacts,
+          new WorkspaceSnapshots(
+            files,
+            config.get('WORKSPACE_SNAPSHOT_MAX_BYTES', { infer: true }),
+          ),
         );
       },
     },

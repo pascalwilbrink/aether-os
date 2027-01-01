@@ -3,6 +3,7 @@ import Docker from 'dockerode';
 import { DataSource } from 'typeorm';
 
 import { actingAs, testPrincipal } from '@aether-os/krepis/testing';
+import { ArtifactsService, ReviewsService } from '@hephaestus/artifacts';
 import { ModelGateway } from '@hephaestus/models';
 import { SkillsService } from '@hephaestus/skills';
 import { TasksService } from '@hephaestus/tasks';
@@ -18,6 +19,7 @@ import {
 } from '../../../test/fake-runner.js';
 import { createTestingModuleWith } from '../../../test/testing-module.js';
 import { AgentRuntime } from './agent-runtime.js';
+import { ARCHIVE_SCRIPT, RESTORE_SCRIPT } from './workspace-snapshots.js';
 import { DockerSandboxDriver } from './docker-sandbox-driver.js';
 import { ExecutionHistory } from './execution-history.js';
 import { FileStore, LoculusFileStore } from './file-store.js';
@@ -196,6 +198,37 @@ describe('DockerSandboxDriver (Docker)', () => {
         'echo oops >&2; exit 3',
       ]);
       expect(failing).toMatchObject({ exitCode: 3, stderr: 'oops\n' });
+    } finally {
+      await driver.remove(sandboxId);
+    }
+  });
+
+  it("archives and unpacks a workspace with the image's own tar (docs/tasks.md, Sandboxes across long waits)", async () => {
+    const spec = {
+      sandboxId,
+      ...sandboxOptions,
+      workingDirectory: '/workspace',
+      labels: { 'aether-os.execution-id': sandboxId },
+      network: noNetwork,
+    };
+    await driver.create(spec, new AbortController().signal);
+    try {
+      const sh = (script: string, stdin?: Buffer) =>
+        driver.exec(sandboxId, ['sh', '-c', script], { stdin });
+      await sh(
+        'mkdir -p /workspace/app /workspace/repo && echo kept > /workspace/app/a && echo hidden > /workspace/.h && echo no > /workspace/repo/r',
+      );
+      const archived = await sh(ARCHIVE_SCRIPT);
+      expect(archived.exitCode).toBe(0);
+      await sh('rm -rf /workspace/app /workspace/.h /workspace/repo');
+      expect(await sh(ARCHIVE_SCRIPT)).toMatchObject({ exitCode: 3 });
+      expect(await sh(RESTORE_SCRIPT, archived.stdout)).toMatchObject({
+        exitCode: 0,
+      });
+      const listed = await sh(
+        'cat /workspace/app/a /workspace/.h; ls /workspace',
+      );
+      expect(listed.stdout.toString()).toBe('kept\nhidden\napp\n');
     } finally {
       await driver.remove(sandboxId);
     }
@@ -439,6 +472,13 @@ describe('Sandboxes for executions (Docker, Postgres)', () => {
       .query(
         'SELECT execution_id, status, repository, sandbox, sandbox_reference, working_directory, blocked_hosts, destroyed_at FROM workspaces',
       )) as Record<string, unknown>[];
+  const executionsOf = async (taskId: string) =>
+    (await moduleRef
+      .get(DataSource)
+      .query(
+        'SELECT id, workspace FROM executions WHERE task_id = $1 ORDER BY number',
+        [taskId],
+      )) as { id: string; workspace: Record<string, unknown> | null }[];
   const executionOf = async (taskId: string) =>
     (
       (await moduleRef
@@ -490,6 +530,83 @@ describe('Sandboxes for executions (Docker, Postgres)', () => {
       }),
     ]);
     expect(await sandboxContainers(executionId)).toEqual([]);
+  });
+
+  it('keeps the workspace while the task waits for a review, and starts the next execution from it (docs/tasks.md)', async () => {
+    models.replies = [
+      {
+        toolCall: {
+          tool: 'execute_command',
+          input: { command: 'mkdir -p notes && echo draft-1 > notes/todo.md' },
+        },
+      },
+      { text: 'A first draft.' },
+      {
+        toolCall: {
+          tool: 'execute_command',
+          input: { command: 'cat notes/todo.md' },
+        },
+      },
+      { text: 'A second draft.' },
+    ];
+    const published = await publishedAgent(moduleRef, organizationId, {
+      instructions: 'Use the shell.',
+      model: { provider: 'scripted', model: 'scripted-model' },
+      capabilities: ['code'],
+      tools: [],
+      skills: [],
+      runtime: {
+        provider: 'mastra',
+        executionMode: 'standard',
+        sandboxRequired: true,
+      },
+    });
+    const { task } = await tasks.create(
+      organizationId,
+      projectId,
+      {
+        title: 'Draft it',
+        instructions: 'Write a draft.',
+        agentId: published.agentId,
+        serviceAccountId: SERVICE_ACCOUNT,
+        review: { artifactKinds: ['*'] },
+      },
+      `key-${++key}`,
+    );
+
+    await runner().tick();
+    await runner().drain();
+    await expect(
+      tasks.findById(organizationId, projectId, task.id),
+    ).resolves.toMatchObject({ status: 'awaiting_review' });
+    const first = await executionOf(task.id);
+    const kept = await executionsOf(task.id);
+    expect(kept[0].workspace).toMatchObject({
+      restoredFrom: null,
+      kept: { fileId: expect.any(String), sizeBytes: expect.any(Number) },
+    });
+    expect(await sandboxContainers(first)).toEqual([]);
+
+    const drafts = (
+      await moduleRef
+        .get(ArtifactsService)
+        .list(organizationId, projectId, task.id, { limit: 100 })
+    ).items.filter((artifact) => artifact.status === 'draft');
+    await actingAs(moduleRef.get(ReviewsService), caller()).decide(
+      organizationId,
+      projectId,
+      task.id,
+      drafts[0].id,
+      'changes_requested',
+      [{ body: 'Go on.' }],
+    );
+
+    await runner().tick();
+    await runner().drain();
+    const [, second] = await executionsOf(task.id);
+    expect(second.workspace).toMatchObject({ restoredFrom: first });
+    // The file from before the wait was there for the agent.
+    expect(JSON.stringify(models.calls[3].prompt.at(-1))).toContain('draft-1');
   });
 
   it('keeps a file the agent made in its sandbox, in Loculus, as the task', async () => {

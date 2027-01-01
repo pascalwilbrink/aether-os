@@ -18,6 +18,7 @@ export const zDomainErrorCode = z.enum([
     'TASK_CRITERIA_INVALID',
     'TASK_FIELDS_INVALID',
     'TASK_SPEC_INVALID',
+    'TASK_PLAN_INVALID',
     'TASK_DEPENDENCY_INVALID',
     'TASK_INVALID_TRANSITION',
     'TASK_NOT_FINISHED',
@@ -716,6 +717,16 @@ export const zTaskPlanMilestone = z.object({
     dependsOn: z.array(z.string()).max(10).optional()
 });
 
+/**
+ * A `task_plan`'s content, given instead of made by an agent.
+ */
+export const zPredefinedTaskPlan = z.object({
+    summary: z.string().min(1).max(4000),
+    entries: z.array(zTaskPlanEntry).min(1).max(20),
+    milestones: z.array(zTaskPlanMilestone).max(10).optional(),
+    outcomeEntryKey: z.string().nullish()
+});
+
 export const zCriterionResult = z.object({
     key: z.string(),
     outcome: z.enum([
@@ -753,7 +764,7 @@ export const zArtifactBase = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
     taskId: z.uuid(),
-    executionId: z.uuid(),
+    executionId: z.uuid().nullable(),
     agentVersionId: z.uuid(),
     kind: z.string(),
     status: zArtifactStatus,
@@ -958,6 +969,27 @@ export const zExecutionFailureReason = z.enum([
     'scaffold_failed'
 ]);
 
+/**
+ * The sandbox's `/workspace` across long waits (docs/tasks.md,
+ * Sandboxes across long waits): an execution that leaves its task
+ * waiting (for a review, its subtasks or a budget) keeps it, without
+ * the repository, the input files and the skills (which the next
+ * execution brings again), as a file of the task's project in
+ * Loculus; the next execution starts from it. Empty for an agent
+ * version without a sandbox.
+ *
+ */
+export const zExecutionWorkspace = z.object({
+    restoredFrom: z.uuid().nullable(),
+    kept: z.object({
+        fileId: z.uuid(),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        sizeBytes: z.int().gte(0),
+        keptAt: z.iso.datetime()
+    }).nullable(),
+    notKept: z.string().nullable()
+});
+
 export const zExecutionRoutineRun = z.object({
     round: z.int().gte(1),
     status: z.enum([
@@ -1076,6 +1108,11 @@ export const zCreateTaskRequest = z.object({
     onBehalfOf: z.string().min(1).max(200).optional()
 });
 
+export const zCreatePlannedTaskRequest = z.object({
+    task: zCreateTaskRequest,
+    plan: zPredefinedTaskPlan
+});
+
 /**
  * The model calls the execution made through the model gateway, and
  * their tokens (docs/models.md, Metering). Tokens a provider didn't
@@ -1105,6 +1142,7 @@ export const zExecutionResponse = z.object({
     sandbox: zExecutionSandbox.nullable(),
     agentReviews: z.array(zAgentReview),
     scaffold: zExecutionScaffold.nullable(),
+    workspace: zExecutionWorkspace,
     routineRuns: z.array(zExecutionRoutineRun),
     traceId: z.string().regex(/^[0-9a-f]{32}$/).nullable(),
     startedAt: z.iso.datetime(),
@@ -1370,7 +1408,8 @@ export const zTaskPlanTaskOrigin = z.object({
 export const zTaskPlanReference = z.object({
     artifactId: z.uuid(),
     outcomeEntryKey: z.string().nullable(),
-    revision: z.int().gte(0)
+    revision: z.int().gte(0),
+    predefined: z.boolean().optional()
 });
 
 /**
@@ -1979,6 +2018,22 @@ export const zCreateTaskFromTemplatePath = z.object({
  * Already created with this `Idempotency-Key`
  */
 export const zCreateTaskFromTemplateResponse = zTaskResponse;
+
+export const zCreatePlannedTaskBody = zCreatePlannedTaskRequest;
+
+export const zCreatePlannedTaskHeaders = z.object({
+    'Idempotency-Key': z.string().min(1).max(200)
+});
+
+export const zCreatePlannedTaskPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid()
+});
+
+/**
+ * Already created with this `Idempotency-Key`
+ */
+export const zCreatePlannedTaskResponse = zTaskResponse;
 
 export const zListTasksPath = z.object({
     organizationId: z.uuid(),

@@ -200,6 +200,8 @@ describe('Running tasks (e2e)', () => {
           // Its agent version needs no sandbox.
           sandbox: null,
           scaffold: null,
+          // Nothing to keep without a sandbox.
+          workspace: { restoredFrom: null, kept: null, notKept: null },
           // Not tracing in tests (no OTLP endpoint).
           agentReviews: [],
           traceId: null,

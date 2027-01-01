@@ -985,7 +985,8 @@ export interface components {
             taskId: string;
             /**
              * @description `unfinished`: still running; `input_files`, `repository`, `scaffold`,
-             *     `context`, `untrusted_inputs`: it needed what a case can't carry
+             *     `context`, `untrusted_inputs`, `input_artifacts` (artifacts of the
+             *     tasks it depended on): it needed what a case can't carry
              *     (a repository only when Hephaestus has no commit it started from:
              *     it never ran in a sandbox); a task's input files and its repository
              *     at that commit are carried (`SuiteCase.repository`, `inputFiles`);
@@ -993,7 +994,7 @@ export interface components {
              *     deliverables' own are left out.
              * @enum {string}
              */
-            reason: "excluded" | "not_found" | "unfinished" | "input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs" | "no_criteria";
+            reason: "excluded" | "not_found" | "unfinished" | "input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs" | "input_artifacts" | "no_criteria";
         };
         SuiteVersionFromTasksResponse: {
             version: components["schemas"]["SuiteVersionResponse"];

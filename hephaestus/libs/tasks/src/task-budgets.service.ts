@@ -49,6 +49,8 @@ export class TaskBudgetsService {
     dto: CreateTaskRequest,
     idempotencyKey: string,
     callerToken: string | null,
+    /** `waiting` from the start: a predefined plan's task (`TaskPlansService`). */
+    options: { waiting?: boolean } = {},
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const budgetUsd = dto.budgetUsd ?? null;
     if (budgetUsd !== null && dto.parentTaskId) {
@@ -89,7 +91,7 @@ export class TaskBudgetsService {
       idempotencyKey,
       undefined,
       context,
-      undefined,
+      options.waiting ? { origin: null, waiting: true } : undefined,
       scaffold,
       spec,
     );

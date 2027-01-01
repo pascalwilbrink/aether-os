@@ -164,7 +164,8 @@
       "repository",
       "trace_id",
       "agent_reviews",
-      "scaffold"
+      "scaffold",
+      "workspace"
     ]
   },
   "organization_states": {

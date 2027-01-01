@@ -97,3 +97,10 @@ export class TaskSpecInvalidError extends DomainError {
     super(reason, 'TASK_SPEC_INVALID');
   }
 }
+
+/** A predefined plan that can't be made (docs/tasks.md, Predefined plans). */
+export class TaskPlanInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'TASK_PLAN_INVALID');
+  }
+}

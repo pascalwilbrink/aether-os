@@ -344,6 +344,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/planned-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A top-level task whose plan is given instead of made by its agent
+         *     (docs/tasks.md, Predefined plans; Kairos's automation templates).
+         *     The plan is checked as `submit_plan` checks one, kept as the task's
+         *     primary `task_plan` artifact (final, made by no execution), and its
+         *     entries become subtasks at once: the task is created `waiting` and
+         *     never runs itself. Its agent is the entries' default. It succeeds
+         *     when they all have and fails when one fails or is cancelled (no
+         *     agent revises a predefined plan), and it can't be retried. Its
+         *     requirements (and a spec's) are split with the entries'
+         *     `satisfies`; criteria must name a requirement or constraint, since
+         *     the task itself checks nothing. `TASK_PLAN_INVALID` lists the plan's
+         *     problems. Like creating a task: `Idempotency-Key` required, 201 or
+         *     200.
+         */
+        post: operations["createPlannedTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks": {
         parameters: {
             query?: never;
@@ -927,6 +961,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routine-runs/{routineRunId}/inputs/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A file the routine's task starts from (../docs/routines.md, Inputs):
+         *     one of its input files, or an input artifact's file, named in the
+         *     run's payload. Redirects to a fresh signed download from Loculus,
+         *     asked for with the task's own token, so a link never expires
+         *     before the routine gets to it. Only while the run is open (before
+         *     its report, end or cancellation: `ROUTINE_RUN_CLOSED`); a file the
+         *     run wasn't given is a 404.
+         */
+        get: operations["getRoutineRunInput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meeting-sessions": {
         parameters: {
             query?: never;
@@ -1439,7 +1501,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_SPEC_INVALID" | "TASK_PLAN_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1751,6 +1813,31 @@ export interface components {
              */
             inputFiles?: components["schemas"]["TaskInputFile"][];
             /**
+             * @description Artifacts the task starts from (docs/tasks.md, Inputs from
+             *     dependencies): a task it depends on (`dependsOn`) gives its
+             *     primary artifact, or the one for a deliverable
+             *     (`deliverableKey`), once it has succeeded; or a final artifact
+             *     of the project by ID. Duplicates are dropped. A `text`, `json`
+             *     or `task_plan` artifact's content goes into the agent's prompt
+             *     as data; a `file` is copied into `/workspace/inputs` of its
+             *     sandbox (its version needs one); a `pull_request` is named.
+             *     A `taskId` the task doesn't depend on is `TASK_FIELDS_INVALID`;
+             *     an artifact ID is checked when the task runs (gone, not final,
+             *     a `verification` artifact or another project's fails the
+             *     execution without retrying).
+             */
+            inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
+            /**
+             * @description A spec the task implements (docs/tasks.md, Spec-driven
+             *     development): a final `text` artifact of the project, read when
+             *     the task is created. Its requirements (`## REQ-3: Title`) are
+             *     added to the task's requirements under their IDs, and their
+             *     criteria (`- REQ-3.1: …`) to its acceptance criteria with
+             *     `source: spec`; an artifact that can't be one, or text that
+             *     doesn't follow the convention, is `TASK_SPEC_INVALID`.
+             */
+            spec?: components["schemas"]["TaskSpecReference"];
+            /**
              * @description Project knowledge the task should know (docs/tasks.md, `context`):
              *     accepted items of its project in Seshat, each pinned at its
              *     current version when the task is created, so every execution
@@ -1973,6 +2060,49 @@ export interface components {
              */
             fileId: string;
         };
+        /** @description An artifact a task starts from, from a task it depends on or by ID. */
+        TaskInputArtifact: components["schemas"]["TaskInputArtifactFromTask"] | components["schemas"]["TaskInputArtifactById"];
+        TaskInputArtifactFromTask: {
+            /**
+             * Format: uuid
+             * @description A task this one depends on; its artifact is read once it has succeeded.
+             */
+            taskId: string;
+            /** @description That task's final artifact for this deliverable; its primary artifact when left out. */
+            deliverableKey?: string;
+        };
+        TaskInputArtifactById: {
+            /**
+             * Format: uuid
+             * @description A final artifact of the task's project.
+             */
+            artifactId: string;
+        };
+        TaskSpecReference: {
+            /**
+             * Format: uuid
+             * @description A final `text` artifact of the task's project, in the spec convention (docs/tasks.md, Spec-driven development).
+             */
+            artifactId: string;
+        };
+        PinnedTaskSpec: {
+            /** Format: uuid */
+            artifactId: string;
+            /** @description The artifact's title. */
+            title: string;
+            /** @description Of the spec's text as it was read. */
+            sha256: string;
+            /** @description The requirements it added, in its order. */
+            requirementKeys: string[];
+            /** @description The acceptance criteria it added (`source: spec`). */
+            criterionKeys: string[];
+        };
+        TaskPlanEntryInput: {
+            /** @description An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one. */
+            entryKey: string;
+            /** @description That entry's artifact for this deliverable; its primary artifact when left out. */
+            deliverableKey?: string;
+        };
         TaskRepository: {
             /**
              * Format: uuid
@@ -2001,10 +2131,10 @@ export interface components {
         };
         AcceptanceCriterion: components["schemas"]["AcceptanceCriterionRequest"] & {
             /**
-             * @description Where it came from; `deliverable` for those a deliverable implies (spec requirements later).
+             * @description Where it came from; `deliverable` for those a deliverable implies, `spec` for a spec's (`requirementKey` its requirement).
              * @enum {string}
              */
-            source: "template" | "task" | "deliverable";
+            source: "template" | "task" | "deliverable" | "spec";
         };
         /** @description How a criterion is checked; by Hephaestus, never by the agent's word. */
         CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"] | components["schemas"]["JudgeCheck"];
@@ -2069,11 +2199,24 @@ export interface components {
             threshold?: number;
         };
         TemplateInput: {
-            /** @description Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
+            /** @description A `text` input is referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
             name: string;
             description?: string;
             /** @description true if left out. */
             required?: boolean;
+            /**
+             * @description What its value is (`text` if left out). Only a `text` input is a
+             *     placeholder; the others are IDs (UUIDs) the task gets as fields
+             *     of its own: an `artifact` a final artifact of the project (added
+             *     to `inputArtifacts`), a `file` a file of the project in Loculus
+             *     (`inputFiles`), `knowledge` an accepted item of the project in
+             *     Seshat (pinned in `context`), and a `spec` the task's `spec` (at
+             *     most one such input). Named as a placeholder is
+             *     `TASK_TEMPLATE_INVALID`; a value that isn't a UUID
+             *     `TASK_TEMPLATE_INPUTS_INVALID`.
+             * @enum {string}
+             */
+            type?: "text" | "artifact" | "file" | "knowledge" | "spec";
         };
         /** @description An organization-wide template version this project template builds on. */
         TemplateExtends: {
@@ -2182,6 +2325,19 @@ export interface components {
         TaskTemplateVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["TaskTemplateVersionResponse"][];
         };
+        CreatePlannedTaskRequest: {
+            /** @description The task itself, top-level (no `parentTaskId` or `dependsOn`), without deliverables. */
+            task: components["schemas"]["CreateTaskRequest"];
+            plan: components["schemas"]["PredefinedTaskPlan"];
+        };
+        /** @description A `task_plan`'s content, given instead of made by an agent. */
+        PredefinedTaskPlan: {
+            summary: string;
+            entries: components["schemas"]["TaskPlanEntry"][];
+            milestones?: components["schemas"]["TaskPlanMilestone"][];
+            /** @description The entry whose primary artifact becomes the task's; null or left out keeps the plan. */
+            outcomeEntryKey?: string | null;
+        };
         CreateTaskFromTemplateRequest: {
             /** @description The latest if left out. */
             version?: number;
@@ -2212,6 +2368,10 @@ export interface components {
             context?: components["schemas"]["TaskContextReference"][];
             /** @description As on a task written by hand; `inputs` values can name them as `{{name}}`. */
             untrustedInputs?: components["schemas"]["UntrustedInput"][];
+            /** @description As on a task written by hand; a template's `artifact` inputs add to them. */
+            inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
+            /** @description As on a task written by hand; a template's `spec` input gives it instead (not both, `TASK_TEMPLATE_INPUTS_INVALID`). */
+            spec?: components["schemas"]["TaskSpecReference"];
             /** @description As on a task written by hand. */
             evidence?: components["schemas"]["TaskEvidence"];
             /** @description As on a task written by hand. */
@@ -2313,7 +2473,7 @@ export interface components {
              *     `repository` only when no execution recorded the commit it started
              *     from (it never ran in a sandbox, or a routine ran it).
              */
-            needs: ("input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
+            needs: ("input_files" | "input_artifacts" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
         };
         TaskResponse: {
             /** Format: uuid */
@@ -2374,6 +2534,10 @@ export interface components {
             concurrencyLimit: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox. */
             inputFiles: components["schemas"]["TaskInputFile"][];
+            /** @description Artifacts the task starts from, as given (from tasks it depends on, or by ID). */
+            inputArtifacts: components["schemas"]["TaskInputArtifact"][];
+            /** @description The spec it implements, as it was read when the task was created; null without one. */
+            spec: components["schemas"]["PinnedTaskSpec"] | null;
             /** @description The project knowledge pinned on it, at the versions it got. */
             context: components["schemas"]["PinnedTaskContext"][];
             /** @description The text from outside it carries; its text fields here have the values filled in. */
@@ -2435,8 +2599,11 @@ export interface components {
             projectId: string;
             /** Format: uuid */
             taskId: string;
-            /** Format: uuid */
-            executionId: string;
+            /**
+             * Format: uuid
+             * @description The execution that made it; null for a predefined plan (`POST …/planned-tasks`), which no execution made.
+             */
+            executionId: string | null;
             /** Format: uuid */
             agentVersionId: string;
             kind: string;
@@ -2597,6 +2764,23 @@ export interface components {
             milestoneKey?: string | null;
             /** @description Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox. */
             inputFiles?: components["schemas"]["TaskInputFile"][];
+            /**
+             * @description Artifacts of entries this one waits for, given to its subtask as
+             *     `inputArtifacts`: their text in its prompt, their files in
+             *     `/workspace/inputs`. Only entries its task waits for (else the
+             *     plan is refused).
+             */
+            inputs?: components["schemas"]["TaskPlanEntryInput"][];
+            /**
+             * @description Keys of the planning task's requirements and constraints this
+             *     entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+             *     added to its subtask's requirements or constraints, with the
+             *     planning task's criteria that check it (`requirementKey`), so
+             *     the subtask is verified on it. Every requirement of the planning
+             *     task must be taken on by some entry that runs (not a group),
+             *     else the plan is refused; constraints are optional.
+             */
+            satisfies?: string[];
             /**
              * @description A task template of the project or organization the subtask is
              *     made from: its brief, agent and criteria, with the entry's
@@ -2805,6 +2989,7 @@ export interface components {
             agentReviews: components["schemas"]["AgentReview"][];
             /** @description What the task's scaffold wrote in this execution; null without one, or before it was written. */
             scaffold: components["schemas"]["ExecutionScaffold"] | null;
+            workspace: components["schemas"]["ExecutionWorkspace"];
             /**
              * @description The runs of the owner's Claude Code routine the execution started
              *     (docs/routines.md), oldest first: one per round, each with its
@@ -2821,6 +3006,33 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt: string | null;
+        };
+        /**
+         * @description The sandbox's `/workspace` across long waits (docs/tasks.md,
+         *     Sandboxes across long waits): an execution that leaves its task
+         *     waiting (for a review, its subtasks or a budget) keeps it, without
+         *     the repository, the input files and the skills (which the next
+         *     execution brings again), as a file of the task's project in
+         *     Loculus; the next execution starts from it. Empty for an agent
+         *     version without a sandbox.
+         */
+        ExecutionWorkspace: {
+            /**
+             * Format: uuid
+             * @description The earlier execution whose workspace this one started from.
+             */
+            restoredFrom: string | null;
+            /** @description The workspace this execution kept when it ended; null when it kept none. */
+            kept: {
+                /** Format: uuid */
+                fileId: string;
+                sha256: string;
+                sizeBytes: number;
+                /** Format: date-time */
+                keptAt: string;
+            } | null;
+            /** @description Why an execution that left its task waiting kept no workspace (too large, no Loculus, the sandbox couldn't archive it). */
+            notKept: string | null;
         };
         ExecutionRoutineRun: {
             /** @description 1, 2, … within the execution. */
@@ -3228,6 +3440,8 @@ export interface components {
              *     counts one more.
              */
             revision: number;
+            /** @description The plan was given when the task was created (`POST …/planned-tasks`), not made by its agent, so no agent revises it when a subtask fails. */
+            predefined?: boolean;
         };
         /**
          * @description A subtask of the task's plan failed and the planning task's agent
@@ -4151,6 +4365,53 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateTaskFromTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Already created with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createPlannedTask: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlannedTaskRequest"];
             };
         };
         responses: {
@@ -5308,6 +5569,32 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    getRoutineRunInput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's signed download */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     createMeetingSession: {

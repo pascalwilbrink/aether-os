@@ -107,8 +107,9 @@ export class ArtifactEntity {
   @Column({ type: 'uuid' })
   taskId: string;
 
-  @Column({ type: 'uuid' })
-  executionId: string;
+  /** Null for a predefined plan (`POST …/planned-tasks`), made by no execution. */
+  @Column({ type: 'uuid', nullable: true })
+  executionId: string | null;
 
   /** Copied from the task, so artifacts can be evaluated per version. */
   @Column({ type: 'uuid' })

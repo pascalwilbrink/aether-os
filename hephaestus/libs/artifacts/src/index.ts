@@ -10,3 +10,4 @@ export {
   MAX_PLAN_MILESTONES,
   MAX_TREE_TASKS,
 } from './task-plans.js';
+export * from './task-commands.js';

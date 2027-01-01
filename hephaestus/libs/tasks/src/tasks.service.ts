@@ -53,6 +53,7 @@ import {
   TaskConcurrencyInvalidError,
   TaskConcurrencySkippedError,
   TaskFieldsInvalidError,
+  TaskPlanInvalidError,
   TaskEvidenceInvalidError,
   TaskScaffoldInvalidError,
   TaskParentFinishedError,
@@ -193,7 +194,7 @@ export class TasksService {
      * A council plan's task: its origin, and for the plan task itself
      * `waiting` from the start (nobody runs it; its subtasks are the work).
      */
-    plan?: { origin: ApiTypes.TaskOrigin; waiting?: boolean },
+    plan?: { origin: ApiTypes.TaskOrigin | null; waiting?: boolean },
     /** Its scaffold, pinned before (`ScaffoldPins`): `dto.scaffold` checked. */
     scaffold: ApiTypes.TaskScaffold | null = null,
     /**
@@ -769,6 +770,12 @@ export class TasksService {
     if (!nextTaskStatus(task.status, 'retry')) {
       throw new InvalidTaskTransitionError(task.id, task.status, 'retry');
     }
+    if (task.plan?.predefined) {
+      // Its agent never planned it: a retry would have the agent plan afresh.
+      throw new TaskPlanInvalidError(
+        `Task ${task.id} ran a predefined plan; create it again instead of retrying it.`,
+      );
+    }
     if (task.parentTaskId) {
       const parent = await this.tasks.findOneBy({
         organizationId,
@@ -800,6 +807,28 @@ export class TasksService {
    * `queued`. `requeue` takes `notBefore` (the backoff); `reason` replaces
    * the action in `task.status-changed`.
    */
+  /**
+   * Gives a task created `waiting` the predefined plan its subtasks were
+   * just made from (docs/tasks.md, Predefined plans), so it settles like a
+   * planning task: no transition, since it waits already.
+   */
+  @Transactional()
+  async adoptPredefinedPlan(
+    organizationId: string,
+    taskId: string,
+    plan: Omit<ApiTypes.TaskPlanReference, 'revision' | 'predefined'>,
+  ): Promise<void> {
+    const task = await this.tasks.findOneByOrFail({
+      organizationId,
+      id: taskId,
+    });
+    if (task.status !== 'waiting' || task.plan) {
+      throw new Error(`Task ${taskId} isn't waiting for a predefined plan`);
+    }
+    task.plan = { ...plan, revision: 0, predefined: true };
+    await this.tasks.save(task);
+  }
+
   @Transactional()
   async transition(
     organizationId: string,
@@ -995,6 +1024,8 @@ export class TasksService {
   ): Promise<boolean> {
     if (
       !parent.plan ||
+      // Nobody made a predefined plan, so nobody revises it.
+      parent.plan.predefined ||
       child.status !== 'failed' ||
       !child.failureReason ||
       child.failureReason === 'access_denied'
