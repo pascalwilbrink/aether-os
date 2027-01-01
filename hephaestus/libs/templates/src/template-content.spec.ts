@@ -38,8 +38,13 @@ describe('effectiveTemplate', () => {
       context: [],
       agentId: AGENT,
       inputs: [
-        { name: 'issue', description: 'The issue', required: true },
-        { name: 'notes', required: false },
+        {
+          name: 'issue',
+          description: 'The issue',
+          required: true,
+          type: 'text',
+        },
+        { name: 'notes', required: false, type: 'text' },
       ],
       acceptanceCriteria: fixBug.acceptanceCriteria,
       review: { artifactKinds: ['json'], agent: null },
@@ -208,5 +213,63 @@ describe('render', () => {
     expect(() => render(template, { issue: 'x'.repeat(300) })).toThrow(
       '1 to 200 characters',
     );
+  });
+});
+
+describe('typed inputs', () => {
+  const ID = '0193a1b2-c3d4-7e5f-8a9b-0000000000b1';
+  const typed: TemplateContent = {
+    title: 'Implement {{feature}}',
+    instructions: 'Implement {{feature}} from the spec.',
+    agentId: AGENT,
+    inputs: [
+      { name: 'feature' },
+      { name: 'spec', type: 'spec' },
+      { name: 'design', type: 'artifact' },
+      { name: 'mockup', type: 'file', required: false },
+      { name: 'decision', type: 'knowledge' },
+    ],
+  };
+
+  it('gives the task its IDs as fields of their own', () => {
+    const effective = effectiveTemplate(typed);
+    expect(effective.inputs.map((input) => input.type)).toEqual([
+      'text',
+      'spec',
+      'artifact',
+      'file',
+      'knowledge',
+    ]);
+    const rendered = render(effective, {
+      feature: 'passkeys',
+      spec: ID,
+      design: ID,
+      decision: ID,
+    });
+    expect(rendered.title).toBe('Implement passkeys');
+    expect(rendered.spec).toEqual({ artifactId: ID });
+    expect(rendered.inputArtifacts).toEqual([{ artifactId: ID }]);
+    expect(rendered.inputFiles).toBeUndefined();
+    expect(rendered.context).toEqual([{ kind: 'knowledge', itemId: ID }]);
+  });
+
+  it('keeps typed inputs out of the text and takes only IDs for them', () => {
+    expect(() =>
+      effectiveTemplate({ ...typed, title: 'Implement {{spec}}' }),
+    ).toThrow('Only text inputs are placeholders: spec is a spec input');
+    expect(() =>
+      effectiveTemplate({
+        ...typed,
+        inputs: [...typed.inputs!, { name: 'other', type: 'spec' }],
+      }),
+    ).toThrow('A template has at most one spec input');
+    expect(() =>
+      render(effectiveTemplate(typed), {
+        feature: 'passkeys',
+        spec: 'not-an-id',
+        design: ID,
+        decision: ID,
+      }),
+    ).toThrow(new TemplateProblem('These inputs take an ID (a UUID): spec'));
   });
 });

@@ -210,14 +210,21 @@ export function TemplateForm({
         <textarea
           name="inputs"
           rows={2}
-          placeholder={"issue: The issue to fix\nnotes?: Anything else"}
+          placeholder={
+            "issue: The issue to fix\nnotes?: Anything else\nspec (spec): The spec to implement"
+          }
           defaultValue={text("inputs")}
           className={`${inputClass} font-mono text-xs`}
         />
         <span className="mt-1 block text-xs text-zinc-500">
           One per line, <code>name: what it is</code> (a <code>?</code> after
           the name for an optional one); the text above uses them as{" "}
-          <code>{"{{name}}"}</code>, filled in when a task starts.
+          <code>{"{{name}}"}</code>, filled in when a task starts. An input that
+          takes an ID names its type in brackets, <code>name (type)</code>:{" "}
+          <code>artifact</code> (an input artifact), <code>file</code> (an input
+          file), <code>knowledge</code> (pinned knowledge) or <code>spec</code>{" "}
+          (the spec the task implements, whose requirements and criteria it
+          gets).
         </span>
       </label>
       <DeliverablesEditor

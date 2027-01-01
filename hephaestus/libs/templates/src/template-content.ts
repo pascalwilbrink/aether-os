@@ -68,11 +68,17 @@ export function effectiveTemplate(
     ...(content.inputs ?? []).map((input) => ({
       ...input,
       required: input.required ?? true,
+      type: input.type ?? ('text' as const),
     })),
   ];
   const duplicateInput = firstDuplicate(inputs.map((input) => input.name));
   if (duplicateInput) {
     throw new TemplateProblem(`The input ${duplicateInput} is declared twice`);
+  }
+  if (inputs.filter((input) => input.type === 'spec').length > 1) {
+    throw new TemplateProblem(
+      'A template has at most one spec input: a task implements one spec',
+    );
   }
   const acceptanceCriteria = [
     ...(base?.acceptanceCriteria ?? []),
@@ -94,6 +100,11 @@ export function effectiveTemplate(
   const scaffold = content.scaffold ?? base?.scaffold ?? null;
 
   const declared = new Set(inputs.map((input) => input.name));
+  const typed = new Map(
+    inputs
+      .filter((input) => (input.type ?? 'text') !== 'text')
+      .map((input) => [input.name, input.type]),
+  );
   const undeclared = [
     title,
     ...(scaffold ? scaffoldTexts(scaffold) : []),
@@ -104,12 +115,17 @@ export function effectiveTemplate(
       constraints,
       deliverables,
     }),
-  ]
-    .flatMap(placeholdersIn)
-    .filter((name) => !declared.has(name));
-  if (undeclared.length > 0) {
+  ].flatMap(placeholdersIn);
+  const notText = [...new Set(undeclared.filter((name) => typed.has(name)))];
+  if (notText.length > 0) {
     throw new TemplateProblem(
-      `Placeholders without an input: ${[...new Set(undeclared)].join(', ')}`,
+      `Only text inputs are placeholders: ${notText.map((name) => `${name} is a ${typed.get(name)} input`).join(', ')}`,
+    );
+  }
+  const missingInputs = undeclared.filter((name) => !declared.has(name));
+  if (missingInputs.length > 0) {
+    throw new TemplateProblem(
+      `Placeholders without an input: ${[...new Set(missingInputs)].join(', ')}`,
     );
   }
 
@@ -153,7 +169,59 @@ export type RenderedTemplate = Pick<
   | 'constraints'
   | 'deliverables'
   | 'scaffold'
+  | 'inputArtifacts'
+  | 'inputFiles'
+  | 'context'
+  | 'spec'
 >;
+
+/** `TemplateInput.type`: what an input's value is. */
+export type TemplateInputType = NonNullable<ApiTypes.TemplateInput['type']>;
+
+/** A UUID, as the contract's `format: uuid`. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The task fields a template's typed inputs give (`TemplateInput.type`):
+ * each value an ID, added to the task's inputs, pinned knowledge or spec.
+ */
+function typedFields(
+  inputs: readonly ApiTypes.TemplateInput[],
+  values: Record<string, string>,
+): Pick<
+  RenderedTemplate,
+  'inputArtifacts' | 'inputFiles' | 'context' | 'spec'
+> {
+  const fields: Pick<
+    RenderedTemplate,
+    'inputArtifacts' | 'inputFiles' | 'context' | 'spec'
+  > = {};
+  const invalid: string[] = [];
+  for (const input of inputs) {
+    const type = input.type ?? 'text';
+    const value = values[input.name]?.trim();
+    if (type === 'text' || !value) continue;
+    if (!UUID.test(value)) {
+      invalid.push(input.name);
+      continue;
+    }
+    if (type === 'artifact') {
+      (fields.inputArtifacts ??= []).push({ artifactId: value });
+    } else if (type === 'file') {
+      (fields.inputFiles ??= []).push({ fileId: value });
+    } else if (type === 'knowledge') {
+      (fields.context ??= []).push({ kind: 'knowledge', itemId: value });
+    } else {
+      fields.spec = { artifactId: value };
+    }
+  }
+  if (invalid.length > 0) {
+    throw new TemplateProblem(
+      `These inputs take an ID (a UUID): ${invalid.join(', ')}`,
+    );
+  }
+  return fields;
+}
 
 /**
  * The title and the text fields (description, expected outcome, the
@@ -176,8 +244,13 @@ export function render(
   if (missing.length > 0) {
     throw new TemplateProblem(`Missing inputs: ${missing.join(', ')}`);
   }
+  const typed = typedFields(template.inputs, values);
   const fill = (text: string) =>
-    text.replace(PLACEHOLDER, (_, name: string) => values[name] ?? '');
+    text.replace(PLACEHOLDER, (_, name: string) =>
+      (declared.get(name)?.type ?? 'text') === 'text'
+        ? (values[name] ?? '')
+        : '',
+    );
   const title = fill(template.title).trim();
   if (!title || title.length > 200) {
     throw new TemplateProblem(
@@ -201,6 +274,7 @@ export function render(
     ...(template.scaffold
       ? { scaffold: fillScaffold(template.scaffold, fill) }
       : {}),
+    ...typed,
   };
 }
 

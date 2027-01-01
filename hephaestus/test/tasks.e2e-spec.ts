@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 
 import { TasksService } from '@hephaestus/tasks';
 
@@ -171,6 +172,7 @@ describe('Tasks (e2e)', () => {
       concurrencyLimit: null,
       inputFiles: [],
       inputArtifacts: [],
+      spec: null,
       onBehalfOf: null,
       context: [],
       untrustedInputs: [],
@@ -402,6 +404,106 @@ describe('Tasks (e2e)', () => {
       repository: { linkId: randomUUID() },
     }).expect(409);
     expect(elsewhere.body.code).toBe('TASK_FIELDS_INVALID');
+  });
+
+  /** A text artifact of a task of the project, as a spec-writing task leaves one. */
+  const textArtifact = async (
+    content: string,
+    status = 'final',
+    project = projectId,
+  ): Promise<string> => {
+    const task = await create(owner, {}).expect(201);
+    const id = randomUUID();
+    await app.get(DataSource).query(
+      `INSERT INTO artifacts (id, organization_id, project_id, task_id, execution_id, agent_version_id,
+         kind, status, "primary", title, metadata, body, approval_required_by, created_at, updated_at, version)
+       VALUES ($1, $2, $3, $4, $5, $6, 'text', $7, true, 'Sign-in spec', '{}', $8, '[]', now(), now(), 1)`,
+      [
+        id,
+        orgId,
+        project,
+        task.body.id,
+        randomUUID(),
+        versionId,
+        status,
+        JSON.stringify({ format: 'markdown', content }),
+      ],
+    );
+    return id;
+  };
+
+  it("adds a spec's requirements and criteria to the task", async () => {
+    const artifactId = await textArtifact(
+      [
+        '# Sign-in',
+        '## REQ-1: Sign in with a passkey',
+        'Without a password.',
+        '- REQ-1.1: Signing in works.',
+        '- REQ-1.2: The tests pass: `$ pnpm test`',
+        '## REQ-2: Recovery codes',
+      ].join('\n'),
+    );
+    const created = await create(owner, {
+      spec: { artifactId },
+      requirements: [{ key: 'login', description: 'Keep the login page' }],
+    }).expect(201);
+    expect(created.body.spec).toEqual({
+      artifactId,
+      title: 'Sign-in spec',
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      requirementKeys: ['REQ-1', 'REQ-2'],
+      criterionKeys: ['REQ-1.1', 'REQ-1.2'],
+    });
+    expect(created.body.requirements).toEqual([
+      { key: 'login', description: 'Keep the login page' },
+      {
+        key: 'REQ-1',
+        description: 'Sign in with a passkey\n\nWithout a password.',
+      },
+      { key: 'REQ-2', description: 'Recovery codes' },
+    ]);
+    expect(created.body.acceptanceCriteria).toEqual([
+      {
+        key: 'REQ-1.1',
+        description: 'Signing in works.',
+        requirementKey: 'REQ-1',
+        check: { type: 'manual' },
+        source: 'spec',
+      },
+      {
+        key: 'REQ-1.2',
+        description: 'The tests pass: `$ pnpm test`',
+        requirementKey: 'REQ-1',
+        check: { type: 'command', command: 'pnpm test' },
+        source: 'spec',
+      },
+    ]);
+  });
+
+  it("refuses a spec that isn't one", async () => {
+    const refused = async (artifactId: string, detail: string) => {
+      const response = await create(owner, { spec: { artifactId } }).expect(
+        409,
+      );
+      expect(response.body).toMatchObject({ code: 'TASK_SPEC_INVALID' });
+      expect(response.body.detail).toContain(detail);
+    };
+    await refused(await textArtifact('Just notes.'), 'has no requirements');
+    await refused(
+      await textArtifact('## REQ-1: A draft', 'draft'),
+      'is draft, not final',
+    );
+    await refused(
+      await textArtifact('## REQ-1: Elsewhere', 'final', polis.project(orgId)),
+      "isn't an artifact of the task's project",
+    );
+    await refused(randomUUID(), "isn't an artifact of the task's project");
+    // Its keys are the task's: one the request uses too is a brief that doesn't hold.
+    const clash = await create(owner, {
+      spec: { artifactId: await textArtifact('## REQ-1: One') },
+      requirements: [{ key: 'REQ-1', description: 'Mine' }],
+    }).expect(409);
+    expect(clash.body.code).toBe('TASK_FIELDS_INVALID');
   });
 
   it("refuses a brief that doesn't hold together", async () => {

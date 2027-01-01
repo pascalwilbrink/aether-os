@@ -224,6 +224,13 @@ export class TaskEntity {
   inputArtifacts: ApiTypes.TaskInputArtifact[];
 
   /**
+   * The spec it implements, as read when it was created (docs/tasks.md,
+   * Spec-driven development); its requirements and criteria are the task's.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  spec: ApiTypes.PinnedTaskSpec | null;
+
+  /**
    * The knowledge pinned on it (docs/tasks.md, `context`): each item and the
    * version it got. Their text is in `contextContent`.
    */

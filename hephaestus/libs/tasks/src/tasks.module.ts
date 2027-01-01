@@ -11,6 +11,7 @@ import { TaskEntity } from './task.entity.js';
 import { TaskMapper } from './task.mapper.js';
 import { TaskBriefsController } from './task-briefs.controller.js';
 import { TasksController } from './tasks.controller.js';
+import { TaskSpecs } from './task-spec.js';
 import { TaskBudgetsService } from './task-budgets.service.js';
 import {
   NoTaskContextSource,
@@ -49,6 +50,7 @@ import { TaskFeedbackService } from './feedback/task-feedback.service.js';
     TaskMapper,
     TaskQueue,
     TaskBudgetsService,
+    TaskSpecs,
     {
       // Pinning knowledge on tasks needs Seshat (docs/tasks.md, `context`).
       provide: TaskContextSource,
@@ -90,6 +92,7 @@ import { TaskFeedbackService } from './feedback/task-feedback.service.js';
     TaskContextSource,
     EvaluatorPins,
     ScaffoldPins,
+    TaskSpecs,
     TaskFeedbackService,
   ],
 })

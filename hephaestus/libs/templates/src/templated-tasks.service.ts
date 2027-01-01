@@ -5,6 +5,7 @@ import {
   EvaluatorPins,
   ScaffoldPins,
   TaskContextSource,
+  TaskSpecs,
   TasksService,
   type TaskResponse,
 } from '@hephaestus/tasks';
@@ -35,6 +36,7 @@ export class TemplatedTasksService {
     private readonly contextSource: TaskContextSource,
     private readonly evaluatorPins: EvaluatorPins,
     private readonly scaffoldPins: ScaffoldPins,
+    private readonly specs: TaskSpecs,
   ) {}
 
   @Transactional()
@@ -69,11 +71,34 @@ export class TemplatedTasksService {
       }
       throw error;
     }
-    // The template's knowledge and the request's, pinned now (docs/tasks.md,
-    // `context`), unless this idempotency key already made the task.
-    const itemIds = [...effective.context, ...(request.context ?? [])].map(
-      (entry) => entry.itemId,
-    );
+    // Typed inputs (TemplateInput.type) add to the request's own fields.
+    if (rendered.spec && request.spec) {
+      throw new TaskTemplateInputsInvalidError(
+        'The template takes its spec as an input: the request can’t name another',
+      );
+    }
+    const spec = rendered.spec ?? request.spec;
+    const inputFiles = [
+      ...(from.inputFiles ?? []),
+      ...(rendered.inputFiles ?? []),
+    ];
+    const inputArtifacts = [
+      ...(rendered.inputArtifacts ?? []),
+      ...(request.inputArtifacts ?? []),
+    ];
+    if (inputFiles.length > 20 || inputArtifacts.length > 10) {
+      throw new TaskTemplateInputsInvalidError(
+        'A task starts from at most 20 files and 10 artifacts, its inputs’ included',
+      );
+    }
+    // The template's knowledge, its inputs' and the request's, pinned now
+    // (docs/tasks.md, `context`), unless this idempotency key already made
+    // the task.
+    const itemIds = [
+      ...effective.context,
+      ...(rendered.context ?? []),
+      ...(request.context ?? []),
+    ].map((entry) => entry.itemId);
     const repeated =
       (await this.tasks.findByIdempotencyKey(
         organizationId,
@@ -98,6 +123,11 @@ export class TemplatedTasksService {
       rendered.scaffold && !repeated
         ? await this.scaffoldPins.pin(organizationId, rendered.scaffold)
         : null;
+    // Its spec's requirements and criteria (docs/tasks.md, Spec-driven development).
+    const pinnedSpec =
+      spec && !repeated
+        ? await this.specs.pin(organizationId, projectId, spec.artifactId)
+        : null;
     return this.tasks.create(
       organizationId,
       projectId,
@@ -117,10 +147,9 @@ export class TemplatedTasksService {
           ...(request.deliverables ?? []),
         ],
         untrustedInputs: request.untrustedInputs,
-        ...(from.inputFiles?.length ? { inputFiles: from.inputFiles } : {}),
-        ...(request.inputArtifacts?.length
-          ? { inputArtifacts: request.inputArtifacts }
-          : {}),
+        ...(inputFiles.length ? { inputFiles } : {}),
+        ...(inputArtifacts.length ? { inputArtifacts } : {}),
+        ...(spec ? { spec } : {}),
         evidence: request.evidence,
         onBehalfOf: request.onBehalfOf,
         agentId: effective.agentId,
@@ -150,6 +179,7 @@ export class TemplatedTasksService {
       pinned,
       from.origin ? { origin: from.origin } : undefined,
       scaffold,
+      pinnedSpec,
     );
   }
 

@@ -14,7 +14,7 @@ type Brief = Pick<
   | 'deliverables'
   | 'acceptanceCriteria'
 > &
-  Partial<Pick<TaskResponse, 'untrustedInputs'>>;
+  Partial<Pick<TaskResponse, 'untrustedInputs' | 'spec'>>;
 
 /** An untrusted input in the prompt: marked as data, its text unable to close the mark. */
 function marked(input: { name: string; source: string; value: string }) {
@@ -79,6 +79,11 @@ export function briefOf(given: Brief): string {
         '## Requirements',
         '',
         'What must be implemented:',
+        ...(given.spec
+          ? [
+              `(${given.spec.requirementKeys.join(', ')} come from the spec “${given.spec.title}”, artifact ${given.spec.artifactId}: each criterion named after one checks it.)`,
+            ]
+          : []),
         ...task.requirements.map(
           (item) => `- ${item.key}: ${item.description}`,
         ),

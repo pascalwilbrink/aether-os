@@ -21,6 +21,7 @@ export type DomainErrorCode =
   | 'PROJECT_ARCHIVED'
   | 'TASK_CRITERIA_INVALID'
   | 'TASK_FIELDS_INVALID'
+  | 'TASK_SPEC_INVALID'
   | 'TASK_DEPENDENCY_INVALID'
   | 'TASK_INVALID_TRANSITION'
   | 'TASK_NOT_FINISHED'
@@ -458,6 +459,17 @@ export type CreateTaskRequest = {
    */
   inputArtifacts?: Array<TaskInputArtifact>;
   /**
+   * A spec the task implements (docs/tasks.md, Spec-driven
+   * development): a final `text` artifact of the project, read when
+   * the task is created. Its requirements (`## REQ-3: Title`) are
+   * added to the task's requirements under their IDs, and their
+   * criteria (`- REQ-3.1: …`) to its acceptance criteria with
+   * `source: spec`; an artifact that can't be one, or text that
+   * doesn't follow the convention, is `TASK_SPEC_INVALID`.
+   *
+   */
+  spec?: TaskSpecReference;
+  /**
    * Project knowledge the task should know (docs/tasks.md, `context`):
    * accepted items of its project in Seshat, each pinned at its
    * current version when the task is created, so every execution
@@ -752,6 +764,33 @@ export type TaskInputArtifactById = {
   artifactId: string;
 };
 
+export type TaskSpecReference = {
+  /**
+   * A final `text` artifact of the task's project, in the spec convention (docs/tasks.md, Spec-driven development).
+   */
+  artifactId: string;
+};
+
+export type PinnedTaskSpec = {
+  artifactId: string;
+  /**
+   * The artifact's title.
+   */
+  title: string;
+  /**
+   * Of the spec's text as it was read.
+   */
+  sha256: string;
+  /**
+   * The requirements it added, in its order.
+   */
+  requirementKeys: Array<string>;
+  /**
+   * The acceptance criteria it added (`source: spec`).
+   */
+  criterionKeys: Array<string>;
+};
+
 export type TaskPlanEntryInput = {
   /**
    * An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one.
@@ -795,9 +834,9 @@ export type AcceptanceCriterionRequest = {
 
 export type AcceptanceCriterion = AcceptanceCriterionRequest & {
   /**
-   * Where it came from; `deliverable` for those a deliverable implies (spec requirements later).
+   * Where it came from; `deliverable` for those a deliverable implies, `spec` for a spec's (`requirementKey` its requirement).
    */
-  source: 'template' | 'task' | 'deliverable';
+  source: 'template' | 'task' | 'deliverable' | 'spec';
 };
 
 /**
@@ -882,7 +921,7 @@ export type JudgeCheck = {
 
 export type TemplateInput = {
   /**
-   * Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
+   * A `text` input is referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
    */
   name: string;
   description?: string;
@@ -890,6 +929,19 @@ export type TemplateInput = {
    * true if left out.
    */
   required?: boolean;
+  /**
+   * What its value is (`text` if left out). Only a `text` input is a
+   * placeholder; the others are IDs (UUIDs) the task gets as fields
+   * of its own: an `artifact` a final artifact of the project (added
+   * to `inputArtifacts`), a `file` a file of the project in Loculus
+   * (`inputFiles`), `knowledge` an accepted item of the project in
+   * Seshat (pinned in `context`), and a `spec` the task's `spec` (at
+   * most one such input). Named as a placeholder is
+   * `TASK_TEMPLATE_INVALID`; a value that isn't a UUID
+   * `TASK_TEMPLATE_INPUTS_INVALID`.
+   *
+   */
+  type?: 'text' | 'artifact' | 'file' | 'knowledge' | 'spec';
 };
 
 /**
@@ -1056,9 +1108,13 @@ export type CreateTaskFromTemplateRequest = {
    */
   untrustedInputs?: Array<UntrustedInput>;
   /**
-   * As on a task written by hand.
+   * As on a task written by hand; a template's `artifact` inputs add to them.
    */
   inputArtifacts?: Array<TaskInputArtifact>;
+  /**
+   * As on a task written by hand; a template's `spec` input gives it instead (not both, `TASK_TEMPLATE_INPUTS_INVALID`).
+   */
+  spec?: TaskSpecReference;
   /**
    * As on a task written by hand.
    */
@@ -1252,6 +1308,10 @@ export type TaskResponse = {
    * Artifacts the task starts from, as given (from tasks it depends on, or by ID).
    */
   inputArtifacts: Array<TaskInputArtifact>;
+  /**
+   * The spec it implements, as it was read when the task was created; null without one.
+   */
+  spec: PinnedTaskSpec | null;
   /**
    * The project knowledge pinned on it, at the versions it got.
    */

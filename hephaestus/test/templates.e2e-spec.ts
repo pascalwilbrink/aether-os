@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 
 import type { FakeTaskContextSource } from './fake-knowledge.js';
 import { createApp, MISSING_ID } from './app.js';
@@ -149,7 +152,14 @@ describe('Task templates (e2e)', () => {
       deliverables: [],
       context: [],
       agentId,
-      inputs: [{ name: 'issue', description: 'The issue', required: true }],
+      inputs: [
+        {
+          name: 'issue',
+          description: 'The issue',
+          required: true,
+          type: 'text',
+        },
+      ],
       acceptanceCriteria: [TESTS_PASS],
       review: { artifactKinds: ['json'], agent: null },
       scaffold: null,
@@ -368,6 +378,89 @@ describe('Task templates (e2e)', () => {
         { itemId: extra, title: 'Billing' },
       ],
     });
+  });
+
+  it('gives a task its typed inputs: artifacts, files, knowledge and its spec', async () => {
+    const decision = knowledge.add({
+      id: '0195f2a0-0000-7000-8000-0000000000e3',
+      title: 'Passkeys first',
+      type: 'decision',
+    });
+    const { versionId } = await publishedAgent(app, orgId, versionBody);
+    const spec = randomUUID();
+    await app.get(DataSource).query(
+      `INSERT INTO artifacts (id, organization_id, project_id, task_id, execution_id, agent_version_id,
+         kind, status, "primary", title, metadata, body, approval_required_by, created_at, updated_at, version)
+       VALUES ($1, $2, $3, $4, $4, $5, 'text', 'final', true, 'Sign-in spec', '{}', $6, '[]', now(), now(), 1)`,
+      [
+        spec,
+        orgId,
+        projectId,
+        randomUUID(),
+        versionId,
+        JSON.stringify({
+          format: 'markdown',
+          content: '## REQ-1: Passkeys\n- REQ-1.1: Signing in works.',
+        }),
+      ],
+    );
+    const template = (
+      await owner
+        .post(templates)
+        .send({
+          name: 'Implement a spec',
+          projectId,
+          title: 'Implement {{feature}}',
+          instructions: 'Implement {{feature}}.',
+          agentId,
+          inputs: [
+            { name: 'feature' },
+            { name: 'spec', type: 'spec' },
+            { name: 'design', type: 'artifact', required: false },
+            { name: 'mockup', type: 'file' },
+            { name: 'decision', type: 'knowledge' },
+          ],
+        })
+        .expect(201)
+    ).body;
+    const design = randomUUID();
+    const mockup = randomUUID();
+    const task = await fromTemplate(owner, template.id, {
+      inputs: { feature: 'passkeys', spec, design, mockup, decision },
+    }).expect(201);
+    expect(task.body).toMatchObject({
+      title: 'Implement passkeys',
+      spec: { artifactId: spec, requirementKeys: ['REQ-1'] },
+      requirements: [{ key: 'REQ-1', description: 'Passkeys' }],
+      acceptanceCriteria: [{ key: 'REQ-1.1', source: 'spec' }],
+      inputArtifacts: [{ artifactId: design }],
+      inputFiles: [{ fileId: mockup }],
+      context: [{ itemId: decision, title: 'Passkeys first' }],
+    });
+
+    // A typed input takes an ID, and the request can't name a second spec.
+    const notId = await fromTemplate(owner, template.id, {
+      inputs: { feature: 'x', spec: 'REQ-1', mockup, decision },
+    }).expect(409);
+    expect(notId.body.code).toBe('TASK_TEMPLATE_INPUTS_INVALID');
+    const twoSpecs = await fromTemplate(owner, template.id, {
+      inputs: { feature: 'x', spec, mockup, decision },
+      spec: { artifactId: spec },
+    }).expect(409);
+    expect(twoSpecs.body.code).toBe('TASK_TEMPLATE_INPUTS_INVALID');
+
+    // Only text inputs are placeholders.
+    const placeholder = await owner
+      .post(templates)
+      .send({
+        name: 'Broken',
+        title: 'Implement {{spec}}',
+        instructions: 'Go.',
+        agentId,
+        inputs: [{ name: 'spec', type: 'spec' }],
+      })
+      .expect(409);
+    expect(placeholder.body.code).toBe('TASK_TEMPLATE_INVALID');
   });
 
   it('refuses knowledge on an organization-wide template (it belongs to a project)', async () => {

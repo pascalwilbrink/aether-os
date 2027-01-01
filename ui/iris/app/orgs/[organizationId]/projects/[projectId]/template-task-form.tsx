@@ -17,6 +17,16 @@ import {
 import { RepositorySelect } from "./new-task-form";
 
 /** A task from a template version: its inputs, and the service account to run as. */
+/** What a typed input's ID names (`TemplateInput.type`). */
+const INPUT_TYPE_HINTS: Record<string, string> = {
+  artifact:
+    "The ID of a final artifact of this project, which the task starts from.",
+  file: "The ID of a file of this project, copied into the task's sandbox.",
+  knowledge:
+    "The ID of an accepted knowledge item of this project, pinned on the task.",
+  spec: "The ID of a final text artifact of this project: the spec whose requirements the task implements.",
+};
+
 export function TemplateTaskForm({
   template,
   version,
@@ -48,6 +58,11 @@ export function TemplateTaskForm({
           {input.required === false ? (
             <span className="text-zinc-500"> (optional)</span>
           ) : null}
+          {input.type && input.type !== "text" ? (
+            <span className="block text-xs text-zinc-500">
+              {INPUT_TYPE_HINTS[input.type]}
+            </span>
+          ) : null}
           {input.description ? (
             <span className="block text-xs text-zinc-500">
               {input.description}
@@ -57,7 +72,7 @@ export function TemplateTaskForm({
             name={`input:${input.name}`}
             required={input.required !== false}
             defaultValue={state.values?.[`input:${input.name}`]}
-            className={inputClass}
+            className={`${inputClass}${input.type && input.type !== "text" ? " font-mono text-xs" : ""}`}
           />
         </label>
       ))}

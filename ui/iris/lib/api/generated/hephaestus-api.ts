@@ -1467,7 +1467,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "TASK_EVIDENCE_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_SPEC_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_NOT_FINISHED" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_DISCUSSION_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1794,6 +1794,16 @@ export interface components {
              */
             inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
             /**
+             * @description A spec the task implements (docs/tasks.md, Spec-driven
+             *     development): a final `text` artifact of the project, read when
+             *     the task is created. Its requirements (`## REQ-3: Title`) are
+             *     added to the task's requirements under their IDs, and their
+             *     criteria (`- REQ-3.1: …`) to its acceptance criteria with
+             *     `source: spec`; an artifact that can't be one, or text that
+             *     doesn't follow the convention, is `TASK_SPEC_INVALID`.
+             */
+            spec?: components["schemas"]["TaskSpecReference"];
+            /**
              * @description Project knowledge the task should know (docs/tasks.md, `context`):
              *     accepted items of its project in Seshat, each pinned at its
              *     current version when the task is created, so every execution
@@ -2034,6 +2044,25 @@ export interface components {
              */
             artifactId: string;
         };
+        TaskSpecReference: {
+            /**
+             * Format: uuid
+             * @description A final `text` artifact of the task's project, in the spec convention (docs/tasks.md, Spec-driven development).
+             */
+            artifactId: string;
+        };
+        PinnedTaskSpec: {
+            /** Format: uuid */
+            artifactId: string;
+            /** @description The artifact's title. */
+            title: string;
+            /** @description Of the spec's text as it was read. */
+            sha256: string;
+            /** @description The requirements it added, in its order. */
+            requirementKeys: string[];
+            /** @description The acceptance criteria it added (`source: spec`). */
+            criterionKeys: string[];
+        };
         TaskPlanEntryInput: {
             /** @description An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one. */
             entryKey: string;
@@ -2068,10 +2097,10 @@ export interface components {
         };
         AcceptanceCriterion: components["schemas"]["AcceptanceCriterionRequest"] & {
             /**
-             * @description Where it came from; `deliverable` for those a deliverable implies (spec requirements later).
+             * @description Where it came from; `deliverable` for those a deliverable implies, `spec` for a spec's (`requirementKey` its requirement).
              * @enum {string}
              */
-            source: "template" | "task" | "deliverable";
+            source: "template" | "task" | "deliverable" | "spec";
         };
         /** @description How a criterion is checked; by Hephaestus, never by the agent's word. */
         CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"] | components["schemas"]["JudgeCheck"];
@@ -2136,11 +2165,24 @@ export interface components {
             threshold?: number;
         };
         TemplateInput: {
-            /** @description Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
+            /** @description A `text` input is referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
             name: string;
             description?: string;
             /** @description true if left out. */
             required?: boolean;
+            /**
+             * @description What its value is (`text` if left out). Only a `text` input is a
+             *     placeholder; the others are IDs (UUIDs) the task gets as fields
+             *     of its own: an `artifact` a final artifact of the project (added
+             *     to `inputArtifacts`), a `file` a file of the project in Loculus
+             *     (`inputFiles`), `knowledge` an accepted item of the project in
+             *     Seshat (pinned in `context`), and a `spec` the task's `spec` (at
+             *     most one such input). Named as a placeholder is
+             *     `TASK_TEMPLATE_INVALID`; a value that isn't a UUID
+             *     `TASK_TEMPLATE_INPUTS_INVALID`.
+             * @enum {string}
+             */
+            type?: "text" | "artifact" | "file" | "knowledge" | "spec";
         };
         /** @description An organization-wide template version this project template builds on. */
         TemplateExtends: {
@@ -2279,8 +2321,10 @@ export interface components {
             context?: components["schemas"]["TaskContextReference"][];
             /** @description As on a task written by hand; `inputs` values can name them as `{{name}}`. */
             untrustedInputs?: components["schemas"]["UntrustedInput"][];
-            /** @description As on a task written by hand. */
+            /** @description As on a task written by hand; a template's `artifact` inputs add to them. */
             inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
+            /** @description As on a task written by hand; a template's `spec` input gives it instead (not both, `TASK_TEMPLATE_INPUTS_INVALID`). */
+            spec?: components["schemas"]["TaskSpecReference"];
             /** @description As on a task written by hand. */
             evidence?: components["schemas"]["TaskEvidence"];
             /** @description As on a task written by hand. */
@@ -2445,6 +2489,8 @@ export interface components {
             inputFiles: components["schemas"]["TaskInputFile"][];
             /** @description Artifacts the task starts from, as given (from tasks it depends on, or by ID). */
             inputArtifacts: components["schemas"]["TaskInputArtifact"][];
+            /** @description The spec it implements, as it was read when the task was created; null without one. */
+            spec: components["schemas"]["PinnedTaskSpec"] | null;
             /** @description The project knowledge pinned on it, at the versions it got. */
             context: components["schemas"]["PinnedTaskContext"][];
             /** @description The text from outside it carries; its text fields here have the values filled in. */

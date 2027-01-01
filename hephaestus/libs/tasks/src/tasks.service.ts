@@ -31,6 +31,7 @@ import type { CreateTaskRequest } from './dto/create-task.request.js';
 import type { ListTasksQuery } from './dto/list-tasks.query.js';
 import type { TaskResponse } from './dto/task.response.js';
 import type { PinnedKnowledge } from './task-context.js';
+import type { PinnedSpec } from './task-spec.js';
 import { taskBriefOf } from './task-fields.js';
 
 /** A task's brief as given (`TasksService.briefForPrompt`). */
@@ -195,6 +196,11 @@ export class TasksService {
     plan?: { origin: ApiTypes.TaskOrigin; waiting?: boolean },
     /** Its scaffold, pinned before (`ScaffoldPins`): `dto.scaffold` checked. */
     scaffold: ApiTypes.TaskScaffold | null = null,
+    /**
+     * The spec it implements, read before (`TaskSpecs`): its requirements
+     * follow the request's, its criteria the template's (`source: spec`).
+     */
+    spec: PinnedSpec | null = null,
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const existing = await this.findByIdempotencyKey(
       organizationId,
@@ -275,9 +281,19 @@ export class TasksService {
     );
     const criteria = [
       ...(template?.acceptanceCriteria ?? []),
+      ...(spec?.criteria ?? []),
       ...(dto.acceptanceCriteria ?? []),
     ];
-    const brief = taskBriefOf(dto, criteria, repositoryLinkId !== null);
+    const brief = taskBriefOf(
+      spec
+        ? {
+            ...(dto as ApiTypes.CreateTaskRequest),
+            requirements: [...(dto.requirements ?? []), ...spec.requirements],
+          }
+        : dto,
+      criteria,
+      repositoryLinkId !== null,
+    );
     const keys = [...criteria, ...brief.deliverableCriteria].map(
       (criterion) => criterion.key,
     );
@@ -337,6 +353,7 @@ export class TasksService {
         brief,
         origin: plan?.origin ?? null,
         scaffold,
+        spec,
       },
       new Date(),
     );

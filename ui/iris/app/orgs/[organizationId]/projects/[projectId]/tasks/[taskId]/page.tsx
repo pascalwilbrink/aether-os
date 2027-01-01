@@ -249,6 +249,21 @@ async function TaskView({
             />
           </Suspense>
         ) : null}
+        {task.spec ? (
+          <div className="text-sm">
+            <h3 className="font-medium">Spec</h3>
+            <p className="text-zinc-600 dark:text-zinc-400">
+              It implements “{task.spec.title}” (the artifact{" "}
+              <span className="font-mono text-xs">{task.spec.artifactId}</span>,
+              as it was when the task was created): its requirements{" "}
+              <span className="font-mono text-xs">
+                {task.spec.requirementKeys.join(", ")}
+              </span>{" "}
+              and {task.spec.criterionKeys.length} of its acceptance criteria
+              come from it.
+            </p>
+          </div>
+        ) : null}
         {task.inputArtifacts.length > 0 ? (
           <div className="text-sm">
             <h3 className="font-medium">Input artifacts</h3>
@@ -353,7 +368,7 @@ async function TaskView({
                   {criterion.source === "deliverable"
                     ? ", from a deliverable"
                     : ""}
-                  )
+                  {criterion.source === "spec" ? ", from the spec" : ""})
                 </span>
               </li>
             ))}

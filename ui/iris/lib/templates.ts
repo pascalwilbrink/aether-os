@@ -25,9 +25,20 @@ export interface CriterionRow {
 const INPUT_NAME = /^[A-Za-z][A-Za-z0-9_]{0,49}$/;
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
+/** What a template input's value is: text, or the ID of something the task gets. */
+export const INPUT_TYPES = [
+  "text",
+  "artifact",
+  "file",
+  "knowledge",
+  "spec",
+] as const;
+type InputType = (typeof INPUT_TYPES)[number];
+
 /**
  * A template's inputs typed one per line: `name: what it is`, a `?` after
- * the name for an optional one (`notes?: Anything else`).
+ * the name for an optional one (`notes?: Anything else`), and the type in
+ * brackets for one that isn't text (`spec (spec): The spec to implement`).
  */
 export function inputsFromText(
   text: string,
@@ -37,8 +48,16 @@ export function inputsFromText(
     const line = raw.trim();
     if (!line) continue;
     const at = line.indexOf(":");
-    const head = (at >= 0 ? line.slice(0, at) : line).trim();
+    const written = (at >= 0 ? line.slice(0, at) : line).trim();
     const description = at >= 0 ? line.slice(at + 1).trim() : "";
+    const typed = /^(.*?)\s*\(\s*([a-z]+)\s*\)$/.exec(written);
+    const type = (typed?.[2] ?? "text") as InputType;
+    if (!INPUT_TYPES.includes(type)) {
+      return {
+        error: `An input's type is one of ${INPUT_TYPES.join(", ")}; not "${type}".`,
+      };
+    }
+    const head = typed ? typed[1] : written;
     const optional = head.endsWith("?");
     const name = optional ? head.slice(0, -1) : head;
     if (!INPUT_NAME.test(name)) {
@@ -53,6 +72,7 @@ export function inputsFromText(
       name,
       ...(description ? { description } : {}),
       ...(optional ? { required: false } : {}),
+      ...(type !== "text" ? { type } : {}),
     });
   }
   return { inputs };
@@ -63,7 +83,7 @@ export const textFromInputs = (inputs: readonly TemplateInput[]) =>
   inputs
     .map(
       (input) =>
-        `${input.name}${input.required === false ? "?" : ""}${input.description ? `: ${input.description}` : ""}`,
+        `${input.name}${input.required === false ? "?" : ""}${input.type && input.type !== "text" ? ` (${input.type})` : ""}${input.description ? `: ${input.description}` : ""}`,
     )
     .join("\n");
 

@@ -17,6 +17,7 @@ export const zDomainErrorCode = z.enum([
   'PROJECT_ARCHIVED',
   'TASK_CRITERIA_INVALID',
   'TASK_FIELDS_INVALID',
+  'TASK_SPEC_INVALID',
   'TASK_DEPENDENCY_INVALID',
   'TASK_INVALID_TRANSITION',
   'TASK_NOT_FINISHED',
@@ -366,6 +367,18 @@ export const zTaskInputArtifact = z.union([
   zTaskInputArtifactById,
 ]);
 
+export const zTaskSpecReference = z.object({
+  artifactId: z.uuid(),
+});
+
+export const zPinnedTaskSpec = z.object({
+  artifactId: z.uuid(),
+  title: z.string(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  requirementKeys: z.array(z.string()),
+  criterionKeys: z.array(z.string()),
+});
+
 export const zTaskPlanEntryInput = z.object({
   entryKey: z.string(),
   deliverableKey: z
@@ -449,7 +462,7 @@ export const zAcceptanceCriterionRequest = z.object({
 
 export const zAcceptanceCriterion = zAcceptanceCriterionRequest.and(
   z.object({
-    source: z.enum(['template', 'task', 'deliverable']),
+    source: z.enum(['template', 'task', 'deliverable', 'spec']),
   }),
 );
 
@@ -457,6 +470,7 @@ export const zTemplateInput = z.object({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/),
   description: z.string().max(1000).optional(),
   required: z.boolean().optional(),
+  type: z.enum(['text', 'artifact', 'file', 'knowledge', 'spec']).optional(),
 });
 
 /**
@@ -613,6 +627,7 @@ export const zCreateTaskFromTemplateRequest = z.object({
   context: z.array(zTaskContextReference).max(50).optional(),
   untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
   inputArtifacts: z.array(zTaskInputArtifact).max(10).optional(),
+  spec: zTaskSpecReference.optional(),
   evidence: zTaskEvidence.optional(),
   onBehalfOf: z.string().min(1).max(200).optional(),
 });
@@ -1055,6 +1070,7 @@ export const zCreateTaskRequest = z.object({
   concurrencyLimit: zTaskConcurrencyLimit.nullish(),
   inputFiles: z.array(zTaskInputFile).max(20).optional(),
   inputArtifacts: z.array(zTaskInputArtifact).max(10).optional(),
+  spec: zTaskSpecReference.optional(),
   context: z.array(zTaskContextReference).max(50).optional(),
   untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
   scaffold: zTaskScaffoldRequest.optional(),
@@ -1421,6 +1437,7 @@ export const zTaskResponse = z.object({
   concurrencyLimit: zTaskConcurrencyLimit.nullable(),
   inputFiles: z.array(zTaskInputFile),
   inputArtifacts: z.array(zTaskInputArtifact),
+  spec: zPinnedTaskSpec.nullable(),
   context: z.array(zPinnedTaskContext),
   untrustedInputs: z.array(zUntrustedInput),
   taskTemplateId: z.uuid().nullable(),

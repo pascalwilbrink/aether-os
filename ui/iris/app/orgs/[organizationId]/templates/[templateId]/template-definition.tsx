@@ -14,7 +14,11 @@ export function TemplateDefinition({
           <ul className="mt-1 space-y-1">
             {effective.inputs.map((input) => (
               <li key={input.name}>
-                <span className="font-mono text-xs">{`{{${input.name}}}`}</span>{" "}
+                <span className="font-mono text-xs">
+                  {input.type && input.type !== "text"
+                    ? `${input.name} (${input.type})`
+                    : `{{${input.name}}}`}
+                </span>{" "}
                 {input.description}
                 {input.required === false ? (
                   <span className="text-xs text-zinc-500"> (optional)</span>

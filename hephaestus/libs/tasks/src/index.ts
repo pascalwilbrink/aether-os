@@ -10,6 +10,7 @@ export * from './task-context.js';
 export * from './evaluator-pins.js';
 export * from './scaffold-pins.js';
 export * from './task-fields.js';
+export * from './task-spec.js';
 export * from './untrusted-inputs.js';
 export type { TaskResponse } from './dto/task.response.js';
 export * from './task.errors.js';

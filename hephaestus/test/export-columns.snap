@@ -401,7 +401,8 @@
       "repository_base_commit",
       "repository_start_commit",
       "on_behalf_of",
-      "input_artifacts"
+      "input_artifacts",
+      "spec"
     ]
   },
   "tool_servers": {
