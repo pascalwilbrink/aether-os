@@ -166,7 +166,7 @@ describe('schedules', () => {
       ).toEqual([
         {
           pointer: '/action',
-          detail: 'Give exactly one of task, template and workflow.',
+          detail: 'Give exactly one of task, template, plan and workflow.',
         },
       ]);
       expect(
