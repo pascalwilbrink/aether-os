@@ -1751,6 +1751,21 @@ export interface components {
              */
             inputFiles?: components["schemas"]["TaskInputFile"][];
             /**
+             * @description Artifacts the task starts from (docs/tasks.md, Inputs from
+             *     dependencies): a task it depends on (`dependsOn`) gives its
+             *     primary artifact, or the one for a deliverable
+             *     (`deliverableKey`), once it has succeeded; or a final artifact
+             *     of the project by ID. Duplicates are dropped. A `text`, `json`
+             *     or `task_plan` artifact's content goes into the agent's prompt
+             *     as data; a `file` is copied into `/workspace/inputs` of its
+             *     sandbox (its version needs one); a `pull_request` is named.
+             *     A `taskId` the task doesn't depend on is `TASK_FIELDS_INVALID`;
+             *     an artifact ID is checked when the task runs (gone, not final,
+             *     a `verification` artifact or another project's fails the
+             *     execution without retrying).
+             */
+            inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
+            /**
              * @description Project knowledge the task should know (docs/tasks.md, `context`):
              *     accepted items of its project in Seshat, each pinned at its
              *     current version when the task is created, so every execution
@@ -1972,6 +1987,30 @@ export interface components {
              * @description A file of the task's project in Loculus.
              */
             fileId: string;
+        };
+        /** @description An artifact a task starts from, from a task it depends on or by ID. */
+        TaskInputArtifact: components["schemas"]["TaskInputArtifactFromTask"] | components["schemas"]["TaskInputArtifactById"];
+        TaskInputArtifactFromTask: {
+            /**
+             * Format: uuid
+             * @description A task this one depends on; its artifact is read once it has succeeded.
+             */
+            taskId: string;
+            /** @description That task's final artifact for this deliverable; its primary artifact when left out. */
+            deliverableKey?: string;
+        };
+        TaskInputArtifactById: {
+            /**
+             * Format: uuid
+             * @description A final artifact of the task's project.
+             */
+            artifactId: string;
+        };
+        TaskPlanEntryInput: {
+            /** @description An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one. */
+            entryKey: string;
+            /** @description That entry's artifact for this deliverable; its primary artifact when left out. */
+            deliverableKey?: string;
         };
         TaskRepository: {
             /**
@@ -2213,6 +2252,8 @@ export interface components {
             /** @description As on a task written by hand; `inputs` values can name them as `{{name}}`. */
             untrustedInputs?: components["schemas"]["UntrustedInput"][];
             /** @description As on a task written by hand. */
+            inputArtifacts?: components["schemas"]["TaskInputArtifact"][];
+            /** @description As on a task written by hand. */
             evidence?: components["schemas"]["TaskEvidence"];
             /** @description As on a task written by hand. */
             onBehalfOf?: string;
@@ -2313,7 +2354,7 @@ export interface components {
              *     `repository` only when no execution recorded the commit it started
              *     from (it never ran in a sandbox, or a routine ran it).
              */
-            needs: ("input_files" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
+            needs: ("input_files" | "input_artifacts" | "repository" | "scaffold" | "context" | "untrusted_inputs")[];
         };
         TaskResponse: {
             /** Format: uuid */
@@ -2374,6 +2415,8 @@ export interface components {
             concurrencyLimit: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox. */
             inputFiles: components["schemas"]["TaskInputFile"][];
+            /** @description Artifacts the task starts from, as given (from tasks it depends on, or by ID). */
+            inputArtifacts: components["schemas"]["TaskInputArtifact"][];
             /** @description The project knowledge pinned on it, at the versions it got. */
             context: components["schemas"]["PinnedTaskContext"][];
             /** @description The text from outside it carries; its text fields here have the values filled in. */
@@ -2597,6 +2640,13 @@ export interface components {
             milestoneKey?: string | null;
             /** @description Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox. */
             inputFiles?: components["schemas"]["TaskInputFile"][];
+            /**
+             * @description Artifacts of entries this one waits for, given to its subtask as
+             *     `inputArtifacts`: their text in its prompt, their files in
+             *     `/workspace/inputs`. Only entries its task waits for (else the
+             *     plan is refused).
+             */
+            inputs?: components["schemas"]["TaskPlanEntryInput"][];
             /**
              * @description A task template of the project or organization the subtask is
              *     made from: its brief, agent and criteria, with the entry's

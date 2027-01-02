@@ -240,6 +240,7 @@ export const zSuiteCaseSkipped = z.object({
     'scaffold',
     'context',
     'untrusted_inputs',
+    'input_artifacts',
     'no_criteria',
   ]),
 });

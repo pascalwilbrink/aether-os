@@ -621,4 +621,105 @@ describe('Task plans (e2e)', () => {
     const seen = (await viewer.get(`${base}/${taskId}`).expect(200)).body;
     expect(seen.plan).not.toBeNull();
   });
+
+  it('gives an entry the artifacts of entries it waits for (docs/tasks.md, Inputs from dependencies)', async () => {
+    submitted = plan(
+      [
+        twoSteps.entries[0]!,
+        { ...twoSteps.entries[1]!, inputs: [{ entryKey: 'model' }] },
+      ],
+      'api',
+    );
+    const taskId = await planningTask();
+    await runAll();
+    expect((await task(taskId)).status).toBe('succeeded');
+    const children = await subtasks(taskId);
+    const model = children.find((child) => child.title === 'Add the model')!;
+    const api = children.find((child) => child.title === 'Add the API')!;
+    expect(api.inputArtifacts).toEqual([{ taskId: model.id }]);
+    const apiRun = runtime.runs.find((run) => run.task.id === api.id)!;
+    expect(apiRun.inputArtifacts).toEqual([
+      expect.objectContaining({
+        artifactId: model.primaryArtifactId,
+        taskId: model.id,
+        kind: 'text',
+        title: 'Add the model: done',
+        text: 'Done.',
+        path: null,
+      }),
+    ]);
+  });
+
+  it("refuses a plan whose entry takes an input from one it doesn't wait for", async () => {
+    submitted = plan([
+      twoSteps.entries[0]!,
+      {
+        key: 'docs',
+        title: 'Write docs',
+        description: 'Document the model.',
+        inputs: [{ entryKey: 'model' }],
+      },
+    ]);
+    const taskId = await planningTask();
+    await runAll();
+    expect(rejections.join('\n')).toContain(
+      "docs takes an input from model without waiting for it: add it to docs's dependsOn.",
+    );
+    expect(await subtasks(taskId)).toHaveLength(0);
+  });
+
+  it('takes input artifacts on tasks written by hand: from a dependency, or by ID', async () => {
+    submitted = null;
+    const first = await planningTask({ title: 'Research' });
+    await runAll();
+    const research = await task(first);
+    expect(research.status).toBe('succeeded');
+
+    // A top-level task depends on nothing, so it can't name a task.
+    const refused = await owner
+      .post(base)
+      .set('idempotency-key', 'input-by-task')
+      .send({
+        title: 'Write it up',
+        description: 'From the research.',
+        agentId,
+        serviceAccountId: SERVICE_ACCOUNT,
+        inputArtifacts: [{ taskId: first }],
+      })
+      .expect(409);
+    expect(refused.body.code).toBe('TASK_FIELDS_INVALID');
+
+    const byId = await planningTask({
+      title: 'Write it up',
+      inputArtifacts: [
+        { artifactId: research.primaryArtifactId },
+        { artifactId: research.primaryArtifactId },
+      ],
+    });
+    expect((await task(byId)).inputArtifacts).toEqual([
+      { artifactId: research.primaryArtifactId },
+    ]);
+    await runAll();
+    expect((await task(byId)).status).toBe('succeeded');
+    const run = runtime.runs.find((r) => r.task.id === byId)!;
+    expect(run.inputArtifacts).toEqual([
+      expect.objectContaining({
+        artifactId: research.primaryArtifactId,
+        text: 'Done.',
+      }),
+    ]);
+
+    // An artifact that isn't final (or is unknown) fails without retrying.
+    const unknown = await planningTask({
+      title: 'Write it up again',
+      inputArtifacts: [{ artifactId: '0193a1b2-c3d4-7e5f-8a9b-0000000000ff' }],
+    });
+    await runAll();
+    const failed = await task(unknown);
+    expect(failed).toMatchObject({
+      status: 'failed',
+      failureReason: 'infrastructure',
+      attempt: 1,
+    });
+  });
 });

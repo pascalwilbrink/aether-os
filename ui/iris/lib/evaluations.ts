@@ -448,6 +448,7 @@ export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
   scaffold: "it started from a scaffold",
   context: "it had knowledge pinned",
   untrusted_inputs: "it carried text from outside",
+  input_artifacts: "it started from other tasks' artifacts",
   no_criteria: "nothing to check without the reviewer",
 };
 

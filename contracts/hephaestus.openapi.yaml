@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.54.0
+  version: 0.55.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -2667,6 +2667,23 @@ components:
             sandbox, in `/workspace/inputs`, so its version needs one
             (else the execution fails without retrying).
           items: { $ref: "#/components/schemas/TaskInputFile" }
+        inputArtifacts:
+          type: array
+          maxItems: 10
+          description: |
+            Artifacts the task starts from (docs/tasks.md, Inputs from
+            dependencies): a task it depends on (`dependsOn`) gives its
+            primary artifact, or the one for a deliverable
+            (`deliverableKey`), once it has succeeded; or a final artifact
+            of the project by ID. Duplicates are dropped. A `text`, `json`
+            or `task_plan` artifact's content goes into the agent's prompt
+            as data; a `file` is copied into `/workspace/inputs` of its
+            sandbox (its version needs one); a `pull_request` is named.
+            A `taskId` the task doesn't depend on is `TASK_FIELDS_INVALID`;
+            an artifact ID is checked when the task runs (gone, not final,
+            a `verification` artifact or another project's fails the
+            execution without retrying).
+          items: { $ref: "#/components/schemas/TaskInputArtifact" }
         context:
           type: array
           maxItems: 50
@@ -2980,6 +2997,45 @@ components:
             format: uuid,
             description: A file of the task's project in Loculus.,
           }
+    TaskInputArtifact:
+      description: An artifact a task starts from, from a task it depends on or by ID.
+      oneOf:
+        - $ref: "#/components/schemas/TaskInputArtifactFromTask"
+        - $ref: "#/components/schemas/TaskInputArtifactById"
+    TaskInputArtifactFromTask:
+      type: object
+      additionalProperties: false
+      required: [taskId]
+      properties:
+        taskId:
+          type: string
+          format: uuid
+          description: A task this one depends on; its artifact is read once it has succeeded.
+        deliverableKey:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          description: That task's final artifact for this deliverable; its primary artifact when left out.
+    TaskInputArtifactById:
+      type: object
+      additionalProperties: false
+      required: [artifactId]
+      properties:
+        artifactId:
+          type: string
+          format: uuid
+          description: A final artifact of the task's project.
+    TaskPlanEntryInput:
+      type: object
+      additionalProperties: false
+      required: [entryKey]
+      properties:
+        entryKey:
+          type: string
+          description: An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one.
+        deliverableKey:
+          type: string
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          description: That entry's artifact for this deliverable; its primary artifact when left out.
     TaskRepository:
       type: object
       additionalProperties: false
@@ -3369,6 +3425,11 @@ components:
           maxItems: 20
           description: As on a task written by hand; `inputs` values can name them as `{{name}}`.
           items: { $ref: "#/components/schemas/UntrustedInput" }
+        inputArtifacts:
+          type: array
+          maxItems: 10
+          description: As on a task written by hand.
+          items: { $ref: "#/components/schemas/TaskInputArtifact" }
         evidence:
           description: As on a task written by hand.
           $ref: "#/components/schemas/TaskEvidence"
@@ -3519,7 +3580,7 @@ components:
             from (it never ran in a sandbox, or a routine ran it).
           items:
             type: string
-            enum: [input_files, repository, scaffold, context, untrusted_inputs]
+            enum: [input_files, input_artifacts, repository, scaffold, context, untrusted_inputs]
     TaskResponse:
       type: object
       required:
@@ -3553,6 +3614,7 @@ components:
           concurrency,
           concurrencyLimit,
           inputFiles,
+          inputArtifacts,
           context,
           untrustedInputs,
           taskTemplateId,
@@ -3649,6 +3711,10 @@ components:
           type: array
           description: Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox.
           items: { $ref: "#/components/schemas/TaskInputFile" }
+        inputArtifacts:
+          type: array
+          description: Artifacts the task starts from, as given (from tasks it depends on, or by ID).
+          items: { $ref: "#/components/schemas/TaskInputArtifact" }
         context:
           type: array
           description: The project knowledge pinned on it, at the versions it got.
@@ -3977,6 +4043,15 @@ components:
           maxItems: 20
           description: Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox.
           items: { $ref: "#/components/schemas/TaskInputFile" }
+        inputs:
+          type: array
+          maxItems: 10
+          description: |
+            Artifacts of entries this one waits for, given to its subtask as
+            `inputArtifacts`: their text in its prompt, their files in
+            `/workspace/inputs`. Only entries its task waits for (else the
+            plan is refused).
+          items: { $ref: "#/components/schemas/TaskPlanEntryInput" }
         template:
           oneOf:
             - $ref: "#/components/schemas/TaskPlanEntryTemplate"

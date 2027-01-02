@@ -170,6 +170,7 @@ describe('Tasks (e2e)', () => {
       concurrency: null,
       concurrencyLimit: null,
       inputFiles: [],
+      inputArtifacts: [],
       onBehalfOf: null,
       context: [],
       untrustedInputs: [],

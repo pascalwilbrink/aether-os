@@ -160,19 +160,33 @@ export class TaskPlansService {
           : dependencies.get(entry.key)!.map((key) => created.get(key)!);
         const parentTaskId =
           entry.parentKey != null ? created.get(entry.parentKey)! : taskId;
+        // Its inputs are the subtasks of entries it waits for (docs/tasks.md,
+        // Inputs from dependencies), created before it.
+        const inputArtifacts = (entry.inputs ?? []).map((input) => ({
+          taskId: created.get(input.entryKey)!,
+          ...(input.deliverableKey
+            ? { deliverableKey: input.deliverableKey }
+            : {}),
+        }));
         const { task } = entry.template
           ? await this.templatedTasks.create(
               organizationId,
               context.projectId,
               entry.template.templateId,
-              fromTemplate(entry, context, parentTaskId, dependsOn),
+              {
+                ...fromTemplate(entry, context, parentTaskId, dependsOn),
+                ...(inputArtifacts.length > 0 ? { inputArtifacts } : {}),
+              },
               idempotencyKey,
               { origin, inputFiles: entry.inputFiles },
             )
           : await this.tasks.create(
               organizationId,
               context.projectId,
-              subtaskOf(entry, context, parentTaskId, dependsOn),
+              {
+                ...subtaskOf(entry, context, parentTaskId, dependsOn),
+                ...(inputArtifacts.length > 0 ? { inputArtifacts } : {}),
+              },
               idempotencyKey,
               undefined,
               [],

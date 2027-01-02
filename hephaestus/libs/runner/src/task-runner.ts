@@ -306,10 +306,15 @@ export class TaskRunner
         );
         await this.executions.recordScaffold(executionId, scaffold);
       }
-      const inputFiles = await this.untilStopped(
-        this.preparer.inputFiles(task, token, sandbox),
+      const { inputFiles, inputArtifacts } = await this.untilStopped(
+        this.preparer.inputs(task, token, sandbox),
         signal,
       );
+      for (const artifact of inputArtifacts) {
+        activity.log(
+          `Input artifact ${artifact.title} (${artifact.kind}, ${artifact.artifactId}) from task ${artifact.taskId}${artifact.path ? ` at ${artifact.path}` : ''}`,
+        );
+      }
       const context = await this.untilStopped(
         this.preparer.context(task),
         signal,
@@ -370,6 +375,7 @@ export class TaskRunner
           startedFrom: checkout.startedFrom,
         },
         inputFiles,
+        inputArtifacts,
         scaffold,
         context,
         artifacts: sink,

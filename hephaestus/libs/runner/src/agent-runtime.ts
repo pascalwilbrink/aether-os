@@ -62,6 +62,12 @@ export interface AgentRunInput {
    */
   inputFiles?: AgentInputFile[];
   /**
+   * The artifacts the task starts from (docs/tasks.md, Inputs from
+   * dependencies): their text for the prompt, their files in the sandbox.
+   * Absent or empty without any.
+   */
+  inputArtifacts?: AgentInputArtifact[];
+  /**
    * What the task's scaffold wrote before the agent ran (docs/archeion.md,
    * Scaffolds on tasks): the prompt's "Starting point". Absent without one.
    */
@@ -135,6 +141,27 @@ export interface AgentInputFile {
   fileName: string;
   contentType: string;
   sizeBytes: number;
+}
+
+/** An artifact the task starts from, as the prompt shows it. */
+export interface AgentInputArtifact {
+  artifactId: string;
+  /** The task that produced it. */
+  taskId: string;
+  kind: 'text' | 'json' | 'pull_request' | 'file' | 'task_plan';
+  title: string;
+  deliverableKey: string | null;
+  /** A text, JSON or plan artifact's content, cut at 64 KiB. */
+  text: string | null;
+  truncated: boolean;
+  /** A file's path in the sandbox. */
+  path: string | null;
+  fileName: string | null;
+  pullRequest: {
+    repository: string;
+    branch: string;
+    url: string | null;
+  } | null;
 }
 
 export interface BranchConflict {

@@ -249,6 +249,47 @@ async function TaskView({
             />
           </Suspense>
         ) : null}
+        {task.inputArtifacts.length > 0 ? (
+          <div className="text-sm">
+            <h3 className="font-medium">Input artifacts</h3>
+            <p className="text-zinc-600 dark:text-zinc-400">
+              What the agent starts from: text in its prompt as data, files in
+              its sandbox.
+            </p>
+            <ul className="mt-1 space-y-1">
+              {task.inputArtifacts.map((input) =>
+                "taskId" in input ? (
+                  <li key={`${input.taskId}:${input.deliverableKey ?? ""}`}>
+                    {input.deliverableKey ? (
+                      <>
+                        The deliverable{" "}
+                        <span className="font-mono text-xs">
+                          {input.deliverableKey}
+                        </span>{" "}
+                        of
+                      </>
+                    ) : (
+                      "The primary artifact of"
+                    )}{" "}
+                    <Link
+                      className="underline"
+                      href={`/orgs/${organizationId}/projects/${projectId}/tasks/${input.taskId}`}
+                    >
+                      the task it depends on
+                    </Link>
+                  </li>
+                ) : (
+                  <li key={input.artifactId}>
+                    The artifact{" "}
+                    <span className="font-mono text-xs">
+                      {input.artifactId}
+                    </span>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        ) : null}
         {task.scaffold ? (
           <div className="text-sm">
             <h3 className="font-medium">Starting point</h3>

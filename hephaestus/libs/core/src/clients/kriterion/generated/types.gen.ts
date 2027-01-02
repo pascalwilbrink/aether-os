@@ -349,7 +349,8 @@ export type SuiteCaseSkipped = {
   taskId: string;
   /**
    * `unfinished`: still running; `input_files`, `repository`, `scaffold`,
-   * `context`, `untrusted_inputs`: it needed what a case can't carry
+   * `context`, `untrusted_inputs`, `input_artifacts` (artifacts of the
+   * tasks it depended on): it needed what a case can't carry
    * (a repository only when Hephaestus has no commit it started from:
    * it never ran in a sandbox); a task's input files and its repository
    * at that commit are carried (`SuiteCase.repository`, `inputFiles`);
@@ -366,6 +367,7 @@ export type SuiteCaseSkipped = {
     | 'scaffold'
     | 'context'
     | 'untrusted_inputs'
+    | 'input_artifacts'
     | 'no_criteria';
 };
 

@@ -22,11 +22,16 @@ import {
   type ApprovalRequirement,
   type ArtifactStatus,
   type FileContent,
+  type JsonContent,
+  type TextContent,
   type PullRequestContent,
   type VerificationContent,
   type TaskPlanContent,
 } from './artifact.entity.js';
-import { ArtifactRejectedError } from './artifact.errors.js';
+import {
+  ArtifactRejectedError,
+  InputArtifactUnavailableError,
+} from './artifact.errors.js';
 import { ArtifactMapper } from './artifact.mapper.js';
 import type { ArtifactResponse } from './dto/artifact.response.js';
 import type { ListArtifactsQuery } from './dto/list-artifacts.query.js';
@@ -687,6 +692,90 @@ export class ArtifactsService {
     }
   }
 
+  /**
+   * The artifacts a task starts from (docs/tasks.md, Inputs from
+   * dependencies), in the order given: a dependency's primary artifact (or
+   * its final one for a deliverable, the latest), or a final artifact of
+   * the project by ID. For the runner: no caller. Anything it can't use is
+   * `InputArtifactUnavailableError`.
+   */
+  async inputsFor(task: {
+    organizationId: string;
+    projectId: string;
+    inputArtifacts: readonly ApiTypes.TaskInputArtifact[];
+  }): Promise<InputArtifact[]> {
+    const resolved: InputArtifact[] = [];
+    for (const input of task.inputArtifacts) {
+      const entity =
+        'artifactId' in input
+          ? await this.artifacts.findOneBy({
+              id: input.artifactId,
+              organizationId: task.organizationId,
+            })
+          : await this.dependencyArtifact(task.organizationId, input);
+      const name =
+        'artifactId' in input
+          ? `The input artifact ${input.artifactId}`
+          : `The input artifact of task ${input.taskId}`;
+      if (!entity || entity.projectId !== task.projectId) {
+        throw new InputArtifactUnavailableError(
+          `${name} isn't an artifact of the task's project`,
+        );
+      }
+      if (entity.status !== 'final') {
+        throw new InputArtifactUnavailableError(
+          `${name} is ${entity.status}, not final`,
+        );
+      }
+      if (entity.kind === 'verification') {
+        throw new InputArtifactUnavailableError(
+          `${name} is a verification round, which a task can't start from`,
+        );
+      }
+      resolved.push(inputArtifactOf(entity));
+    }
+    return resolved;
+  }
+
+  private async dependencyArtifact(
+    organizationId: string,
+    input: ApiTypes.TaskInputArtifactFromTask,
+  ): Promise<ArtifactEntity | null> {
+    const dependency = await this.tasks.get(input.taskId).catch(() => null);
+    if (!dependency || dependency.organizationId !== organizationId) {
+      throw new InputArtifactUnavailableError(
+        `The task ${input.taskId} an input artifact comes from doesn't exist`,
+      );
+    }
+    if (dependency.status !== 'succeeded') {
+      throw new InputArtifactUnavailableError(
+        `The task ${input.taskId} an input artifact comes from is ${dependency.status}, not succeeded`,
+      );
+    }
+    if (input.deliverableKey) {
+      const found = await this.artifacts.findOne({
+        where: {
+          taskId: input.taskId,
+          deliverableKey: input.deliverableKey,
+          status: 'final',
+        },
+        order: { createdAt: 'DESC', id: 'DESC' },
+      });
+      if (!found) {
+        throw new InputArtifactUnavailableError(
+          `The task ${input.taskId} has no final artifact for its deliverable ${input.deliverableKey}`,
+        );
+      }
+      return found;
+    }
+    if (!dependency.primaryArtifactId) {
+      throw new InputArtifactUnavailableError(
+        `The task ${input.taskId} has no primary artifact`,
+      );
+    }
+    return this.artifacts.findOneBy({ id: dependency.primaryArtifactId });
+  }
+
   async finalIds(taskId: string): Promise<string[]> {
     return (
       await this.artifacts.find({
@@ -886,4 +975,55 @@ function excerptOf(entity: ArtifactEntity): string | null {
     default:
       return null;
   }
+}
+
+/** At most this much of an input artifact's text goes into a prompt. */
+export const MAX_INPUT_ARTIFACT_CHARS = 64 * 1024;
+
+/**
+ * An artifact a task starts from, as the runner needs it: text for the
+ * prompt (a `text` artifact's content, a `json` or `task_plan` one's as
+ * JSON), a file to copy into the sandbox, or a pull request to name.
+ */
+export interface InputArtifact {
+  artifactId: string;
+  taskId: string;
+  kind: 'text' | 'json' | 'pull_request' | 'file' | 'task_plan';
+  title: string;
+  deliverableKey: string | null;
+  /** At most `MAX_INPUT_ARTIFACT_CHARS`; null for a file or pull request. */
+  text: string | null;
+  truncated: boolean;
+  file: FileContent | null;
+  pullRequest: {
+    repository: string;
+    branch: string;
+    url: string | null;
+  } | null;
+}
+
+function inputArtifactOf(entity: ArtifactEntity): InputArtifact {
+  const kind = entity.kind as InputArtifact['kind'];
+  let full: string | null = null;
+  if (kind === 'text') full = (entity.body as TextContent).content;
+  else if (kind === 'json') {
+    full = JSON.stringify((entity.body as JsonContent).content, null, 2);
+  } else if (kind === 'task_plan') full = JSON.stringify(entity.body, null, 2);
+  const pullRequest =
+    kind === 'pull_request' ? (entity.body as PullRequestContent) : null;
+  return {
+    artifactId: entity.id,
+    taskId: entity.taskId,
+    kind,
+    title: entity.title,
+    deliverableKey: entity.deliverableKey,
+    text: full === null ? null : full.slice(0, MAX_INPUT_ARTIFACT_CHARS),
+    truncated: full !== null && full.length > MAX_INPUT_ARTIFACT_CHARS,
+    file: kind === 'file' ? (entity.body as FileContent) : null,
+    pullRequest: pullRequest && {
+      repository: pullRequest.repository,
+      branch: pullRequest.branch,
+      url: pullRequest.pullRequest?.url ?? null,
+    },
+  };
 }

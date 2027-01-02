@@ -246,6 +246,96 @@ describe('planProblems with groups and milestones', () => {
   });
 });
 
+describe('planProblems with inputs', () => {
+  it('accepts inputs from entries it waits for, directly or through a milestone or group', () => {
+    expect(
+      planProblems(
+        plan(
+          [
+            entry('design', {
+              milestoneKey: 'm1',
+              deliverables: [
+                { key: 'spec', kind: 'text', description: 'The spec.' },
+              ],
+            }),
+            entry('group', { milestoneKey: 'm2' }),
+            entry('build', {
+              parentKey: 'group',
+              inputs: [{ entryKey: 'design', deliverableKey: 'spec' }],
+            }),
+            entry('ship', {
+              dependsOn: ['group'],
+              inputs: [{ entryKey: 'group' }, { entryKey: 'design' }],
+            }),
+          ],
+          {
+            milestones: [
+              { key: 'm1', title: 'Designed' },
+              { key: 'm2', title: 'Built', dependsOn: ['m1'] },
+            ],
+          },
+        ),
+        false,
+      ),
+    ).toEqual([
+      // ship waits for group, not for design.
+      "ship takes an input from design without waiting for it: add it to ship's dependsOn.",
+    ]);
+  });
+
+  it('refuses unknown entries, deliverables, groups with inputs and repeats', () => {
+    const problems = planProblems(
+      plan([
+        entry('a', {
+          deliverables: [{ key: 'notes', kind: 'text', description: 'N.' }],
+        }),
+        entry('g', { inputs: [{ entryKey: 'a' }] }),
+        entry('part', { parentKey: 'g' }),
+        entry('b', {
+          dependsOn: ['a', 'g'],
+          inputs: [
+            { entryKey: 'nope' },
+            { entryKey: 'a', deliverableKey: 'report' },
+            { entryKey: 'g', deliverableKey: 'notes' },
+            { entryKey: 'a' },
+            { entryKey: 'a' },
+          ],
+        }),
+      ]),
+      false,
+    );
+    expect(problems).toEqual([
+      "g has parts, so it doesn't run itself: give its parts inputs instead.",
+    ]);
+    const next = planProblems(
+      plan([
+        entry('a', {
+          deliverables: [{ key: 'notes', kind: 'text', description: 'N.' }],
+        }),
+        entry('g'),
+        entry('part', { parentKey: 'g' }),
+        entry('b', {
+          dependsOn: ['a', 'g'],
+          inputs: [
+            { entryKey: 'nope' },
+            { entryKey: 'a', deliverableKey: 'report' },
+            { entryKey: 'g', deliverableKey: 'notes' },
+            { entryKey: 'a' },
+            { entryKey: 'a' },
+          ],
+        }),
+      ]),
+      false,
+    );
+    expect(next).toEqual([
+      "b takes an input from nope, which isn't an entry of the plan.",
+      'b takes the deliverable report of a, which has no such deliverable.',
+      'b takes the deliverable notes of g, a group, which has no deliverables: name the part that has it.',
+      'b names the input a/ twice.',
+    ]);
+  });
+});
+
 describe('effectiveDependencies', () => {
   it("adds earlier milestones' entries and the group's own dependencies", () => {
     const dependencies = effectiveDependencies(

@@ -373,6 +373,22 @@ export type CreateTaskRequest = {
      */
     inputFiles?: Array<TaskInputFile>;
     /**
+     * Artifacts the task starts from (docs/tasks.md, Inputs from
+     * dependencies): a task it depends on (`dependsOn`) gives its
+     * primary artifact, or the one for a deliverable
+     * (`deliverableKey`), once it has succeeded; or a final artifact
+     * of the project by ID. Duplicates are dropped. A `text`, `json`
+     * or `task_plan` artifact's content goes into the agent's prompt
+     * as data; a `file` is copied into `/workspace/inputs` of its
+     * sandbox (its version needs one); a `pull_request` is named.
+     * A `taskId` the task doesn't depend on is `TASK_FIELDS_INVALID`;
+     * an artifact ID is checked when the task runs (gone, not final,
+     * a `verification` artifact or another project's fails the
+     * execution without retrying).
+     *
+     */
+    inputArtifacts?: Array<TaskInputArtifact>;
+    /**
      * Project knowledge the task should know (docs/tasks.md, `context`):
      * accepted items of its project in Seshat, each pinned at its
      * current version when the task is created, so every execution
@@ -641,6 +657,40 @@ export type TaskInputFile = {
      * A file of the task's project in Loculus.
      */
     fileId: string;
+};
+
+/**
+ * An artifact a task starts from, from a task it depends on or by ID.
+ */
+export type TaskInputArtifact = TaskInputArtifactFromTask | TaskInputArtifactById;
+
+export type TaskInputArtifactFromTask = {
+    /**
+     * A task this one depends on; its artifact is read once it has succeeded.
+     */
+    taskId: string;
+    /**
+     * That task's final artifact for this deliverable; its primary artifact when left out.
+     */
+    deliverableKey?: string;
+};
+
+export type TaskInputArtifactById = {
+    /**
+     * A final artifact of the task's project.
+     */
+    artifactId: string;
+};
+
+export type TaskPlanEntryInput = {
+    /**
+     * An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one.
+     */
+    entryKey: string;
+    /**
+     * That entry's artifact for this deliverable; its primary artifact when left out.
+     */
+    deliverableKey?: string;
 };
 
 export type TaskRepository = {
@@ -934,6 +984,10 @@ export type CreateTaskFromTemplateRequest = {
     /**
      * As on a task written by hand.
      */
+    inputArtifacts?: Array<TaskInputArtifact>;
+    /**
+     * As on a task written by hand.
+     */
     evidence?: TaskEvidence;
     /**
      * As on a task written by hand.
@@ -1045,7 +1099,7 @@ export type TaskBriefResponse = {
      * from (it never ran in a sandbox, or a routine ran it).
      *
      */
-    needs: Array<'input_files' | 'repository' | 'scaffold' | 'context' | 'untrusted_inputs'>;
+    needs: Array<'input_files' | 'input_artifacts' | 'repository' | 'scaffold' | 'context' | 'untrusted_inputs'>;
 };
 
 export type TaskResponse = {
@@ -1113,6 +1167,10 @@ export type TaskResponse = {
      * Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox.
      */
     inputFiles: Array<TaskInputFile>;
+    /**
+     * Artifacts the task starts from, as given (from tasks it depends on, or by ID).
+     */
+    inputArtifacts: Array<TaskInputArtifact>;
     /**
      * The project knowledge pinned on it, at the versions it got.
      */
@@ -1342,6 +1400,14 @@ export type TaskPlanEntry = {
      * Files of the project in Loculus the subtask starts from, in `/workspace/inputs` of its sandbox.
      */
     inputFiles?: Array<TaskInputFile>;
+    /**
+     * Artifacts of entries this one waits for, given to its subtask as
+     * `inputArtifacts`: their text in its prompt, their files in
+     * `/workspace/inputs`. Only entries its task waits for (else the
+     * plan is refused).
+     *
+     */
+    inputs?: Array<TaskPlanEntryInput>;
     /**
      * A task template of the project or organization the subtask is
      * made from: its brief, agent and criteria, with the entry's
