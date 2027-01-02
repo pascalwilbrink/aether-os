@@ -102,6 +102,13 @@ export class ExecutionEntity {
   @Column({ type: 'jsonb', nullable: true })
   scaffold: ApiTypes.ExecutionScaffold | null;
 
+  /**
+   * Its sandbox's `/workspace` across long waits (docs/tasks.md, Sandboxes
+   * across long waits): where it started from and what it kept.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  workspace: ApiTypes.ExecutionWorkspace | null;
+
   /** Its trace (OpenTelemetry), when Hephaestus traces. */
   @Column({ type: 'text', nullable: true })
   traceId: string | null;

@@ -650,7 +650,34 @@ export interface components {
             };
         };
         /**
-         * @description What to start: exactly one of `task`, `template` and `workflow` for
+         * @description An automation template (docs/tasks.md, Predefined plans): a task
+         *     whose plan is written here, sent as `task.create`'s `planned`. Its
+         *     entries become subtasks at once; the task itself never runs and
+         *     succeeds when they all have. `agentId` is the task's and the
+         *     entries' default. `title`, `instructions` and `summary`, and the
+         *     entries' `title`, `description`, `expectedOutcome` and template
+         *     inputs, can use the event's fields; the untrusted ones
+         *     (`{{issue.title}}`) only the task's own `title` and `instructions`,
+         *     since Hephaestus passes them on as data only there. Hephaestus checks
+         *     the plan when it fires (`task.create-rejected`, `TASK_PLAN_INVALID`).
+         */
+        AutomationPlanAction: {
+            /** Format: uuid */
+            agentId: string;
+            title: string;
+            instructions: string;
+            summary: string;
+            entries: {
+                [key: string]: unknown;
+            }[];
+            milestones?: {
+                [key: string]: unknown;
+            }[];
+            /** @description The entry whose primary artifact becomes the task's; null or left out keeps the plan. */
+            outcomeEntryKey?: string | null;
+        };
+        /**
+         * @description What to start: exactly one of `task`, `template`, `plan` and `workflow` for
          *     a `github.issue`, `schedule` or `hephaestus.task` trigger; for
          *     `ergon.work-assigned` none (the task is the work item's) or a
          *     `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
@@ -664,6 +691,7 @@ export interface components {
         AutomationAction: {
             task?: components["schemas"]["AutomationTaskAction"];
             template?: components["schemas"]["AutomationTemplateAction"];
+            plan?: components["schemas"]["AutomationPlanAction"];
             /** @description A workflow of the project, not archived (checked when saved). */
             workflow?: {
                 /** Format: uuid */

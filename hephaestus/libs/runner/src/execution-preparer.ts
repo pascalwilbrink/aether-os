@@ -135,8 +135,29 @@ export class ExecutionPreparer {
     task: TaskResponse,
     token: string,
     sandbox: Sandbox | null,
+    options: { links?: boolean } = {},
   ): ReturnType<TaskInputs['prepare']> {
-    return this.inputs_.prepare(task, token, sandbox);
+    return this.inputs_.prepare(task, token, sandbox, options);
+  }
+
+  /** Keeps the workspace across a long wait (docs/tasks.md); never throws. */
+  keepWorkspace(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+    executionId: string,
+  ): ReturnType<TaskInputs['keepWorkspace']> {
+    return this.inputs_.keepWorkspace(task, token, sandbox, executionId);
+  }
+
+  /** Unpacks a workspace an earlier execution kept. */
+  restoreWorkspace(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox,
+    kept: Parameters<TaskInputs['restoreWorkspace']>[3],
+  ): Promise<void> {
+    return this.inputs_.restoreWorkspace(task, token, sandbox, kept);
   }
 
   /** The task's scaffold in its sandbox, after the checkout (docs/archeion.md). */

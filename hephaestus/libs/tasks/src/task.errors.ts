@@ -90,3 +90,17 @@ export class TaskFieldsInvalidError extends DomainError {
     super(reason, 'TASK_FIELDS_INVALID');
   }
 }
+
+/** A task's spec that isn't one (docs/tasks.md, Spec-driven development). */
+export class TaskSpecInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'TASK_SPEC_INVALID');
+  }
+}
+
+/** A predefined plan that can't be made (docs/tasks.md, Predefined plans). */
+export class TaskPlanInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'TASK_PLAN_INVALID');
+  }
+}

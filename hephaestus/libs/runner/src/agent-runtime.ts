@@ -68,6 +68,12 @@ export interface AgentRunInput {
    */
   inputArtifacts?: AgentInputArtifact[];
   /**
+   * For a runtime without a sandbox (a routine): the files the task starts
+   * from (its input files, then its input artifacts' files), to download
+   * rather than find in `/workspace/inputs`. Absent or empty otherwise.
+   */
+  linkedFiles?: AgentLinkedFile[];
+  /**
    * What the task's scaffold wrote before the agent ran (docs/archeion.md,
    * Scaffolds on tasks): the prompt's "Starting point". Absent without one.
    */
@@ -141,6 +147,16 @@ export interface AgentInputFile {
   fileName: string;
   contentType: string;
   sizeBytes: number;
+}
+
+/** A file the task starts from, to download (a routine's, docs/routines.md). */
+export interface AgentLinkedFile {
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** The input artifact it is; null for an input file. */
+  artifactId: string | null;
 }
 
 /** An artifact the task starts from, as the prompt shows it. */

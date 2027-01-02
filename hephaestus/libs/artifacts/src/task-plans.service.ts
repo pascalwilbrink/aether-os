@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
 
 import {
   runAsPrincipal,
@@ -10,7 +11,12 @@ import {
   type Env,
   type Principal,
 } from '@hephaestus/core';
-import { TasksService } from '@hephaestus/tasks';
+import {
+  TaskBudgetsService,
+  TaskPlanInvalidError,
+  TasksService,
+  type TaskResponse,
+} from '@hephaestus/tasks';
 import { TemplatedTasksService } from '@hephaestus/templates';
 
 import { ArtifactEntity, type TaskPlanContent } from './artifact.entity.js';
@@ -23,6 +29,7 @@ import {
   MAX_TREE_TASKS,
   planNesting,
   planProblems,
+  satisfiedBy,
   type PlanInput,
 } from './task-plans.js';
 
@@ -40,9 +47,109 @@ export class TaskPlansService {
     @InjectRepository(ArtifactEntity)
     private readonly artifacts: Repository<ArtifactEntity>,
     private readonly tasks: TasksService,
+    private readonly budgets: TaskBudgetsService,
     private readonly templatedTasks: TemplatedTasksService,
     private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /**
+   * A top-level task whose plan is given (docs/tasks.md, Predefined plans;
+   * `POST …/planned-tasks` and `task.create`'s `planned`): created `waiting`
+   * through `TaskBudgetsService` (knowledge, spec, scaffold and budget as
+   * for any task), its plan checked as `submit_plan`'s, kept as its final
+   * primary `task_plan` artifact (no execution made it, so no
+   * `artifact.created`), and its entries made subtasks at once. One
+   * transaction: a plan refused (`TASK_PLAN_INVALID`) leaves nothing. The
+   * same idempotency key returns the task it made.
+   */
+  @Transactional()
+  async createPredefined(
+    organizationId: string,
+    projectId: string,
+    request: ApiTypes.CreatePlannedTaskRequest,
+    idempotencyKey: string,
+    callerToken: string | null,
+  ): Promise<{ task: TaskResponse; created: boolean }> {
+    const { task: dto, plan } = request;
+    if (dto.parentTaskId || (dto.dependsOn ?? []).length > 0) {
+      throw new TaskPlanInvalidError(
+        'A task with a predefined plan is a top-level task: give it no parentTaskId or dependsOn.',
+      );
+    }
+    if ((dto.deliverables ?? []).length > 0) {
+      throw new TaskPlanInvalidError(
+        "A task with a predefined plan runs nothing itself: its plan's entries have the deliverables.",
+      );
+    }
+    const unchecked = (dto.acceptanceCriteria ?? []).filter(
+      (criterion) => !criterion.requirementKey,
+    );
+    if (unchecked.length > 0) {
+      throw new TaskPlanInvalidError(
+        `A task with a predefined plan checks nothing itself: its criteria must name a requirement or constraint an entry satisfies (${unchecked.map((criterion) => criterion.key).join(', ')}).`,
+      );
+    }
+    const result = await this.budgets.create(
+      organizationId,
+      projectId,
+      dto,
+      idempotencyKey,
+      callerToken,
+      { waiting: true },
+    );
+    if (!result.created) {
+      return result;
+    }
+    const content: TaskPlanContent = {
+      summary: plan.summary,
+      entries: plan.entries,
+      outcomeEntryKey: plan.outcomeEntryKey ?? null,
+      ...(plan.milestones?.length ? { milestones: plan.milestones } : {}),
+    };
+    const problems = await this.check(organizationId, result.task.id, content);
+    if (problems.length > 0) {
+      throw new TaskPlanInvalidError(
+        `The plan can't be made: ${problems.slice(0, 10).join(' ')}`,
+      );
+    }
+    const now = new Date();
+    const artifact = await this.artifacts.save(
+      this.artifacts.create({
+        id: uuidv7(),
+        organizationId,
+        projectId,
+        taskId: result.task.id,
+        executionId: null,
+        agentVersionId: result.task.agentVersionId,
+        kind: 'task_plan',
+        status: 'final',
+        primary: true,
+        revisionOf: null,
+        deliverableKey: null,
+        title: 'Plan',
+        metadata: { predefined: 'true' },
+        body: content,
+        approvalRequiredBy: [],
+        review: null,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      }),
+    );
+    await this.makeSubtasks(organizationId, result.task.id, artifact);
+    await this.tasks.adoptPredefinedPlan(organizationId, result.task.id, {
+      artifactId: artifact.id,
+      outcomeEntryKey: content.outcomeEntryKey,
+    });
+    return {
+      task: await this.tasks.findById(
+        organizationId,
+        projectId,
+        result.task.id,
+      ),
+      created: true,
+    };
+  }
 
   /** Every problem with a plan the task submits; empty when it can be made. */
   async check(
@@ -51,7 +158,7 @@ export class TaskPlansService {
     plan: PlanInput,
   ): Promise<string[]> {
     const context = await this.tasks.planningContext(organizationId, taskId);
-    const problems = planProblems(plan, context.hasRepository);
+    const problems = planProblems(plan, context.hasRepository, context.parent);
     if (context.depth >= MAX_PLAN_DEPTH) {
       problems.push(
         `This task is ${context.depth} levels below its top-level task; tasks that deep can't plan. Do the work yourself.`,
@@ -116,6 +223,30 @@ export class TaskPlansService {
     if (!plan) {
       return false;
     }
+    const content = plan.body as TaskPlanContent;
+    await this.makeSubtasks(organizationId, taskId, plan);
+    await this.tasks.transition(
+      organizationId,
+      taskId,
+      'wait-for-subtasks',
+      null,
+      {
+        reason: 'plan-created',
+        plan: {
+          artifactId: plan.id,
+          outcomeEntryKey: content.outcomeEntryKey,
+        },
+      },
+    );
+    return true;
+  }
+
+  /** Each entry of the plan as a subtask of `taskId` (or of its group). */
+  private async makeSubtasks(
+    organizationId: string,
+    taskId: string,
+    plan: ArtifactEntity,
+  ): Promise<void> {
     const content = plan.body as TaskPlanContent;
     const context = await this.tasks.planningContext(organizationId, taskId);
     const groups = groupKeys(content.entries);
@@ -195,20 +326,6 @@ export class TaskPlansService {
         created.set(entry.key, task.id);
       }
     });
-    await this.tasks.transition(
-      organizationId,
-      taskId,
-      'wait-for-subtasks',
-      null,
-      {
-        reason: 'plan-created',
-        plan: {
-          artifactId: plan.id,
-          outcomeEntryKey: content.outcomeEntryKey,
-        },
-      },
-    );
-    return true;
   }
 }
 
@@ -228,10 +345,8 @@ function subtaskOf(
     ...(entry.expectedOutcome
       ? { expectedOutcome: entry.expectedOutcome }
       : {}),
-    requirements: entry.requirements ?? [],
-    constraints: entry.constraints ?? [],
+    ...satisfiedBy(entry, context.parent),
     deliverables: entry.deliverables ?? [],
-    acceptanceCriteria: entry.acceptanceCriteria ?? [],
     ...(entry.inputFiles?.length ? { inputFiles: entry.inputFiles } : {}),
     agentId,
     serviceAccountId: context.serviceAccountId,
@@ -254,10 +369,8 @@ function fromTemplate(
     serviceAccountId: context.serviceAccountId,
     parentTaskId,
     dependsOn,
-    requirements: entry.requirements ?? [],
-    constraints: entry.constraints ?? [],
+    ...satisfiedBy(entry, context.parent),
     deliverables: entry.deliverables ?? [],
-    acceptanceCriteria: entry.acceptanceCriteria ?? [],
     // The template's agent isn't known here; a reviewing agent stays only
     // when it isn't the planner's (who wouldn't review its own plan's work).
     review: reviewFor(context, context.agentId),

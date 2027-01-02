@@ -14,6 +14,7 @@ import { EvaluatorPins } from './evaluator-pins.js';
 import { ScaffoldPins } from './scaffold-pins.js';
 import { TaskBudgetInvalidError } from './task.errors.js';
 import { TaskContextSource, type PinnedKnowledge } from './task-context.js';
+import { TaskSpecs } from './task-spec.js';
 import { TasksService } from './tasks.service.js';
 
 /**
@@ -33,6 +34,7 @@ export class TaskBudgetsService {
     private readonly contextSource: TaskContextSource,
     private readonly evaluatorPins: EvaluatorPins,
     private readonly scaffoldPins: ScaffoldPins,
+    private readonly specs: TaskSpecs,
   ) {}
 
   /**
@@ -47,6 +49,8 @@ export class TaskBudgetsService {
     dto: CreateTaskRequest,
     idempotencyKey: string,
     callerToken: string | null,
+    /** `waiting` from the start: a predefined plan's task (`TaskPlansService`). */
+    options: { waiting?: boolean } = {},
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const budgetUsd = dto.budgetUsd ?? null;
     if (budgetUsd !== null && dto.parentTaskId) {
@@ -74,6 +78,11 @@ export class TaskBudgetsService {
       repeated || !dto.scaffold
         ? null
         : await this.scaffoldPins.pin(organizationId, dto.scaffold);
+    // A spec adds its requirements and criteria (docs/tasks.md, Spec-driven development).
+    const spec =
+      repeated || !dto.spec
+        ? null
+        : await this.specs.pin(organizationId, projectId, dto.spec.artifactId);
     const result = await this.tasks.create(
       organizationId,
       projectId,
@@ -82,8 +91,9 @@ export class TaskBudgetsService {
       idempotencyKey,
       undefined,
       context,
-      undefined,
+      options.waiting ? { origin: null, waiting: true } : undefined,
       scaffold,
+      spec,
     );
     if (result.created && budgetUsd !== null && callerToken) {
       // Pylon refusing or not answering rolls the task back.

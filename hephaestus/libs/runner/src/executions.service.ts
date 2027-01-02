@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThan, type Repository } from 'typeorm';
+import { In, IsNull, LessThan, Not, type Repository } from 'typeorm';
 
 import { DomainError, Transactional, type ApiTypes } from '@hephaestus/core';
 import type { BudgetScope } from '@hephaestus/models';
@@ -44,6 +44,13 @@ export interface StaleExecution {
   /** Which timeout: the run's (fails with `timeout`) or a lost runner. */
   expired: 'run' | 'provisioning' | 'heartbeat';
 }
+
+/** A task's statuses while it waits a long time, its sandbox gone (docs/tasks.md). */
+const WAITING_STATUSES: ReadonlySet<string> = new Set([
+  'awaiting_review',
+  'waiting',
+  'paused',
+]);
 
 const TASK_FAILURE: Record<
   Exclude<ExecutionFailureReason, 'interrupted'>,
@@ -631,6 +638,48 @@ export class ExecutionsService {
     scaffold: ApiTypes.ExecutionScaffold,
   ): Promise<void> {
     await this.executions.update({ id: executionId }, { scaffold });
+  }
+
+  /**
+   * The workspace the task's latest execution kept, if that execution kept
+   * one (docs/tasks.md, Sandboxes across long waits): an older one isn't
+   * restored, since the latest ran after it and kept nothing.
+   */
+  async keptWorkspace(taskId: string): Promise<{
+    executionId: string;
+    kept: NonNullable<ApiTypes.ExecutionWorkspace['kept']>;
+  } | null> {
+    const [latest] = await this.executions.find({
+      where: { taskId, endedAt: Not(IsNull()) },
+      order: { endedAt: 'DESC', number: 'DESC' },
+      select: { id: true, workspace: true },
+      take: 1,
+    });
+    const kept = latest?.workspace?.kept;
+    return kept ? { executionId: latest.id, kept } : null;
+  }
+
+  /** Whether the execution left its task waiting: for a review, its subtasks or a budget. */
+  async leftWaiting(organizationId: string, taskId: string): Promise<boolean> {
+    const status = await this.tasks.statusOf(organizationId, taskId);
+    return status !== null && WAITING_STATUSES.has(status);
+  }
+
+  /** Where the execution's workspace came from, and what it kept. */
+  async recordWorkspace(
+    executionId: string,
+    change: Partial<ApiTypes.ExecutionWorkspace>,
+  ): Promise<void> {
+    await this.executions
+      .createQueryBuilder()
+      .update()
+      .set({
+        workspace: () =>
+          `COALESCE(workspace, '{"restoredFrom":null,"kept":null,"notKept":null}'::jsonb) || :change::jsonb`,
+      })
+      .setParameter('change', JSON.stringify(change))
+      .where('id = :id', { id: executionId })
+      .execute();
   }
 
   /** The trace the execution runs in (once its span started). */

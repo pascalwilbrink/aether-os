@@ -235,6 +235,14 @@ export interface TaskCreate {
    *
    */
   template?: {};
+  /**
+   * A task from a predefined plan: a `CreatePlannedTaskRequest` of
+   * `hephaestus.openapi.yaml` (`task` and `plan`), validated against
+   * that schema, as `POST …/planned-tasks` takes it (Kairos's
+   * automation templates).
+   *
+   */
+  planned?: {};
 }
 
 /**

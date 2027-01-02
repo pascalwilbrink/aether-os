@@ -51,6 +51,7 @@ export type {
   AutomationEventList,
   AutomationId,
   AutomationPage,
+  AutomationPlanAction,
   AutomationRequest,
   AutomationResponse,
   AutomationRunPage,

@@ -117,7 +117,8 @@ export class AutomationsService {
     );
     entity.nextFireAt = scheduledFireAt(entity, now);
     try {
-      await this.automations.insert(entity);
+      // TypeORM's deep-partial type trips over a plan's free-form entries.
+      await this.automations.insert(entity as never);
     } catch (error) {
       if (entity.ownServiceAccount) {
         await this.accounts

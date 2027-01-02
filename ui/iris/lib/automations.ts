@@ -356,10 +356,17 @@ export function fieldsOf(automation?: Automation): AutomationFields {
     minimumPermission: trigger?.minimumPermission ?? "write",
     includePullRequests: trigger?.includePullRequests ? "on" : "",
     includeAetherOs: trigger?.includeAetherOs ? "on" : "",
-    kind: action.workflow ? "workflow" : action.template ? "template" : "task",
-    agentId: action.task?.agentId ?? "",
-    title: action.task?.title ?? "",
-    instructions: action.task?.instructions ?? "",
+    kind: action.workflow
+      ? "workflow"
+      : action.template
+        ? "template"
+        : action.plan
+          ? "plan"
+          : "task",
+    agentId: action.task?.agentId ?? action.plan?.agentId ?? "",
+    title: action.task?.title ?? action.plan?.title ?? "",
+    instructions: action.task?.instructions ?? action.plan?.instructions ?? "",
+    plan: action.plan ? planText(action.plan) : "",
     templateId: action.template?.templateId ?? "",
     templateVersion: action.template?.version
       ? String(action.template.version)
@@ -545,6 +552,7 @@ function actionOf(
 
   let task: AutomationRequest["action"]["task"];
   let template: AutomationRequest["action"]["template"];
+  let plan: AutomationRequest["action"]["plan"];
   if (work) {
     // The work item's own task: neither task nor template.
   } else if (kind === "template") {
@@ -574,11 +582,18 @@ function actionOf(
       title: value("title"),
       instructions: value("instructions"),
     };
+    if (kind === "plan") {
+      const parsed = planOf(value("plan"));
+      if ("error" in parsed) return parsed;
+      plan = { ...task, ...parsed.plan };
+      task = undefined;
+    }
   }
   if (checkFields) {
     const texts = [
-      task?.title ?? "",
-      task?.instructions ?? "",
+      task?.title ?? plan?.title ?? "",
+      task?.instructions ?? plan?.instructions ?? "",
+      ...planStrings(plan),
       ...Object.values(template?.inputs ?? {}),
       value("concurrencyKey"),
     ];
@@ -596,7 +611,7 @@ function actionOf(
   if ("error" in review) return review;
   return {
     action: {
-      ...(task ? { task } : template ? { template } : {}),
+      ...(task ? { task } : template ? { template } : plan ? { plan } : {}),
       ...common,
       ...(type === "github.issue" ||
       (type === "event" && value("eventName").startsWith("proxenos.git."))
@@ -606,6 +621,91 @@ function actionOf(
       concurrency: concurrency.concurrency,
     },
   };
+}
+
+type PlanAction = NonNullable<AutomationRequest["action"]["plan"]>;
+type PlanPart = Pick<
+  PlanAction,
+  "summary" | "entries" | "milestones" | "outcomeEntryKey"
+>;
+
+/** A plan action's plan as the form's JSON. */
+function planText(plan: PlanAction): string {
+  const { summary, entries, milestones, outcomeEntryKey } = plan;
+  return JSON.stringify(
+    {
+      summary,
+      entries,
+      ...(milestones?.length ? { milestones } : {}),
+      ...(outcomeEntryKey ? { outcomeEntryKey } : {}),
+    },
+    null,
+    2,
+  );
+}
+
+/**
+ * The plan from the form's JSON: a summary and 1 to 20 entries, each with a
+ * key, title and description; Kairos and Hephaestus check the rest.
+ */
+export function planOf(text: string): { plan: PlanPart } | { error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { error: "The plan isn't valid JSON." };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    return { error: "The plan is a JSON object with a summary and entries." };
+  const { summary, entries, milestones, outcomeEntryKey } = parsed as Record<
+    string,
+    unknown
+  >;
+  if (typeof summary !== "string" || !summary.trim())
+    return { error: "Give the plan a summary." };
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 20)
+    return { error: "A plan has 1 to 20 entries." };
+  for (const entry of entries) {
+    const { key, title, description } = (entry ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (
+      typeof key !== "string" ||
+      typeof title !== "string" ||
+      typeof description !== "string"
+    )
+      return { error: "Every entry has a key, a title and a description." };
+  }
+  if (milestones !== undefined && !Array.isArray(milestones))
+    return { error: "The plan's milestones are a list." };
+  if (
+    outcomeEntryKey !== undefined &&
+    outcomeEntryKey !== null &&
+    typeof outcomeEntryKey !== "string"
+  )
+    return { error: "outcomeEntryKey names an entry." };
+  return {
+    plan: {
+      summary,
+      entries: entries as PlanPart["entries"],
+      ...(milestones ? { milestones: milestones as PlanPart["milestones"] } : {}),
+      ...(typeof outcomeEntryKey === "string" ? { outcomeEntryKey } : {}),
+    },
+  };
+}
+
+/** The plan's texts that can use the trigger's fields. */
+function planStrings(plan: PlanAction | undefined): string[] {
+  if (!plan) return [];
+  return [
+    plan.summary,
+    ...plan.entries.flatMap((entry) =>
+      ["title", "description", "expectedOutcome"]
+        .map((name) => entry[name])
+        .filter((text): text is string => typeof text === "string"),
+    ),
+  ];
 }
 
 /** At most how many of its tasks run at once: empty for no limit, else 1 to 100. */

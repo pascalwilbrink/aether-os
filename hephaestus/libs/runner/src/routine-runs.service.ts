@@ -1,6 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThan, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
@@ -93,6 +97,8 @@ export class RoutineRunsService {
     executionId: string;
     routineId: string;
     baseSha: string | null;
+    /** The files it may download (`inputOf`). */
+    inputFileIds?: string[];
   }): Promise<BegunRoutineRun> {
     const last = await this.runs.maximum('round', {
       executionId: run.executionId,
@@ -102,6 +108,7 @@ export class RoutineRunsService {
     const entity: RoutineRunEntity = {
       id: uuidv7(),
       ...run,
+      inputFileIds: run.inputFileIds ?? [],
       round: (last ?? 0) + 1,
       status: 'starting',
       reportTokenHash: hashOf(reportToken),
@@ -168,6 +175,31 @@ export class RoutineRunsService {
       { id },
       { report, status: 'reported', updatedAt: new Date() },
     );
+  }
+
+  /**
+   * The task behind one of a run's input files, for its download: the
+   * run's report token, the run still open, and a file it was given (else
+   * a 404 like any other file).
+   */
+  async inputOf(
+    id: string,
+    token: string | undefined,
+    fileId: string,
+  ): Promise<{ taskId: string }> {
+    const run = await this.runs.findOneBy({ id });
+    if (!run || !token || !sameHash(run.reportTokenHash, hashOf(token))) {
+      throw new UnauthorizedException('Not a report token of this run');
+    }
+    if (!OPEN.includes(run.status)) {
+      throw new RoutineRunClosedError();
+    }
+    if (!run.inputFileIds.includes(fileId)) {
+      throw new NotFoundException(
+        `File ${fileId} isn't one of this run's inputs`,
+      );
+    }
+    return { taskId: run.taskId };
   }
 
   /** The run's report found on the task's branch; false when it had closed. */

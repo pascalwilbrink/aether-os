@@ -321,7 +321,7 @@ export class ArtifactsService {
       payload: {
         artifactId: entity.id,
         taskId: entity.taskId,
-        executionId: entity.executionId,
+        executionId: entity.executionId!,
         kind: entity.kind,
         status: entity.status,
         primary: entity.primary,
@@ -534,7 +534,7 @@ export class ArtifactsService {
       payload: {
         artifactId: entity.id,
         taskId: entity.taskId,
-        executionId: entity.executionId,
+        executionId: entity.executionId!,
         kind: entity.kind,
         status: entity.status,
         primary: false,

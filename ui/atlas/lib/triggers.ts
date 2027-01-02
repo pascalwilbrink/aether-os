@@ -18,6 +18,7 @@ interface TriggerLike {
 interface ActionLike {
   task?: { agentId: string; title: string };
   template?: { templateId: string; version?: number | null };
+  plan?: { agentId: string; title: string; entries: unknown[] };
   workflow?: { workflowId: string };
   serviceAccountId?: string;
   maxActiveTasks?: number | null;
@@ -123,6 +124,13 @@ export function actionSummary(
   }
   if (action.task) {
     return { text: `A task for ${names.agents.get(action.task.agentId) ?? "an agent"}: ${action.task.title}`, workflowId: null };
+  }
+  if (action.plan) {
+    const count = action.plan.entries.length;
+    return {
+      text: `A task for ${names.agents.get(action.plan.agentId) ?? "an agent"} with a plan of ${count} ${count === 1 ? "step" : "steps"}: ${action.plan.title}`,
+      workflowId: null,
+    };
   }
   if (action.template) {
     const version = action.template.version ? `version ${action.template.version}` : "its latest version";

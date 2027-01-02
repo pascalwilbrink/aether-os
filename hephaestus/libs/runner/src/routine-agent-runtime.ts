@@ -83,6 +83,14 @@ export class RoutineAgentRuntime extends AgentRuntime {
         false,
       );
     }
+    const linkedFiles = input.linkedFiles ?? [];
+    if (linkedFiles.length > 0 && !this.options.callbackUrl) {
+      throw new RunnerFailure(
+        "A routine downloads the task's files from Hephaestus's public URL (ROUTINES_CALLBACK_URL), and Hephaestus has none",
+        'infrastructure',
+        false,
+      );
+    }
     // APS on what's sent and what comes back (docs/policies.md); the tool
     // calls inside the session are Claude Code's, under the routine's own
     // permissions.
@@ -119,6 +127,7 @@ export class RoutineAgentRuntime extends AgentRuntime {
       executionId: input.executionId,
       routineId: routine.routineId,
       baseSha,
+      inputFileIds: linkedFiles.map((file) => file.fileId),
     });
     let text: string;
     try {
@@ -145,6 +154,16 @@ export class RoutineAgentRuntime extends AgentRuntime {
                 token: run.reportToken,
               }
             : null,
+        },
+        {
+          artifacts: input.inputArtifacts ?? [],
+          files: linkedFiles.map((file) => ({
+            ...file,
+            url: new URL(
+              `v1/routine-runs/${run.id}/inputs/${file.fileId}`,
+              withSlash(this.options.callbackUrl!),
+            ).toString(),
+          })),
         },
       );
     } catch (error) {

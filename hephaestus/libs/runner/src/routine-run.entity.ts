@@ -57,6 +57,10 @@ export class RoutineRunEntity {
   @Column({ type: 'text', nullable: true })
   baseSha: string | null;
 
+  /** The files the run may download (its task's inputs), by Loculus ID. */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  inputFileIds: string[];
+
   @Column({ type: 'jsonb', nullable: true })
   report: ApiTypes.RoutineReport | null;
 

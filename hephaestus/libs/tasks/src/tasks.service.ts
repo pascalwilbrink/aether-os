@@ -31,6 +31,7 @@ import type { CreateTaskRequest } from './dto/create-task.request.js';
 import type { ListTasksQuery } from './dto/list-tasks.query.js';
 import type { TaskResponse } from './dto/task.response.js';
 import type { PinnedKnowledge } from './task-context.js';
+import type { PinnedSpec } from './task-spec.js';
 import { taskBriefOf } from './task-fields.js';
 
 /** A task's brief as given (`TasksService.briefForPrompt`). */
@@ -52,6 +53,7 @@ import {
   TaskConcurrencyInvalidError,
   TaskConcurrencySkippedError,
   TaskFieldsInvalidError,
+  TaskPlanInvalidError,
   TaskEvidenceInvalidError,
   TaskScaffoldInvalidError,
   TaskParentFinishedError,
@@ -192,9 +194,14 @@ export class TasksService {
      * A council plan's task: its origin, and for the plan task itself
      * `waiting` from the start (nobody runs it; its subtasks are the work).
      */
-    plan?: { origin: ApiTypes.TaskOrigin; waiting?: boolean },
+    plan?: { origin: ApiTypes.TaskOrigin | null; waiting?: boolean },
     /** Its scaffold, pinned before (`ScaffoldPins`): `dto.scaffold` checked. */
     scaffold: ApiTypes.TaskScaffold | null = null,
+    /**
+     * The spec it implements, read before (`TaskSpecs`): its requirements
+     * follow the request's, its criteria the template's (`source: spec`).
+     */
+    spec: PinnedSpec | null = null,
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const existing = await this.findByIdempotencyKey(
       organizationId,
@@ -275,9 +282,19 @@ export class TasksService {
     );
     const criteria = [
       ...(template?.acceptanceCriteria ?? []),
+      ...(spec?.criteria ?? []),
       ...(dto.acceptanceCriteria ?? []),
     ];
-    const brief = taskBriefOf(dto, criteria, repositoryLinkId !== null);
+    const brief = taskBriefOf(
+      spec
+        ? {
+            ...(dto as ApiTypes.CreateTaskRequest),
+            requirements: [...(dto.requirements ?? []), ...spec.requirements],
+          }
+        : dto,
+      criteria,
+      repositoryLinkId !== null,
+    );
     const keys = [...criteria, ...brief.deliverableCriteria].map(
       (criterion) => criterion.key,
     );
@@ -337,6 +354,7 @@ export class TasksService {
         brief,
         origin: plan?.origin ?? null,
         scaffold,
+        spec,
       },
       new Date(),
     );
@@ -752,6 +770,12 @@ export class TasksService {
     if (!nextTaskStatus(task.status, 'retry')) {
       throw new InvalidTaskTransitionError(task.id, task.status, 'retry');
     }
+    if (task.plan?.predefined) {
+      // Its agent never planned it: a retry would have the agent plan afresh.
+      throw new TaskPlanInvalidError(
+        `Task ${task.id} ran a predefined plan; create it again instead of retrying it.`,
+      );
+    }
     if (task.parentTaskId) {
       const parent = await this.tasks.findOneBy({
         organizationId,
@@ -783,6 +807,28 @@ export class TasksService {
    * `queued`. `requeue` takes `notBefore` (the backoff); `reason` replaces
    * the action in `task.status-changed`.
    */
+  /**
+   * Gives a task created `waiting` the predefined plan its subtasks were
+   * just made from (docs/tasks.md, Predefined plans), so it settles like a
+   * planning task: no transition, since it waits already.
+   */
+  @Transactional()
+  async adoptPredefinedPlan(
+    organizationId: string,
+    taskId: string,
+    plan: Omit<ApiTypes.TaskPlanReference, 'revision' | 'predefined'>,
+  ): Promise<void> {
+    const task = await this.tasks.findOneByOrFail({
+      organizationId,
+      id: taskId,
+    });
+    if (task.status !== 'waiting' || task.plan) {
+      throw new Error(`Task ${taskId} isn't waiting for a predefined plan`);
+    }
+    task.plan = { ...plan, revision: 0, predefined: true };
+    await this.tasks.save(task);
+  }
+
   @Transactional()
   async transition(
     organizationId: string,
@@ -978,6 +1024,8 @@ export class TasksService {
   ): Promise<boolean> {
     if (
       !parent.plan ||
+      // Nobody made a predefined plan, so nobody revises it.
+      parent.plan.predefined ||
       child.status !== 'failed' ||
       !child.failureReason ||
       child.failureReason === 'access_denied'
@@ -1211,6 +1259,12 @@ export class TasksService {
     review: ApiTypes.TaskReviewSettings;
     depth: number;
     treeSize: number;
+    /** What its plan's entries can take on (`satisfies`). */
+    parent: {
+      requirements: ApiTypes.TaskItem[];
+      constraints: ApiTypes.TaskItem[];
+      acceptanceCriteria: ApiTypes.AcceptanceCriterion[];
+    };
   }> {
     const task = await this.tasks.findOneByOrFail({
       organizationId,
@@ -1240,6 +1294,11 @@ export class TasksService {
       },
       depth,
       treeSize: tree.length,
+      parent: {
+        requirements: task.requirements,
+        constraints: task.constraints,
+        acceptanceCriteria: task.acceptanceCriteria,
+      },
     };
   }
 

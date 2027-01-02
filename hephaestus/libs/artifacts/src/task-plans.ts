@@ -11,6 +11,22 @@ export interface PlanInput {
   milestones?: ApiTypes.TaskPlanMilestone[];
 }
 
+/**
+ * What of the planning task its entries can take on (`satisfies`): its
+ * requirements and constraints, and its criteria that check them.
+ */
+export interface PlanParent {
+  requirements: ApiTypes.TaskItem[];
+  constraints: ApiTypes.TaskItem[];
+  acceptanceCriteria: ApiTypes.AcceptanceCriterion[];
+}
+
+const NO_PARENT: PlanParent = {
+  requirements: [],
+  constraints: [],
+  acceptanceCriteria: [],
+};
+
 /** At most this many entries in one plan. */
 export const MAX_PLAN_ENTRIES = 20;
 /** At most this many milestones in one plan. */
@@ -34,11 +50,13 @@ const KEY = /^[a-z0-9][a-z0-9-]{0,62}$/;
  * most two deep that don't run themselves, milestones that exist and don't
  * depend on each other in a cycle, an outcome entry that is one of the
  * top-level entries, no `judge` checks (their evaluators aren't pinned),
- * and each entry's brief as a task's would be checked (`taskBriefOf`).
+ * each entry's brief as a task's would be checked (`taskBriefOf`), and
+ * what entries take on of the planning task (`satisfies`, `parent`).
  */
 export function planProblems(
   plan: PlanInput,
   hasRepository: boolean,
+  parent: PlanParent = NO_PARENT,
 ): string[] {
   const problems: string[] = [];
   const { entries } = plan;
@@ -95,6 +113,7 @@ export function planProblems(
         entry.acceptanceCriteria?.length ? 'acceptance criteria' : null,
         entry.inputFiles?.length ? 'input files' : null,
         entry.inputs?.length ? 'inputs' : null,
+        entry.satisfies?.length ? 'requirements to satisfy' : null,
       ].filter((part) => part !== null);
       if (runs.length > 0) {
         problems.push(
@@ -116,7 +135,9 @@ export function planProblems(
       );
     }
     try {
-      taskBriefOf(entry, entry.acceptanceCriteria ?? [], hasRepository);
+      // With what it takes on of the planning task, as its subtask has it.
+      const brief = { ...entry, ...satisfiedBy(entry, parent) };
+      taskBriefOf(brief, brief.acceptanceCriteria, hasRepository);
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
       problems.push(`${entry.key}: ${error.message}`);
@@ -134,6 +155,7 @@ export function planProblems(
       );
     }
   }
+  problems.push(...satisfiesProblems(entries, groups, parent));
   if (problems.length > 0 || !nestingKnown) return problems;
   const parentCycle = cycleOf(
     new Map(
@@ -189,6 +211,106 @@ export function planProblems(
   }
   problems.push(...inputProblems(entries, dependencies, groups));
   return problems;
+}
+
+/**
+ * Each `satisfies` names the planning task's requirements or constraints,
+ * once, without clashing with the entry's own keys or criteria; and once
+ * any entry names one, every requirement is taken on by some entry that
+ * runs, so the plan accounts for all of them (constraints are optional).
+ */
+function satisfiesProblems(
+  entries: Entry[],
+  groups: Set<string>,
+  parent: PlanParent,
+): string[] {
+  const problems: string[] = [];
+  const known = new Set(
+    [...parent.requirements, ...parent.constraints].map((item) => item.key),
+  );
+  const taken = new Set<string>();
+  for (const entry of entries) {
+    const keys = entry.satisfies ?? [];
+    const seen = new Set<string>();
+    for (const key of keys) {
+      if (seen.has(key)) {
+        problems.push(`${entry.key} names ${key} in satisfies twice.`);
+        continue;
+      }
+      seen.add(key);
+      if (!known.has(key)) {
+        problems.push(
+          `${entry.key} satisfies ${key}, which isn't one of your task's requirements or constraints${known.size > 0 ? ` (${[...known].join(', ')})` : ''}.`,
+        );
+        continue;
+      }
+      if (!groups.has(entry.key)) taken.add(key);
+      const own = [...(entry.requirements ?? []), ...(entry.constraints ?? [])];
+      if (own.some((item) => item.key === key)) {
+        problems.push(
+          `${entry.key} has its own requirement or constraint ${key} and satisfies yours: name it in one place.`,
+        );
+      }
+      const criteria = new Set(
+        (entry.acceptanceCriteria ?? []).map((criterion) => criterion.key),
+      );
+      for (const criterion of parent.acceptanceCriteria) {
+        if (criterion.requirementKey === key && criteria.has(criterion.key)) {
+          problems.push(
+            `${entry.key} has a criterion ${criterion.key}, and so has the requirement ${key} it satisfies: rename its own.`,
+          );
+        }
+      }
+    }
+  }
+  const used = entries.some((entry) => (entry.satisfies ?? []).length > 0);
+  const missing = parent.requirements
+    .map((item) => item.key)
+    .filter((key) => !taken.has(key));
+  if (used && missing.length > 0) {
+    problems.push(
+      `No entry satisfies ${missing.join(', ')}: every requirement of your task needs an entry that takes it on.`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * What an entry takes on of the planning task (`satisfies`): the named
+ * requirements and constraints, added to its own, and the planning task's
+ * criteria that check them, so its subtask is verified on them.
+ */
+export function satisfiedBy(
+  entry: Entry,
+  parent: PlanParent,
+): Required<
+  Pick<Entry, 'requirements' | 'constraints' | 'acceptanceCriteria'>
+> {
+  const keys = new Set(entry.satisfies ?? []);
+  return {
+    requirements: [
+      ...(entry.requirements ?? []),
+      ...parent.requirements.filter((item) => keys.has(item.key)),
+    ],
+    constraints: [
+      ...(entry.constraints ?? []),
+      ...parent.constraints.filter((item) => keys.has(item.key)),
+    ],
+    acceptanceCriteria: [
+      ...(entry.acceptanceCriteria ?? []),
+      ...parent.acceptanceCriteria
+        .filter(
+          (criterion) =>
+            !!criterion.requirementKey && keys.has(criterion.requirementKey),
+        )
+        .map(({ key, description, requirementKey, check }) => ({
+          key,
+          description,
+          requirementKey,
+          check,
+        })),
+    ],
+  };
 }
 
 /**

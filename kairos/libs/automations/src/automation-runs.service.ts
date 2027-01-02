@@ -42,6 +42,7 @@ import {
   matchesTaskOutcome,
   matchesWork,
   renderForTask,
+  renderPlan,
   taskOutcomeFieldsOf,
   type TaskOutcomeEvent,
   untrustedInputsOf,
@@ -641,7 +642,7 @@ function taskCreate(
     // only its owner's work (docs/routines.md).
     onBehalfOf: automation.createdBy,
     ...(linkId ? { repository: { linkId } } : {}),
-    ...reviewOf(action, action.task?.agentId ?? null),
+    ...reviewOf(action, action.task?.agentId ?? action.plan?.agentId ?? null),
     ...(action.concurrency
       ? {
           concurrency: {
@@ -663,6 +664,20 @@ function taskCreate(
         title: renderForTask(action.task.title, fields),
         description: renderForTask(action.task.instructions, fields),
         ...common,
+      },
+    };
+  }
+  if (action.plan) {
+    return {
+      automationId: automation.id,
+      planned: {
+        task: {
+          agentId: action.plan.agentId,
+          title: renderForTask(action.plan.title, fields),
+          description: renderForTask(action.plan.instructions, fields),
+          ...common,
+        },
+        plan: renderPlan(action.plan, fields),
       },
     };
   }

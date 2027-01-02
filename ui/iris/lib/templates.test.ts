@@ -35,6 +35,25 @@ describe("inputsFromText", () => {
     ];
     expect(inputsFromText(textFromInputs(inputs))).toEqual({ inputs });
   });
+
+  it("reads an input's type in brackets, and only the contract's types", () => {
+    const typed = inputsFromText(
+      "spec (spec): The spec\ndesign? (artifact)\nnotes (text)",
+    );
+    expect(typed).toEqual({
+      inputs: [
+        { name: "spec", description: "The spec", type: "spec" },
+        { name: "design", required: false, type: "artifact" },
+        { name: "notes" },
+      ],
+    });
+    if ("inputs" in typed) {
+      expect(inputsFromText(textFromInputs(typed.inputs))).toEqual(typed);
+    }
+    expect(inputsFromText("x (document)")).toMatchObject({
+      error: expect.stringContaining('not "document"'),
+    });
+  });
 });
 
 describe("criteriaFromJson", () => {

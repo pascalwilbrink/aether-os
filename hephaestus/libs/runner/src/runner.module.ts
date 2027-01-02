@@ -26,6 +26,7 @@ import { RoutineAgentRuntime } from './routine-agent-runtime.js';
 import { HttpRoutineApi, RoutineApi } from './routine-api.js';
 import { RoutineCredentials } from './routine-credentials.js';
 import { RoutineRunEntity } from './routine-run.entity.js';
+import { RoutineInputs } from './routine-inputs.js';
 import { RoutineRunsService } from './routine-runs.service.js';
 import {
   RoutineCredentialsController,
@@ -67,6 +68,7 @@ import { HttpKnowledgeBase, KnowledgeBase } from './knowledge-base.js';
 import { RepositoryCheckouts } from './repository-checkouts.js';
 import { SandboxFiles } from './sandbox-files.js';
 import { SkillCuration } from './skill-curation.js';
+import { WorkspaceSnapshots } from './workspace-snapshots.js';
 import { TaskInputs } from './task-inputs.js';
 import {
   ArcheionScaffoldRenderer,
@@ -171,6 +173,7 @@ import {
     },
     { provide: GitHubBranches, useFactory: () => new GitHubBranches() },
     RoutineRunsService,
+    RoutineInputs,
     RoutineCredentials,
     {
       provide: RoutineAgentRuntime,
@@ -347,6 +350,10 @@ import {
           new TaskScaffolds(renderer, files, maxBytes),
           curation,
           artifacts,
+          new WorkspaceSnapshots(
+            files,
+            config.get('WORKSPACE_SNAPSHOT_MAX_BYTES', { infer: true }),
+          ),
         );
       },
     },

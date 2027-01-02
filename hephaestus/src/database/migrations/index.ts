@@ -62,6 +62,10 @@ import { TaskOnBehalfOf1802700000000 } from './1802700000000-TaskOnBehalfOf.js';
 import { MeetingSessions1802800000000 } from './1802800000000-MeetingSessions.js';
 import { ToolCallStarts1802900000000 } from './1802900000000-ToolCallStarts.js';
 import { TaskInputArtifacts1803000000000 } from './1803000000000-TaskInputArtifacts.js';
+import { RoutineRunInputs1803100000000 } from './1803100000000-RoutineRunInputs.js';
+import { TaskSpecs1803200000000 } from './1803200000000-TaskSpecs.js';
+import { PredefinedPlans1803300000000 } from './1803300000000-PredefinedPlans.js';
+import { WorkspaceSnapshots1803400000000 } from './1803400000000-WorkspaceSnapshots.js';
 import { TaskOutcomeSignals1801500000000 } from './1801500000000-TaskOutcomeSignals.js';
 import { ExecutionKnowledge1800500000000 } from './1800500000000-ExecutionKnowledge.js';
 
@@ -138,4 +142,8 @@ export const migrations = [
   MeetingSessions1802800000000,
   ToolCallStarts1802900000000,
   TaskInputArtifacts1803000000000,
+  RoutineRunInputs1803100000000,
+  TaskSpecs1803200000000,
+  PredefinedPlans1803300000000,
+  WorkspaceSnapshots1803400000000,
 ];

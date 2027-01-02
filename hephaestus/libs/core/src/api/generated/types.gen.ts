@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_DISCUSSION_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
+export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'TASK_SCAFFOLD_INVALID' | 'TASK_EVIDENCE_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_SPEC_INVALID' | 'TASK_PLAN_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_NOT_FINISHED' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_DISCUSSION_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -389,6 +389,17 @@ export type CreateTaskRequest = {
      */
     inputArtifacts?: Array<TaskInputArtifact>;
     /**
+     * A spec the task implements (docs/tasks.md, Spec-driven
+     * development): a final `text` artifact of the project, read when
+     * the task is created. Its requirements (`## REQ-3: Title`) are
+     * added to the task's requirements under their IDs, and their
+     * criteria (`- REQ-3.1: …`) to its acceptance criteria with
+     * `source: spec`; an artifact that can't be one, or text that
+     * doesn't follow the convention, is `TASK_SPEC_INVALID`.
+     *
+     */
+    spec?: TaskSpecReference;
+    /**
      * Project knowledge the task should know (docs/tasks.md, `context`):
      * accepted items of its project in Seshat, each pinned at its
      * current version when the task is created, so every execution
@@ -682,6 +693,33 @@ export type TaskInputArtifactById = {
     artifactId: string;
 };
 
+export type TaskSpecReference = {
+    /**
+     * A final `text` artifact of the task's project, in the spec convention (docs/tasks.md, Spec-driven development).
+     */
+    artifactId: string;
+};
+
+export type PinnedTaskSpec = {
+    artifactId: string;
+    /**
+     * The artifact's title.
+     */
+    title: string;
+    /**
+     * Of the spec's text as it was read.
+     */
+    sha256: string;
+    /**
+     * The requirements it added, in its order.
+     */
+    requirementKeys: Array<string>;
+    /**
+     * The acceptance criteria it added (`source: spec`).
+     */
+    criterionKeys: Array<string>;
+};
+
 export type TaskPlanEntryInput = {
     /**
      * An entry of the plan this one waits for (its `dependsOn`, its milestone's or its groups'); its subtask's artifact becomes an input of this one.
@@ -725,9 +763,9 @@ export type AcceptanceCriterionRequest = {
 
 export type AcceptanceCriterion = AcceptanceCriterionRequest & {
     /**
-     * Where it came from; `deliverable` for those a deliverable implies (spec requirements later).
+     * Where it came from; `deliverable` for those a deliverable implies, `spec` for a spec's (`requirementKey` its requirement).
      */
-    source: 'template' | 'task' | 'deliverable';
+    source: 'template' | 'task' | 'deliverable' | 'spec';
 };
 
 /**
@@ -808,7 +846,7 @@ export type JudgeCheck = {
 
 export type TemplateInput = {
     /**
-     * Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
+     * A `text` input is referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
      */
     name: string;
     description?: string;
@@ -816,6 +854,19 @@ export type TemplateInput = {
      * true if left out.
      */
     required?: boolean;
+    /**
+     * What its value is (`text` if left out). Only a `text` input is a
+     * placeholder; the others are IDs (UUIDs) the task gets as fields
+     * of its own: an `artifact` a final artifact of the project (added
+     * to `inputArtifacts`), a `file` a file of the project in Loculus
+     * (`inputFiles`), `knowledge` an accepted item of the project in
+     * Seshat (pinned in `context`), and a `spec` the task's `spec` (at
+     * most one such input). Named as a placeholder is
+     * `TASK_TEMPLATE_INVALID`; a value that isn't a UUID
+     * `TASK_TEMPLATE_INPUTS_INVALID`.
+     *
+     */
+    type?: 'text' | 'artifact' | 'file' | 'knowledge' | 'spec';
 };
 
 /**
@@ -933,6 +984,27 @@ export type TaskTemplateVersionPage = PageMeta & {
     items: Array<TaskTemplateVersionResponse>;
 };
 
+export type CreatePlannedTaskRequest = {
+    /**
+     * The task itself, top-level (no `parentTaskId` or `dependsOn`), without deliverables.
+     */
+    task: CreateTaskRequest;
+    plan: PredefinedTaskPlan;
+};
+
+/**
+ * A `task_plan`'s content, given instead of made by an agent.
+ */
+export type PredefinedTaskPlan = {
+    summary: string;
+    entries: Array<TaskPlanEntry>;
+    milestones?: Array<TaskPlanMilestone>;
+    /**
+     * The entry whose primary artifact becomes the task's; null or left out keeps the plan.
+     */
+    outcomeEntryKey?: string | null;
+};
+
 export type CreateTaskFromTemplateRequest = {
     /**
      * The latest if left out.
@@ -982,9 +1054,13 @@ export type CreateTaskFromTemplateRequest = {
      */
     untrustedInputs?: Array<UntrustedInput>;
     /**
-     * As on a task written by hand.
+     * As on a task written by hand; a template's `artifact` inputs add to them.
      */
     inputArtifacts?: Array<TaskInputArtifact>;
+    /**
+     * As on a task written by hand; a template's `spec` input gives it instead (not both, `TASK_TEMPLATE_INPUTS_INVALID`).
+     */
+    spec?: TaskSpecReference;
     /**
      * As on a task written by hand.
      */
@@ -1172,6 +1248,10 @@ export type TaskResponse = {
      */
     inputArtifacts: Array<TaskInputArtifact>;
     /**
+     * The spec it implements, as it was read when the task was created; null without one.
+     */
+    spec: PinnedTaskSpec | null;
+    /**
      * The project knowledge pinned on it, at the versions it got.
      */
     context: Array<PinnedTaskContext>;
@@ -1247,7 +1327,10 @@ export type ArtifactBase = {
     organizationId: string;
     projectId: string;
     taskId: string;
-    executionId: string;
+    /**
+     * The execution that made it; null for a predefined plan (`POST …/planned-tasks`), which no execution made.
+     */
+    executionId: string | null;
     agentVersionId: string;
     kind: string;
     status: ArtifactStatus;
@@ -1408,6 +1491,17 @@ export type TaskPlanEntry = {
      *
      */
     inputs?: Array<TaskPlanEntryInput>;
+    /**
+     * Keys of the planning task's requirements and constraints this
+     * entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+     * added to its subtask's requirements or constraints, with the
+     * planning task's criteria that check it (`requirementKey`), so
+     * the subtask is verified on it. Every requirement of the planning
+     * task must be taken on by some entry that runs (not a group),
+     * else the plan is refused; constraints are optional.
+     *
+     */
+    satisfies?: Array<string>;
     /**
      * A task template of the project or organization the subtask is
      * made from: its brief, agent and criteria, with the entry's
@@ -1687,6 +1781,7 @@ export type ExecutionResponse = {
      * What the task's scaffold wrote in this execution; null without one, or before it was written.
      */
     scaffold: ExecutionScaffold | null;
+    workspace: ExecutionWorkspace;
     /**
      * The runs of the owner's Claude Code routine the execution started
      * (docs/routines.md), oldest first: one per round, each with its
@@ -1703,6 +1798,36 @@ export type ExecutionResponse = {
     traceId: string | null;
     startedAt: string;
     endedAt: string | null;
+};
+
+/**
+ * The sandbox's `/workspace` across long waits (docs/tasks.md,
+ * Sandboxes across long waits): an execution that leaves its task
+ * waiting (for a review, its subtasks or a budget) keeps it, without
+ * the repository, the input files and the skills (which the next
+ * execution brings again), as a file of the task's project in
+ * Loculus; the next execution starts from it. Empty for an agent
+ * version without a sandbox.
+ *
+ */
+export type ExecutionWorkspace = {
+    /**
+     * The earlier execution whose workspace this one started from.
+     */
+    restoredFrom: string | null;
+    /**
+     * The workspace this execution kept when it ended; null when it kept none.
+     */
+    kept: {
+        fileId: string;
+        sha256: string;
+        sizeBytes: number;
+        keptAt: string;
+    } | null;
+    /**
+     * Why an execution that left its task waiting kept no workspace (too large, no Loculus, the sandbox couldn't archive it).
+     */
+    notKept: string | null;
 };
 
 export type ExecutionRoutineRun = {
@@ -2206,6 +2331,10 @@ export type TaskPlanReference = {
      *
      */
     revision: number;
+    /**
+     * The plan was given when the task was created (`POST …/planned-tasks`), not made by its agent, so no agent revises it when a subtask fails.
+     */
+    predefined?: boolean;
 };
 
 /**
@@ -3672,6 +3801,78 @@ export type CreateTaskFromTemplateResponses = {
 };
 
 export type CreateTaskFromTemplateResponse = CreateTaskFromTemplateResponses[keyof CreateTaskFromTemplateResponses];
+
+export type CreatePlannedTaskData = {
+    body: CreatePlannedTaskRequest;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        organizationId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/planned-tasks';
+};
+
+export type CreatePlannedTaskErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type CreatePlannedTaskError = CreatePlannedTaskErrors[keyof CreatePlannedTaskErrors];
+
+export type CreatePlannedTaskResponses = {
+    /**
+     * Already created with this `Idempotency-Key`
+     */
+    200: TaskResponse;
+    /**
+     * Created
+     */
+    201: TaskResponse;
+};
+
+export type CreatePlannedTaskResponse = CreatePlannedTaskResponses[keyof CreatePlannedTaskResponses];
 
 export type ListTasksData = {
     body?: never;
@@ -5632,6 +5833,41 @@ export type ReportRoutineRunResponses = {
 };
 
 export type ReportRoutineRunResponse = ReportRoutineRunResponses[keyof ReportRoutineRunResponses];
+
+export type GetRoutineRunInputData = {
+    body?: never;
+    path: {
+        routineRunId: string;
+        fileId: string;
+    };
+    query?: never;
+    url: '/v1/routine-runs/{routineRunId}/inputs/{fileId}';
+};
+
+export type GetRoutineRunInputErrors = {
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type GetRoutineRunInputError = GetRoutineRunInputErrors[keyof GetRoutineRunInputErrors];
 
 export type CreateMeetingSessionData = {
     body: MeetingSessionRequest;

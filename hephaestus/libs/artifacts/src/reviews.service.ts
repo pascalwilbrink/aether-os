@@ -106,7 +106,7 @@ export class ReviewsService {
         reason: 'draft-rejected',
       });
     } else {
-      await this.moveOn(organizationId, taskId, artifact.executionId);
+      await this.moveOn(organizationId, taskId, artifact.executionId!);
     }
     return this.artifactsService.findById(
       organizationId,
@@ -122,7 +122,7 @@ export class ReviewsService {
     const texts = await this.artifacts.find({
       where: {
         taskId: primary.taskId,
-        executionId: primary.executionId,
+        executionId: primary.executionId!,
         kind: 'text',
         primary: false,
         status: 'draft',

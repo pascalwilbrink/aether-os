@@ -305,6 +305,15 @@ export const zEnv = z.object({
     .int()
     .positive()
     .default(25 * 1024 * 1024),
+  /**
+   * The largest workspace an execution keeps across a long wait, gzipped
+   * (docs/tasks.md, Sandboxes across long waits); 0 keeps none.
+   */
+  WORKSPACE_SNAPSHOT_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(100 * 1024 * 1024),
 });
 
 export type Env = z.infer<typeof zEnv>;

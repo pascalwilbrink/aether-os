@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.55.0
+  version: 0.58.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -484,6 +484,61 @@ paths:
           application/json:
             schema:
               { $ref: "#/components/schemas/CreateTaskFromTemplateRequest" }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "200":
+          description: Already created with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/planned-tasks:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [tasks]
+      operationId: createPlannedTask
+      x-permission: "`task:create` in the project"
+      description: |
+        A top-level task whose plan is given instead of made by its agent
+        (docs/tasks.md, Predefined plans; Kairos's automation templates).
+        The plan is checked as `submit_plan` checks one, kept as the task's
+        primary `task_plan` artifact (final, made by no execution), and its
+        entries become subtasks at once: the task is created `waiting` and
+        never runs itself. Its agent is the entries' default. It succeeds
+        when they all have and fails when one fails or is cancelled (no
+        agent revises a predefined plan), and it can't be retried. Its
+        requirements (and a spec's) are split with the entries'
+        `satisfies`; criteria must name a requirement or constraint, since
+        the task itself checks nothing. `TASK_PLAN_INVALID` lists the plan's
+        problems. Like creating a task: `Idempotency-Key` required, 201 or
+        200.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePlannedTaskRequest" }
       responses:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1436,6 +1491,40 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/DomainError" }
 
+  /v1/routine-runs/{routineRunId}/inputs/{fileId}:
+    parameters:
+      - name: routineRunId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: fileId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [routines]
+      operationId: getRoutineRunInput
+      security: []
+      x-permission: "none: the run's report token as `Authorization: Bearer`"
+      description: |
+        A file the routine's task starts from (../docs/routines.md, Inputs):
+        one of its input files, or an input artifact's file, named in the
+        run's payload. Redirects to a fresh signed download from Loculus,
+        asked for with the task's own token, so a link never expires
+        before the routine gets to it. Only while the run is open (before
+        its report, end or cancellation: `ROUTINE_RUN_CLOSED`); a file the
+        run wasn't given is a 404.
+      responses:
+        "302":
+          description: The file's signed download
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/meeting-sessions:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -2138,6 +2227,8 @@ components:
         - PROJECT_ARCHIVED
         - TASK_CRITERIA_INVALID
         - TASK_FIELDS_INVALID
+        - TASK_SPEC_INVALID
+        - TASK_PLAN_INVALID
         - TASK_DEPENDENCY_INVALID
         - TASK_INVALID_TRANSITION
         - TASK_NOT_FINISHED
@@ -2684,6 +2775,16 @@ components:
             a `verification` artifact or another project's fails the
             execution without retrying).
           items: { $ref: "#/components/schemas/TaskInputArtifact" }
+        spec:
+          $ref: "#/components/schemas/TaskSpecReference"
+          description: |
+            A spec the task implements (docs/tasks.md, Spec-driven
+            development): a final `text` artifact of the project, read when
+            the task is created. Its requirements (`## REQ-3: Title`) are
+            added to the task's requirements under their IDs, and their
+            criteria (`- REQ-3.1: …`) to its acceptance criteria with
+            `source: spec`; an artifact that can't be one, or text that
+            doesn't follow the convention, is `TASK_SPEC_INVALID`.
         context:
           type: array
           maxItems: 50
@@ -3024,6 +3125,34 @@ components:
           type: string
           format: uuid
           description: A final artifact of the task's project.
+    TaskSpecReference:
+      type: object
+      additionalProperties: false
+      required: [artifactId]
+      properties:
+        artifactId:
+          type: string
+          format: uuid
+          description: A final `text` artifact of the task's project, in the spec convention (docs/tasks.md, Spec-driven development).
+    PinnedTaskSpec:
+      type: object
+      additionalProperties: false
+      required: [artifactId, title, sha256, requirementKeys, criterionKeys]
+      properties:
+        artifactId: { type: string, format: uuid }
+        title: { type: string, description: The artifact's title. }
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Of the spec's text as it was read.
+        requirementKeys:
+          type: array
+          items: { type: string }
+          description: The requirements it added, in its order.
+        criterionKeys:
+          type: array
+          items: { type: string }
+          description: "The acceptance criteria it added (`source: spec`)."
     TaskPlanEntryInput:
       type: object
       additionalProperties: false
@@ -3078,8 +3207,8 @@ components:
           properties:
             source:
               type: string
-              enum: [template, task, deliverable]
-              description: Where it came from; `deliverable` for those a deliverable implies (spec requirements later).
+              enum: [template, task, deliverable, spec]
+              description: "Where it came from; `deliverable` for those a deliverable implies, `spec` for a spec's (`requirementKey` its requirement)."
     CriterionCheck:
       description: How a criterion is checked; by Hephaestus, never by the agent's word.
       oneOf:
@@ -3172,9 +3301,22 @@ components:
         name:
           type: string
           pattern: "^[A-Za-z][A-Za-z0-9_]{0,49}$"
-          description: Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
+          description: A `text` input is referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
         description: { type: string, maxLength: 1000 }
         required: { type: boolean, description: "true if left out." }
+        type:
+          type: string
+          enum: [text, artifact, file, knowledge, spec]
+          description: |
+            What its value is (`text` if left out). Only a `text` input is a
+            placeholder; the others are IDs (UUIDs) the task gets as fields
+            of its own: an `artifact` a final artifact of the project (added
+            to `inputArtifacts`), a `file` a file of the project in Loculus
+            (`inputFiles`), `knowledge` an accepted item of the project in
+            Seshat (pinned in `context`), and a `spec` the task's `spec` (at
+            most one such input). Named as a placeholder is
+            `TASK_TEMPLATE_INVALID`; a value that isn't a UUID
+            `TASK_TEMPLATE_INPUTS_INVALID`.
     TemplateExtends:
       type: object
       additionalProperties: false
@@ -3363,6 +3505,34 @@ components:
               type: array
               items:
                 { $ref: "#/components/schemas/TaskTemplateVersionResponse" }
+    CreatePlannedTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [task, plan]
+      properties:
+        task:
+          $ref: "#/components/schemas/CreateTaskRequest"
+          description: The task itself, top-level (no `parentTaskId` or `dependsOn`), without deliverables.
+        plan: { $ref: "#/components/schemas/PredefinedTaskPlan" }
+    PredefinedTaskPlan:
+      type: object
+      additionalProperties: false
+      required: [summary, entries]
+      description: A `task_plan`'s content, given instead of made by an agent.
+      properties:
+        summary: { type: string, minLength: 1, maxLength: 4000 }
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/TaskPlanEntry" }
+        milestones:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/TaskPlanMilestone" }
+        outcomeEntryKey:
+          type: [string, "null"]
+          description: The entry whose primary artifact becomes the task's; null or left out keeps the plan.
     CreateTaskFromTemplateRequest:
       type: object
       additionalProperties: false
@@ -3428,8 +3598,11 @@ components:
         inputArtifacts:
           type: array
           maxItems: 10
-          description: As on a task written by hand.
+          description: As on a task written by hand; a template's `artifact` inputs add to them.
           items: { $ref: "#/components/schemas/TaskInputArtifact" }
+        spec:
+          $ref: "#/components/schemas/TaskSpecReference"
+          description: "As on a task written by hand; a template's `spec` input gives it instead (not both, `TASK_TEMPLATE_INPUTS_INVALID`)."
         evidence:
           description: As on a task written by hand.
           $ref: "#/components/schemas/TaskEvidence"
@@ -3615,6 +3788,7 @@ components:
           concurrencyLimit,
           inputFiles,
           inputArtifacts,
+          spec,
           context,
           untrustedInputs,
           taskTemplateId,
@@ -3715,6 +3889,11 @@ components:
           type: array
           description: Artifacts the task starts from, as given (from tasks it depends on, or by ID).
           items: { $ref: "#/components/schemas/TaskInputArtifact" }
+        spec:
+          description: "The spec it implements, as it was read when the task was created; null without one."
+          oneOf:
+            - $ref: "#/components/schemas/PinnedTaskSpec"
+            - type: "null"
         context:
           type: array
           description: The project knowledge pinned on it, at the versions it got.
@@ -3823,7 +4002,10 @@ components:
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         taskId: { type: string, format: uuid }
-        executionId: { type: string, format: uuid }
+        executionId:
+          type: [string, "null"]
+          format: uuid
+          description: The execution that made it; null for a predefined plan (`POST …/planned-tasks`), which no execution made.
         agentVersionId: { type: string, format: uuid }
         kind: { type: string }
         status: { $ref: "#/components/schemas/ArtifactStatus" }
@@ -4052,6 +4234,18 @@ components:
             `/workspace/inputs`. Only entries its task waits for (else the
             plan is refused).
           items: { $ref: "#/components/schemas/TaskPlanEntryInput" }
+        satisfies:
+          type: array
+          maxItems: 50
+          description: |
+            Keys of the planning task's requirements and constraints this
+            entry takes on (docs/tasks.md, Task plans: satisfies). Each is
+            added to its subtask's requirements or constraints, with the
+            planning task's criteria that check it (`requirementKey`), so
+            the subtask is verified on it. Every requirement of the planning
+            task must be taken on by some entry that runs (not a group),
+            else the plan is refused; constraints are optional.
+          items: { type: string, minLength: 1, maxLength: 100 }
         template:
           oneOf:
             - $ref: "#/components/schemas/TaskPlanEntryTemplate"
@@ -4385,6 +4579,7 @@ components:
           sandbox,
           agentReviews,
           scaffold,
+          workspace,
           routineRuns,
           traceId,
           startedAt,
@@ -4430,6 +4625,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ExecutionScaffold"
             - { type: "null" }
+        workspace: { $ref: "#/components/schemas/ExecutionWorkspace" }
         routineRuns:
           type: array
           description: |
@@ -4446,6 +4642,38 @@ components:
           pattern: "^[0-9a-f]{32}$"
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
+    ExecutionWorkspace:
+      type: object
+      additionalProperties: false
+      required: [restoredFrom, kept, notKept]
+      description: |
+        The sandbox's `/workspace` across long waits (docs/tasks.md,
+        Sandboxes across long waits): an execution that leaves its task
+        waiting (for a review, its subtasks or a budget) keeps it, without
+        the repository, the input files and the skills (which the next
+        execution brings again), as a file of the task's project in
+        Loculus; the next execution starts from it. Empty for an agent
+        version without a sandbox.
+      properties:
+        restoredFrom:
+          type: [string, "null"]
+          format: uuid
+          description: The earlier execution whose workspace this one started from.
+        kept:
+          description: The workspace this execution kept when it ended; null when it kept none.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [fileId, sha256, sizeBytes, keptAt]
+              properties:
+                fileId: { type: string, format: uuid }
+                sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                sizeBytes: { type: integer, minimum: 0 }
+                keptAt: { type: string, format: date-time }
+            - { type: "null" }
+        notKept:
+          type: [string, "null"]
+          description: Why an execution that left its task waiting kept no workspace (too large, no Loculus, the sandbox couldn't archive it).
     ExecutionRoutineRun:
       type: object
       additionalProperties: false
@@ -5095,6 +5323,9 @@ components:
             0 for the task's first plan in this attempt; each revised plan,
             made after a subtask failed (docs/tasks.md, Subtask failure),
             counts one more.
+        predefined:
+          type: boolean
+          description: The plan was given when the task was created (`POST …/planned-tasks`), not made by its agent, so no agent revises it when a subtask fails.
     TaskPlanFailure:
       type: object
       additionalProperties: false

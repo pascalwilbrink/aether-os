@@ -31,6 +31,20 @@ class FilesById extends FileStore {
       ? Promise.reject(file)
       : Promise.resolve(file);
   }
+  describe(_task: TaskResponse, _token: string, fileId: string) {
+    const file = this.files[fileId];
+    return file instanceof FileStoreError
+      ? Promise.reject(file)
+      : Promise.resolve({
+          fileId,
+          fileName: file!.fileName,
+          contentType: file!.contentType,
+          sizeBytes: file!.bytes.length,
+        });
+  }
+  downloadUrl(): Promise<string> {
+    throw new Error('not used');
+  }
 }
 
 const file = (fileName: string, content: string): FetchedFile => ({
@@ -194,6 +208,73 @@ describe('TaskInputs', () => {
       }),
     ]);
     expect(written.map((w) => w.content)).toEqual(['in', 'data']);
+  });
+
+  it('describes the files for a routine to download, copying nothing', async () => {
+    const inputs = new TaskInputs(
+      new FilesById({
+        a: file('brief.md', 'in'),
+        c: file('data.csv', 'x,y'),
+        gone: new FileStoreError('File gone not found'),
+      }),
+      1024,
+      noTasks,
+      undefined,
+      undefined,
+      {
+        inputsFor: () =>
+          Promise.resolve([
+            artifact({
+              artifactId: 'art-2',
+              kind: 'file',
+              title: 'Data',
+              file: {
+                fileId: 'c',
+                fileName: 'data.csv',
+                contentType: 'text/csv',
+                sizeBytes: 3,
+                sha256: 'x',
+              },
+            }),
+          ]),
+      },
+    );
+    const task = {
+      inputFiles: [{ fileId: 'a' }],
+      inputArtifacts: [{ artifactId: 'art-2' }],
+    } as TaskResponse;
+
+    const prepared = await inputs.prepare(task, 'token', null, {
+      links: true,
+    });
+
+    expect(prepared.inputFiles).toEqual([]);
+    expect(prepared.linkedFiles).toEqual([
+      expect.objectContaining({
+        fileId: 'a',
+        fileName: 'brief.md',
+        artifactId: null,
+      }),
+      expect.objectContaining({
+        fileId: 'c',
+        fileName: 'data.csv',
+        artifactId: 'art-2',
+      }),
+    ]);
+    expect(prepared.inputArtifacts).toEqual([
+      expect.objectContaining({ artifactId: 'art-2', path: null }),
+    ]);
+    await expect(
+      inputs.prepare(
+        {
+          inputFiles: [{ fileId: 'gone' }],
+          inputArtifacts: [],
+        } as unknown as TaskResponse,
+        'token',
+        null,
+        { links: true },
+      ),
+    ).rejects.toMatchObject({ reason: 'infrastructure', retryable: false });
   });
 
   it('fails without retrying when an input artifact is unavailable, or a file one has no sandbox', async () => {

@@ -17,6 +17,8 @@ export const zDomainErrorCode = z.enum([
   'PROJECT_ARCHIVED',
   'TASK_CRITERIA_INVALID',
   'TASK_FIELDS_INVALID',
+  'TASK_SPEC_INVALID',
+  'TASK_PLAN_INVALID',
   'TASK_DEPENDENCY_INVALID',
   'TASK_INVALID_TRANSITION',
   'TASK_NOT_FINISHED',
@@ -366,6 +368,18 @@ export const zTaskInputArtifact = z.union([
   zTaskInputArtifactById,
 ]);
 
+export const zTaskSpecReference = z.object({
+  artifactId: z.uuid(),
+});
+
+export const zPinnedTaskSpec = z.object({
+  artifactId: z.uuid(),
+  title: z.string(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  requirementKeys: z.array(z.string()),
+  criterionKeys: z.array(z.string()),
+});
+
 export const zTaskPlanEntryInput = z.object({
   entryKey: z.string(),
   deliverableKey: z
@@ -449,7 +463,7 @@ export const zAcceptanceCriterionRequest = z.object({
 
 export const zAcceptanceCriterion = zAcceptanceCriterionRequest.and(
   z.object({
-    source: z.enum(['template', 'task', 'deliverable']),
+    source: z.enum(['template', 'task', 'deliverable', 'spec']),
   }),
 );
 
@@ -457,6 +471,7 @@ export const zTemplateInput = z.object({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/),
   description: z.string().max(1000).optional(),
   required: z.boolean().optional(),
+  type: z.enum(['text', 'artifact', 'file', 'knowledge', 'spec']).optional(),
 });
 
 /**
@@ -613,6 +628,7 @@ export const zCreateTaskFromTemplateRequest = z.object({
   context: z.array(zTaskContextReference).max(50).optional(),
   untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
   inputArtifacts: z.array(zTaskInputArtifact).max(10).optional(),
+  spec: zTaskSpecReference.optional(),
   evidence: zTaskEvidence.optional(),
   onBehalfOf: z.string().min(1).max(200).optional(),
 });
@@ -687,6 +703,7 @@ export const zTaskPlanEntry = z.object({
   milestoneKey: z.string().nullish(),
   inputFiles: z.array(zTaskInputFile).max(20).optional(),
   inputs: z.array(zTaskPlanEntryInput).max(10).optional(),
+  satisfies: z.array(z.string().min(1).max(100)).max(50).optional(),
   template: zTaskPlanEntryTemplate.nullish(),
 });
 
@@ -701,6 +718,16 @@ export const zTaskPlanMilestone = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(5000).optional(),
   dependsOn: z.array(z.string()).max(10).optional(),
+});
+
+/**
+ * A `task_plan`'s content, given instead of made by an agent.
+ */
+export const zPredefinedTaskPlan = z.object({
+  summary: z.string().min(1).max(4000),
+  entries: z.array(zTaskPlanEntry).min(1).max(20),
+  milestones: z.array(zTaskPlanMilestone).max(10).optional(),
+  outcomeEntryKey: z.string().nullish(),
 });
 
 export const zCriterionResult = z.object({
@@ -732,7 +759,7 @@ export const zArtifactBase = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
   taskId: z.uuid(),
-  executionId: z.uuid(),
+  executionId: z.uuid().nullable(),
   agentVersionId: z.uuid(),
   kind: z.string(),
   status: zArtifactStatus,
@@ -955,6 +982,29 @@ export const zExecutionFailureReason = z.enum([
   'scaffold_failed',
 ]);
 
+/**
+ * The sandbox's `/workspace` across long waits (docs/tasks.md,
+ * Sandboxes across long waits): an execution that leaves its task
+ * waiting (for a review, its subtasks or a budget) keeps it, without
+ * the repository, the input files and the skills (which the next
+ * execution brings again), as a file of the task's project in
+ * Loculus; the next execution starts from it. Empty for an agent
+ * version without a sandbox.
+ *
+ */
+export const zExecutionWorkspace = z.object({
+  restoredFrom: z.uuid().nullable(),
+  kept: z
+    .object({
+      fileId: z.uuid(),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      sizeBytes: z.int().gte(0),
+      keptAt: z.iso.datetime(),
+    })
+    .nullable(),
+  notKept: z.string().nullable(),
+});
+
 export const zExecutionRoutineRun = z.object({
   round: z.int().gte(1),
   status: z.enum(['starting', 'running', 'reported', 'cancelled', 'failed']),
@@ -1054,12 +1104,18 @@ export const zCreateTaskRequest = z.object({
   concurrencyLimit: zTaskConcurrencyLimit.nullish(),
   inputFiles: z.array(zTaskInputFile).max(20).optional(),
   inputArtifacts: z.array(zTaskInputArtifact).max(10).optional(),
+  spec: zTaskSpecReference.optional(),
   context: z.array(zTaskContextReference).max(50).optional(),
   untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
   scaffold: zTaskScaffoldRequest.optional(),
   workContext: zTaskWorkContext.optional(),
   evidence: zTaskEvidence.optional(),
   onBehalfOf: z.string().min(1).max(200).optional(),
+});
+
+export const zCreatePlannedTaskRequest = z.object({
+  task: zCreateTaskRequest,
+  plan: zPredefinedTaskPlan,
 });
 
 /**
@@ -1091,6 +1147,7 @@ export const zExecutionResponse = z.object({
   sandbox: zExecutionSandbox.nullable(),
   agentReviews: z.array(zAgentReview),
   scaffold: zExecutionScaffold.nullable(),
+  workspace: zExecutionWorkspace,
   routineRuns: z.array(zExecutionRoutineRun),
   traceId: z
     .string()
@@ -1353,6 +1410,7 @@ export const zTaskPlanReference = z.object({
   artifactId: z.uuid(),
   outcomeEntryKey: z.string().nullable(),
   revision: z.int().gte(0),
+  predefined: z.boolean().optional(),
 });
 
 /**
@@ -1420,6 +1478,7 @@ export const zTaskResponse = z.object({
   concurrencyLimit: zTaskConcurrencyLimit.nullable(),
   inputFiles: z.array(zTaskInputFile),
   inputArtifacts: z.array(zTaskInputArtifact),
+  spec: zPinnedTaskSpec.nullable(),
   context: z.array(zPinnedTaskContext),
   untrustedInputs: z.array(zUntrustedInput),
   taskTemplateId: z.uuid().nullable(),
@@ -1993,6 +2052,22 @@ export const zCreateTaskFromTemplatePath = z.object({
  */
 export const zCreateTaskFromTemplateResponse = zTaskResponse;
 
+export const zCreatePlannedTaskBody = zCreatePlannedTaskRequest;
+
+export const zCreatePlannedTaskHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200),
+});
+
+export const zCreatePlannedTaskPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * Already created with this `Idempotency-Key`
+ */
+export const zCreatePlannedTaskResponse = zTaskResponse;
+
 export const zListTasksPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -2440,6 +2515,11 @@ export const zReportRoutineRunPath = z.object({
  * Recorded
  */
 export const zReportRoutineRunResponse = z.void();
+
+export const zGetRoutineRunInputPath = z.object({
+  routineRunId: z.uuid(),
+  fileId: z.uuid(),
+});
 
 export const zCreateMeetingSessionBody = zMeetingSessionRequest;
 

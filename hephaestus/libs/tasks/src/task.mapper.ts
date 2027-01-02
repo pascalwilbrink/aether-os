@@ -6,6 +6,7 @@ import type { ApiTypes } from '@hephaestus/core';
 import type { CreateTaskRequest } from './dto/create-task.request.js';
 import type { TaskResponse } from './dto/task.response.js';
 import type { PinnedKnowledge } from './task-context.js';
+import type { PinnedSpec } from './task-spec.js';
 import type { TaskBrief } from './task-fields.js';
 import { fillUntrusted } from './untrusted-inputs.js';
 import { TaskEntity } from './task.entity.js';
@@ -37,6 +38,8 @@ export interface NewTask {
   origin?: ApiTypes.TaskOrigin | null;
   /** Its scaffold, pinned (`ScaffoldPins`, before). */
   scaffold?: ApiTypes.TaskScaffold | null;
+  /** The spec it implements, pinned (`TaskSpecs`, before). */
+  spec?: PinnedSpec | null;
 }
 
 /** The template version a task comes from, and the criteria it brings. */
@@ -80,6 +83,10 @@ export class TaskMapper {
           ...criterion,
           source: 'template' as const,
         })),
+        ...(task.spec?.criteria ?? []).map((criterion) => ({
+          ...criterion,
+          source: 'spec' as const,
+        })),
         ...(task.dto.acceptanceCriteria ?? []).map((criterion) => ({
           ...criterion,
           source: 'task' as const,
@@ -97,6 +104,7 @@ export class TaskMapper {
         ...new Set((task.dto.inputFiles ?? []).map((file) => file.fileId)),
       ],
       inputArtifacts: inputArtifactsOf(task.dto.inputArtifacts ?? []),
+      spec: task.spec?.record ?? null,
       context: task.context.map(contextOf),
       contextContent: task.context,
       taskTemplateId: task.template?.templateId ?? null,
@@ -194,6 +202,7 @@ export class TaskMapper {
           : null,
       inputFiles: entity.inputFileIds.map((fileId) => ({ fileId })),
       inputArtifacts: entity.inputArtifacts,
+      spec: entity.spec ?? null,
       context: entity.context,
       taskTemplateId: entity.taskTemplateId,
       taskTemplateVersion: entity.taskTemplateVersion,

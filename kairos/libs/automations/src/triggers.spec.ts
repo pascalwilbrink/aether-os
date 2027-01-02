@@ -5,6 +5,7 @@ import type { TaskOutcomeEvent } from './triggers.js';
 
 import {
   actionProblems,
+  renderPlan,
   concurrencyKey,
   fieldsOf,
   match,
@@ -188,7 +189,7 @@ describe('triggers', () => {
     expect(actionProblems(issueTrigger, { serviceAccountId: 'sa' })).toEqual([
       {
         pointer: '/action',
-        detail: 'Give exactly one of task, template and workflow.',
+        detail: 'Give exactly one of task, template, plan and workflow.',
       },
     ]);
     expect(
@@ -206,6 +207,62 @@ describe('triggers', () => {
       '/action/task/instructions',
       '/action/template/inputs/issue',
     ]);
+  });
+
+  it('takes a plan, with untrusted fields only in its own title and instructions', () => {
+    const plan = {
+      agentId: 'a',
+      title: 'Fix {{issue.title}}',
+      instructions: 'Issue {{issue.number}}: {{issue.title}}',
+      summary: 'Reproduce, then fix.',
+      entries: [
+        {
+          key: 'reproduce',
+          title: 'Reproduce #{{issue.number}}',
+          description: 'In {{repository}}.',
+        },
+        {
+          key: 'fix',
+          title: 'Fix it',
+          description: 'Fix {{issue.title}}.',
+          template: { templateId: 't', inputs: { issue: '{{nope}}' } },
+          dependsOn: ['reproduce'],
+        },
+      ],
+    };
+    expect(
+      actionProblems(issueTrigger, { serviceAccountId: 'sa', plan }).map(
+        (problem) => problem.pointer,
+      ),
+    ).toEqual([
+      '/action/plan/entries/1/description',
+      '/action/plan/entries/1/template/inputs/issue',
+    ]);
+    expect(
+      renderPlan(plan, { 'issue.number': '12', repository: 'acme/api' }),
+    ).toEqual({
+      summary: 'Reproduce, then fix.',
+      entries: [
+        {
+          key: 'reproduce',
+          title: 'Reproduce #12',
+          description: 'In acme/api.',
+        },
+        {
+          key: 'fix',
+          title: 'Fix it',
+          description: 'Fix {{issue.title}}.',
+          template: { templateId: 't', inputs: { issue: '{{nope}}' } },
+          dependsOn: ['reproduce'],
+        },
+      ],
+    });
+    expect(
+      actionProblems(
+        { type: 'ergon.work-assigned' },
+        { serviceAccountId: 'sa', plan },
+      ).map((problem) => problem.pointer),
+    ).toContain('/action');
   });
 
   it('starts a workflow without review kinds or a concurrency key', () => {

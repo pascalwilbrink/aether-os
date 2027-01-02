@@ -249,6 +249,21 @@ async function TaskView({
             />
           </Suspense>
         ) : null}
+        {task.spec ? (
+          <div className="text-sm">
+            <h3 className="font-medium">Spec</h3>
+            <p className="text-zinc-600 dark:text-zinc-400">
+              It implements “{task.spec.title}” (the artifact{" "}
+              <span className="font-mono text-xs">{task.spec.artifactId}</span>,
+              as it was when the task was created): its requirements{" "}
+              <span className="font-mono text-xs">
+                {task.spec.requirementKeys.join(", ")}
+              </span>{" "}
+              and {task.spec.criterionKeys.length} of its acceptance criteria
+              come from it.
+            </p>
+          </div>
+        ) : null}
         {task.inputArtifacts.length > 0 ? (
           <div className="text-sm">
             <h3 className="font-medium">Input artifacts</h3>
@@ -353,7 +368,7 @@ async function TaskView({
                   {criterion.source === "deliverable"
                     ? ", from a deliverable"
                     : ""}
-                  )
+                  {criterion.source === "spec" ? ", from the spec" : ""})
                 </span>
               </li>
             ))}
@@ -398,6 +413,7 @@ async function TaskView({
                   </ul>
                 </details>
               ) : null}
+              <WorkspaceNote workspace={execution.workspace} />
               <AgentReviews
                 reviews={execution.agentReviews}
                 reviewer={reviewer ?? "another agent"}
@@ -1025,5 +1041,36 @@ async function InputFiles({
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Whether an execution started from the workspace an earlier one kept, and
+ * whether it kept its own while the task waited (docs/tasks.md, Sandboxes
+ * across long waits).
+ */
+function WorkspaceNote({
+  workspace,
+}: {
+  workspace: {
+    restoredFrom: string | null;
+    kept: { sizeBytes: number } | null;
+    notKept: string | null;
+  };
+}) {
+  const notes = [
+    workspace.restoredFrom
+      ? "Started from the workspace the execution before it kept."
+      : null,
+    workspace.kept
+      ? `Kept its workspace while the task waits (${formatBytes(workspace.kept.sizeBytes)}).`
+      : null,
+    workspace.notKept ? `Kept no workspace: ${workspace.notKept}.` : null,
+  ].filter((note): note is string => note !== null);
+  if (notes.length === 0) return null;
+  return (
+    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      {notes.join(" ")}
+    </p>
   );
 }

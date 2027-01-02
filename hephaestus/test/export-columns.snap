@@ -164,7 +164,8 @@
       "repository",
       "trace_id",
       "agent_reviews",
-      "scaffold"
+      "scaffold",
+      "workspace"
     ]
   },
   "organization_states": {
@@ -198,7 +199,8 @@
       "base_sha",
       "report",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "input_file_ids"
     ],
     "leftOut": [
       "report_token_hash"
@@ -400,7 +402,8 @@
       "repository_base_commit",
       "repository_start_commit",
       "on_behalf_of",
-      "input_artifacts"
+      "input_artifacts",
+      "spec"
     ]
   },
   "tool_servers": {

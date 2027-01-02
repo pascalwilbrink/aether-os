@@ -53,4 +53,14 @@ export const RATE_LIMITS = {
       failuresOnly: true,
     },
   ],
+  /** Routines' downloads of their files refused, per address. */
+  routineInputsRefused: [
+    {
+      name: 'routine-runs.inputs.refused',
+      limit: 60,
+      windowSeconds: 60,
+      per: 'address',
+      failuresOnly: true,
+    },
+  ],
 } satisfies Record<string, RateLimitRule[]>;
